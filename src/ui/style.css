@@ -19,7 +19,7 @@ button:focus-visible,input:focus-visible{outline:calc(var(--u)*.45) solid var(--
 #name.on{opacity:1}
 /* 부사는 세기만큼 크고 뜨겁다: 살짝은 속삭이고, 미친 듯이는 부들부들 떤다 */
 #name .ad{font-weight:inherit;display:inline-block;transform-origin:60% 78%}
-#name .a0{font-size:.74em;color:#5f7d86}#name .a1{font-size:.88em;color:#7a6a3c}#name .a2{color:#c65a10}#name .a3{font-size:1.14em;line-height:.8;color:#d93a1c}#name .a4{font-size:1.3em;line-height:.7;color:#e3170f;animation:mad .13s steps(2) infinite}
+#name .a0{font-size:.86em;color:#2f6f86}#name .a1{font-size:.94em;color:#8a5a00}#name .a2{color:#c65a10}#name .a3{font-size:1.14em;line-height:.8;color:#d93a1c}#name .a4{font-size:1.3em;line-height:.7;color:#e3170f;animation:mad .13s steps(2) infinite}
 @keyframes mad{0%{transform:rotate(-2.2deg) translate(-.02em,.01em)}50%{transform:rotate(1.8deg) translate(.025em,-.015em)}100%{transform:rotate(-1deg) translate(-.01em,.02em)}}
 @media (prefers-reduced-motion:reduce){#name .a4{animation:none}}
 #name{color:var(--ink);background:var(--cream);border:.085em solid var(--ink);border-radius:.32em;padding:.2em .62em .16em;box-shadow:0 .1em 0 var(--ink)}
@@ -46,6 +46,7 @@ button:focus-visible,input:focus-visible{outline:calc(var(--u)*.45) solid var(--
 .cap{position:absolute;left:0;top:0;display:flex;align-items:center;gap:calc(var(--u)*.9);transform:translate(-50%,-100%) scale(.6);opacity:0;transition:opacity .12s,transform .16s cubic-bezier(.3,1.7,.5,1);font-family:"Black Han Sans",sans-serif;color:#fff;font-size:calc(var(--u)*3.4);line-height:1;white-space:nowrap}
 .cap.on{opacity:1;transform:translate(-50%,-100%)}
 .cap kbd{font:inherit;font-size:calc(var(--u)*2.9);color:var(--ink);background:linear-gradient(#fffdf6,#efe4cc);border-radius:calc(var(--u)*.9);padding:.42em .7em .34em;box-shadow:0 0 0 calc(var(--u)*.28) var(--ink),0 calc(var(--u)*.95) 0 calc(var(--u)*.28) var(--ink);animation:tap .62s infinite}
+.cap.p0{--c:var(--p0)}.cap.p1{--c:var(--p1)}.cap kbd{border-bottom:calc(var(--u)*.62) solid var(--c)}
 .cap b{font-weight:400;-webkit-text-stroke:calc(var(--u)*.95) var(--ink);paint-order:stroke fill}
 .cap.go{font-size:calc(var(--u)*4.4)}.cap.go kbd{background:linear-gradient(#ffe27a,#ffb81f);font-size:calc(var(--u)*3.6);animation-duration:.26s}
 @keyframes tap{0%,55%{translate:0 0}70%,85%{translate:0 calc(var(--u)*.6)}}

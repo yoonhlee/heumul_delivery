@@ -88,8 +88,8 @@ class App {
   // 이 사람이 점프할 때 누르는 것
   jumpKey(i) { const inp = this.input; if (inp.touch.on) return '점프'; const pads = inp.pads().filter(Boolean).length; if (this.game.solo ? inp.last === 'pad' : pads > 1 || (pads === 1 && i === 1)) return 'A'; return i ? '마침표 .' : '스페이스'; }
   // 영차가 손에 익을 때까지 누를 사람 머리 위에 키를 띄운다. 처음 두 번은 시간도 느려진다
-  caps(TG, U) {
-    const g = this.game, T = g.tt, ok = g.phase === 'carry' && T.both && (this.rec.yo || 0) < 8, L = [null, null]; if (ok) for (const o of TG) { const i = +o.el.dataset.i; if (g.solo && i === 1) continue; if (T.call) { if (T.call.p !== i) L[i] = ['차!', true]; } else if (T.m > 0.44 && !(this.ui.bubs[i].t > 0)) L[i] = [T.down ? '일으켜요' : '영—', false]; if (L[i]) this.ui.cap(i, this.jumpKey(i), ...L[i], o.x, o.y - 4.6 * U); }
+  caps(TG, U, H) {
+    const g = this.game, T = g.tt, ok = g.phase === 'carry' && T.both && (this.rec.yo || 0) < 8, L = [null, null]; if (ok) for (const o of TG) { const i = +o.el.dataset.i; if (g.solo && i === 1) continue; if (T.call) { if (T.call.p !== i) L[i] = ['차!', true]; } else if (T.m > 0.44 && !(this.ui.bubs[i].t > 0)) L[i] = [T.down ? '일으켜요' : '영차!', false]; if (L[i]) this.ui.cap(i, this.jumpKey(i), ...L[i], o.x, o.y - 4.6 * U, H, U); }
     for (const i of [0, 1]) if (!L[i]) this.ui.cap(i, '');
     if (T.call && !this.bots && (this.rec.yo || 0) < 2 && L.some((l) => l?.[1])) { this.slow = 0.38; this.slowT = 0.05; }
   }
@@ -119,7 +119,7 @@ class App {
     const party = g.phase === 'ending' && g.result?.ok, TG = []; g.players.forEach((p) => { const el = ui.tagEls[p.idx], show = p.state !== 'gone' && (g.phase === 'carry' || g.phase === 'ready' || party); if (show) { w.project(w.char(p.idx).headPos(this.acc / DT, new T.Vector3()), a); if (a.on) TG.push({ el, x: a.x, y: a.y }); else ui.place(el, 0, 0, false); } else ui.place(el, 0, 0, false); });
     if (TG.length > 1) { const [p, q] = TG[0].y < TG[1].y ? TG : [TG[1], TG[0]], need = 3.3 * U1, over = Math.max(0, 1 - Math.abs(p.x - q.x) / (9 * U1)); if (over > 0 && q.y - p.y < need) p.y -= (need - (q.y - p.y)) * Math.min(1, over * 3); } // 두 이름이 겹치면 뒤쪽 이름이 위로 비킨다
     for (const o of TG) { ui.place(o.el, o.x, o.y, true); if (on && Math.abs(o.x - H[0]) < 11 * U1 && o.y > H[1] - 3.4 * U1 && o.y - 3.3 * U1 < H[1]) lift = Math.max(lift, H[1] - o.y + 3.6 * U1); }
-    { const d = w.rig.look.clone().sub(w.rig.pos).setY(0).normalize(), L = g.tt; this.caps(TG, U1); ui.setLean(L.x * -d.z + L.z * d.x, -(L.x * d.x + L.z * d.z), L.m, on && g.holders > 0); ui.placeBubbles(TG.map((o) => [+o.el.dataset.i, o.x, o.y - 4.5 * U1]), cg ? [H[0], Math.max(H[1] - (this.lift || 0), w.stage.h * 0.112)] : [-999, 0], U1); }
+    { const d = w.rig.look.clone().sub(w.rig.pos).setY(0).normalize(), L = g.tt; this.caps(TG, U1, cg ? [H[0], Math.max(H[1] - (this.lift || 0), w.stage.h * 0.112)] : null); ui.setLean(L.x * -d.z + L.z * d.x, -(L.x * d.x + L.z * d.z), L.m, on && g.holders > 0); ui.placeBubbles(TG.map((o) => [+o.el.dataset.i, o.x, o.y - 4.5 * U1]), cg ? [H[0], Math.max(H[1] - (this.lift || 0), w.stage.h * 0.112)] : [-999, 0], U1); }
     // 이름과 겹치면 체력 막대가 살짝 비켜 준다
     if (cg) { this.lift = (this.lift || 0) + (lift - (this.lift || 0)) * 0.22; ui.hp.style.transform = `translate(${H[0].toFixed(1)}px,${Math.max(H[1] - this.lift, w.stage.h * 0.112).toFixed(1)}px) translate(-50%,-100%)`; } }
   titleTick(dt) {
