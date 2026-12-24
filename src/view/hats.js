@@ -89,6 +89,6 @@ export class Hat {
     ch.boneMat(2, al, _m); const y0 = 1.44, tx = mix(this.ap.x, this.a.x, al), tz = mix(this.ap.z, this.a.z, al), yaw = ch.st.yaw, c = Math.cos(yaw), s = Math.sin(yaw), lx = tx * c - tz * s, lz = tx * s + tz * c, k = Math.max(1e-3, mix(this.sp, this.s, al)); // 세상 기준 기울기를 머리 기준으로
     _p.set(0, y0 + mix(this.hp, this.h, al), 0.02); _q.setFromEuler(_e.set(this.L.tilt[0] + lx, 0, this.L.tilt[1] + lz)); _m.multiply(_m2.compose(_p, _q, _s.set(k, k, k))).multiply(_m2.makeTranslation(0, -y0, -0.02));
     const U = ch.mat.userData.u; if (ch._fl) { const O = U.uDefO.value, F = U.uOff.value, e = U.uDef.value.elements; _m2.set(e[0], e[3], e[6], 0, e[1], e[4], e[7], 0, e[2], e[5], e[8], 0, 0, 0, 0, 1); const A = new T.Matrix4().makeTranslation(O.x + F.x, O.y + F.y, O.z + F.z).multiply(_m2).multiply(new T.Matrix4().makeTranslation(-O.x, -O.y, -O.z)); _m.premultiply(A); }
-    for (const m of this.m) { m.matrix.copy(_m); m.matrixWorldNeedsUpdate = true; }
+    for (const m of this.m) { m.matrix.copy(_m); m.matrixWorldNeedsUpdate = true; } if (ch.hatGh) for (const m of ch.hatGh) m.matrixWorldNeedsUpdate = true;
   }
 }

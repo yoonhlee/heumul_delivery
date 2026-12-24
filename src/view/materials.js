@@ -223,10 +223,13 @@ export function jellyMaterial(color, o = {}) {
   m.userData.u = uniforms; m.userData.depth = mk({ defines: { WOB: 1 }, uniforms, side: T.DoubleSide, vertexShader: DYN_V, fragmentShader: DEPTH_F, colorWrite: false }); return m;
 }
 
-// 다른 것에 가려진 몸을 그 사람 색으로 비춰 준다. 먼저 그려진 것보다 뒤에 있는 부분만 그린다 (젤리 몸은 이보다 나중에 그린다)
-export function ghostMaterial(jm) {
-  const m = mk({ uniforms: jm.userData.u, defines: { WOB: 1 }, vertexShader: DYN_V.replace('gl_Position = projectionMatrix * viewMatrix * w;', 'w.xyz += normalize(cameraPosition - w.xyz) * 0.22; gl_Position = projectionMatrix * viewMatrix * w;'), fragmentShader: COMMON + 'varying vec3 vP, vN; uniform vec3 uCol; uniform float uGhost; void main(){ if (uGhost < 0.01) discard; float nv = abs(dot(normalize(vN), normalize(uEye - vP))), rim = smoothstep(0.30, 0.85, 1.0 - nv); vec3 c = mix(uCol * 0.80, uCol * 0.6 + vec3(0.72), rim); gl_FragColor = vec4(c, (0.42 + 0.48 * rim) * uGhost); }' });
-  m.depthFunc = T.GreaterDepth; m.depthWrite = false; m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; return m;
+// 다른 것에 가려진 몸을 그 사람 색으로 비춰 준다. 먼저 그려진 것보다 뒤에 있는 부분만 그린다 (젤리 몸은 이보다 나중에 그린다).
+// 몸·팔·모자가 한 덩어리로 보이게: 스텐실로 화소마다 한 번만 칠하고(line=false), 그 덩어리 바깥에만 테두리를 두른다(line=true)
+export function ghostMaterial(jm, ref, line, hat) {
+  const push = `w.xyz += normalize(cameraPosition - w.xyz) * 0.38;${line ? ' w.xyz += normalize(vN) * (0.008 + 0.0022 * distance(cameraPosition, w.xyz));' : ''} gl_Position = projectionMatrix * viewMatrix * w;`;
+  const m = mk({ uniforms: jm.userData.u, side: line ? T.DoubleSide : T.FrontSide, defines: hat ? {} : { WOB: 1 }, vertexShader: DYN_V.replace('gl_Position = projectionMatrix * viewMatrix * w;', push), fragmentShader: COMMON + `varying vec3 vP, vN; uniform vec3 uCol; uniform float uGhost; void main(){ if (uGhost < 0.01) discard; gl_FragColor = ${line ? 'vec4(uCol * 0.35 + vec3(0.92), 0.92 * uGhost)' : 'vec4(uCol * 1.05 + 0.03, 0.62 * uGhost)'}; }` });
+  m.depthFunc = T.GreaterDepth; m.depthWrite = false; m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor;
+  m.stencilWrite = true; m.stencilRef = ref; m.stencilFunc = T.NotEqualStencilFunc; m.stencilZPass = T.ReplaceStencilOp; return m;
 }
 
 // ── 배달 물건 ───────────────────────────────────────────
@@ -419,7 +422,7 @@ export function propMaterial(o = {}) {
       float nl = sat(dot(N, uSunDir)), nv = max(dot(N, V), 1e-3); float sh = nl > 0.0 ? min(shadowS(vP, N, nl, gl_FragCoord.xy), shadowD(vP, N, nl, gl_FragCoord.xy, 0.02)) : 0.0;
       vec3 c = alb * (ambAt(vP, N) * ssao() * blobs(vP, N).x + uSunCol * nl * (sh * 0.55 + (1.0 - sh) * step(uJA[0].y - 1.6, vP.y) * jellyLight(vP) * 0.30)) + sunSpec(N, V, max(rough, 0.09), F0) * uSunCol * sh;
 #ifdef METAL
-      if (F0.r > 0.05) { vec3 R = reflect(-V, N); c += mix(skyRefl(R, rough), ambAt(vP + R, R) * 0.85, insideWh(vP)) * envBRDF(F0, rough, nv) * mix(0.35, 1.0, sat(R.y * 0.6 + 0.6)) * ssao(); c += lampSpec(vP, N, V, max(rough, 0.12), 1.0) * F0; } else
+      if (F0.r > 0.05) { vec3 R = reflect(-V, N); vec3 en = mix(skyRefl(R, rough), ambAt(vP + R, R) * 0.85, insideWh(vP)) * mix(0.35, 1.0, sat(R.y * 0.6 + 0.6)); float lo = sat(0.35 - R.y * 1.4) * step(abs(F0.r - F0.b), 0.16); /* 바닥을 비추는 은색은 바닥색에 물들지 않게 색을 덜고 밝힌다: 갈색 땅에서도 은은 은으로 보인다 */ en = mix(en, vec3(dot(en, vec3(0.25, 0.6, 0.15))) * vec3(1.42, 1.50, 1.60) + ambAt(vP, vec3(0.0, 1.0, 0.0)).g * 0.10, 0.72 * lo); { float az = atan(R.x, R.z) * 3.0 + R.y * 5.0 + 0.6, st = 0.5 + 0.5 * sin(az); en *= 1.0 + lo * (1.15 * smoothstep(0.55, 0.98, st) - 0.22 * smoothstep(0.45, 0.0, st)); } /* 창고 형광등이 비친 듯한 빛줄기 */ c += en * envBRDF(F0, rough, nv) * ssao(); c += lampSpec(vP, N, V, max(rough, 0.12), 1.0) * F0; } else
 #endif
       if (rough < 0.6) c += skyRefl(reflect(-V, N), rough) * envBRDF(F0, rough, nv) * (0.35 + 0.65 * sat(N.y * 0.5 + 0.6));
       gl_FragColor = vec4(fogged(c + lvSpec(vP, N, V, max(rough, 0.2)) + uAdd + alb * (uLit + em * 3.0), vP), alpha); }` });

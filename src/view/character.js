@@ -47,7 +47,9 @@ export class CharacterView {
     this.mesh = new T.SkinnedMesh(bodyGeo, this.mat); this.mesh.frustumCulled = false; this.mesh.bind(new T.Skeleton(this.bones, inv), new T.Matrix4()); this.mesh.matrixAutoUpdate = false; this.mesh.bindMode = 'detached';
     this.group = new T.Group(); this.group.add(this.mesh); this.bones.forEach((b) => this.group.add(b));
     this.arms = [1, -1].map((side) => { const geo = makeArmGeo(), m = new T.Mesh(geo, this.armMat); m.frustumCulled = false; this.group.add(m); return { side, geo, mesh: m, n: Array.from({ length: NODES }, () => V()), o: Array.from({ length: NODES }, () => V()), pn: Array.from({ length: NODES }, () => V()), slap: 0, press: 0, pp: 0, thick: 1, pThick: 1, sh: V(), psh: V() }; });
-    { const gm = [ghostMaterial(this.mat), ghostMaterial(this.armMat)], b = new T.SkinnedMesh(bodyGeo, gm[0]); b.bind(this.mesh.skeleton, new T.Matrix4()); b.matrixAutoUpdate = false; b.bindMode = 'detached'; const L = [b, ...this.arms.map((a) => new T.Mesh(a.geo, gm[1]))]; for (const m of L) { m.frustumCulled = false; m.renderOrder = 2; this.group.add(m); } this.ghosts = L; for (const m of [this.mesh, ...this.arms.map((a) => a.mesh)]) m.renderOrder = 3; }
+    // 가려졌을 때 비치는 실루엣: 칠(2) 먼저, 테두리(2.1) 나중
+    const G = this.gm = [false, true].map((line) => ({ body: ghostMaterial(this.mat, idx + 1, line), arm: ghostMaterial(this.armMat, idx + 1, line), hat: ghostMaterial(this.mat, idx + 1, line, true) })); this.ghosts = []; G.forEach((g, k) => { const b = new T.SkinnedMesh(bodyGeo, g.body); b.bind(this.mesh.skeleton, new T.Matrix4()); b.matrixAutoUpdate = false; b.bindMode = 'detached'; for (const m of [b, ...this.arms.map((a) => new T.Mesh(a.geo, g.arm))]) { m.frustumCulled = false; m.renderOrder = 2 + k * 0.1; this.group.add(m); this.ghosts.push(m); } });
+    for (const m of [this.mesh, ...this.arms.map((a) => a.mesh)]) m.renderOrder = 3;
     scene.add(this.group);
     this.st = { chest: V(), chestV: V(), head: V(), headV: V(), sq: 0, sqV: 0, yaw: 0, hyaw: 0, hyawV: 0, feet: [V(), V()], from: [V(), V()], swing: [1, 1], lift: 0 };
     this.prev = REST.map(() => ({ p: V(), q: new T.Quaternion(), s: V(1, 1, 1) })); this.cur = REST.map(() => ({ p: V(), q: new T.Quaternion(), s: V(1, 1, 1) }));
@@ -161,8 +163,10 @@ export class CharacterView {
   }
   // 뼈에 붙은 것들(멜빵)이 쓰는 행렬: 쉬는 자세 좌표 → 세상
   boneMat(i, al, M) { const a = this.prev[i], b = this.cur[i], r = REST[i]; _v.copy(a.p).lerp(b.p, al); _q.copy(a.q).slerp(b.q, al); _v2.copy(a.s).lerp(b.s, al); return M.compose(_v, _q, _v2).multiply(_m2.makeTranslation(-r[0], -r[1], -r[2])); }
-  equip(tool) { this.tool?.dispose(); this.tool = tool; }
+  equip(tool) { this.tool?.dispose(); this.tool = tool; this._hatGhost(); }
+  // 모자도 실루엣에 넣는다. 행렬은 진짜 모자 것을 그대로 쓴다
+  _hatGhost() { for (const m of this.hatGh || []) { m.removeFromParent(); } this.hatGh = []; const H = this.tool?.hat; if (!H) return; this.gm.forEach((g, k) => { for (const h of H.m) { const m = new T.Mesh(h.geometry, g.hat); m.matrix = h.matrix; m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 2 + k * 0.1; this.group.add(m); this.hatGh.push(m); } }); }
   headPos(al, out) { out.copy(this.prev[2].p).lerp(this.cur[2].p, al); out.y += 0.62; return out; }
-  dispose() { this.equip(null); this.scene.remove(this.group); this.mesh.skeleton.dispose(); for (const a of this.arms) a.geo.dispose(); for (const m of [this.mat, this.armMat]) { m.userData.depth?.dispose(); m.dispose(); } }
+  dispose() { this.equip(null); this.scene.remove(this.group); this.mesh.skeleton.dispose(); for (const a of this.arms) a.geo.dispose(); for (const m of [this.mat, this.armMat, ...this.gm.flatMap((g) => Object.values(g))]) { m.userData.depth?.dispose(); m.dispose(); } }
 }
 void _e;
