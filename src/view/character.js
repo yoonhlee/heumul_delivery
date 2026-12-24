@@ -80,6 +80,9 @@ export class CharacterView {
     const pv = V(vx, p.vel.y, vz).multiplyScalar(0.86);
     sp(s.chest, s.chestV, cT, 17, 0.3, pv); const lean = _v3.subVectors(s.chest, cT); if (lean.length() > 0.3) s.chest.copy(cT).add(lean.setLength(0.3));
     const hT2 = hT.clone().addScaledVector(_v3.subVectors(s.chest, cT), 1.25); sp(s.head, s.headV, hT2, 12.5, 0.2, pv); const hl = _v3.subVectors(s.head, hT2); if (hl.length() > 0.42) { s.head.copy(hT2).add(hl.setLength(0.42)); s.headV.multiplyScalar(0.8); }
+    // 납작하게 눌려도 순서는 지킨다: 골반 < 가슴 < 머리. 거꾸로 되면 목이 뒤집힌다
+    const upB = V(0, cl, sl).applyQuaternion(body), keep = (x, v, from, m) => { const d = _v.subVectors(x, from).dot(upB); if (d < m) { x.addScaledVector(upB, m - d); const w = v.dot(upB) - pv.dot(upB); if (w < 0) v.addScaledVector(upB, -w * 0.9); } };
+    keep(s.chest, s.chestV, cT, -0.16); keep(s.head, s.headV, hT, -0.22);
     // 머리는 한 박자 늦게 돈다
     const dy = wrapPi(p.yaw - s.hyaw); s.hyawV += (dy * 95 - s.hyawV * 7.5) * dt; s.hyaw = wrapPi(s.hyaw + s.hyawV * dt); if (Math.abs(wrapPi(s.hyaw - p.yaw)) > 1.25) s.hyaw = p.yaw + Math.sign(wrapPi(s.hyaw - p.yaw)) * 1.25;
     // 위아래 찌부
@@ -103,7 +106,7 @@ export class CharacterView {
     const c = this.cur, fr = (a, b, upHint) => { const y = _v.subVectors(b, a).normalize(), z = _v2.copy(upHint).addScaledVector(y, -upHint.dot(y)).normalize(), x = _v3.crossVectors(y, z); return new T.Quaternion().setFromRotationMatrix(_m.makeBasis(x, y, z)); };
     const hip = W(0, 0.46 + hy, 0); c[0].p.copy(hip); c[0].q.copy(fr(hip, s.chest.clone().lerp(cT, 0.55), fwd)); const sx = 1 - s.sq * 0.45 + load * 0.5; c[0].s.set(sx, 1 + s.sq * 0.5, sx);
     const chB = hip.clone().add(V(0, 0.26 * (1 + s.sq * 0.55), 0).applyQuaternion(c[0].q)); c[1].p.copy(chB); const hfwd = V(Math.sin(s.hyaw), 0, Math.cos(s.hyaw)).applyQuaternion(tilt); c[1].q.copy(fr(chB, s.chest.clone().lerp(s.head, 0.35), fwd.clone().lerp(hfwd, 0.35))); c[1].s.set(1 - s.sq * 0.35, 1 + s.sq * 0.6, 1 - s.sq * 0.35);
-    const hdB = chB.clone().add(V(0, 0.34 * (1 + s.sq * 0.65), 0.01).applyQuaternion(c[1].q)); c[2].p.copy(hdB); c[2].q.copy(fr(hdB, s.head, hfwd)); const hs = 1 + clamp(_v.subVectors(s.head, hdB).length() - 0.4, -0.1, 0.12) * 0.6; c[2].s.set(1 - s.sq * 0.2, hs + s.sq * 0.3, 1 - s.sq * 0.2);
+    const hdB = chB.clone().add(V(0, 0.34 * (1 + s.sq * 0.65), 0.01).applyQuaternion(c[1].q)); const hd = s.head.clone(), hu = _v.subVectors(hd, hdB).dot(upB); if (hu < 0.17) hd.addScaledVector(upB, 0.17 - hu); c[2].p.copy(hdB); c[2].q.copy(fr(hdB, hd, hfwd)); const hs = 1 + clamp(_v.subVectors(hd, hdB).length() - 0.4, -0.22, 0.12) * 0.6; c[2].s.set(1 - s.sq * 0.2, hs + s.sq * 0.3, 1 - s.sq * 0.2);
     for (let i = 0; i < 2; i++) { const B = 3 + i * 2, side = i ? -1 : 1, top = V(side * 0.15, -0.02, 0).multiply(c[0].s).applyQuaternion(c[0].q).add(hip), ft = s.feet[i]; const d = _v.subVectors(top, ft).length(); c[B].p.copy(top); c[B].q.copy(fr(ft, top, fwd)); const k = d / 0.365; c[B].s.set(1 / Math.sqrt(Math.max(0.5, k)), k, 1 / Math.sqrt(Math.max(0.5, k))); c[B + 1].p.copy(ft); const lift = s.swing[i] < 1 ? Math.sin(s.swing[i] * Math.PI) : 0; c[B + 1].q.copy(free ? body : new T.Quaternion().setFromAxisAngle(UP, p.yaw)).multiply(_q2.setFromAxisAngle(_v.set(1, 0, 0), lift * 0.5)); c[B + 1].s.set(1, 1 - (free ? 0 : 0.0), 1); }
     // 팔
     const holding = !!p.grips, reach = !holding && (p.input.grab || p.leverHold) && !down && !gone;
@@ -116,11 +119,12 @@ export class CharacterView {
       else if (a.slap > 0.16) { hand = V(a.side * 0.1, 0.2, 0.33).applyQuaternion(c[2].q).add(hdB); stiff = 0.42; }
       else if (reach) { const wob = Math.sin(this.t * 9 + a.side) * 0.03; hand = p.leverHold ? V(3.7 + a.side * 0.05, 13.25 - (game?.phase === 'spin' ? 0.55 : 0), 0.95) : W(a.side * 0.2, 0.92 + wob, 0.74); stiff = 0.3; }
       else if (p.cheer && !down && !gone) { const k = Math.sin(this.t * 13 + a.side * 0.6 + this.idx * 1.7); hand = W(a.side * (0.40 + 0.07 * k), 1.80 + 0.05 * Math.cos(this.t * 13), 0.06); stiff = 0.34; }
-      const L = stiff === 1 ? Math.max(ARM, sh.distanceTo(hand)) : ARM, seg = L / (NODES - 1); a.pr = th ? th.press : holding ? 1 : 0; a.thick += ((stiff === 1 ? clamp(Math.pow(ARM / L, 0.62), 0.42, 1) : 1) - a.thick) * 0.35;
+      /* 젤리 팔은 가까운 것을 잡으면 짧아진다: 남는 길이가 접혀 살이 뒤집히지 않게 */ const L = stiff === 1 ? Math.max(ARM * 0.55, sh.distanceTo(hand) * 1.07) : ARM, seg = L / (NODES - 1); a.pr = th ? th.press : holding ? 1 : 0; a.thick += ((stiff === 1 ? clamp(Math.pow(ARM / L, L > ARM ? 0.62 : 0.3), 0.42, 1.14) : 1) - a.thick) * 0.35;
       for (let i = 1; i < NODES; i++) { const n = a.n[i], o = a.o[i], dx = (n.x - o.x) * 0.975, dy2 = (n.y - o.y) * 0.975, dz = (n.z - o.z) * 0.975; o.copy(n); const vm = Math.hypot(dx, dy2, dz), lim = 0.3, k = vm > lim ? lim / vm : 1; n.x += dx * k; n.y += dy2 * k - (holding ? 7 : 15) * dt * dt; n.z += dz * k; }
       a.n[0].copy(sh); if (hand) { const h = a.n[NODES - 1]; if (stiff === 1) h.copy(hand); else { h.lerp(hand, stiff); if (reach || p.cheer) for (let i = 1; i < NODES - 1; i++) a.n[i].lerp(_v.copy(sh).lerp(hand, i / (NODES - 1)), 0.22); } }
       for (let it = 0; it < 9; it++) {
         for (let i = 0; i < NODES - 1; i++) { const A = a.n[i], B = a.n[i + 1]; _v.subVectors(B, A); const d = _v.length() || 1e-6, e = (d - seg) / d; const wa = i === 0 ? 0 : 0.5, wb = i + 1 === NODES - 1 && stiff === 1 ? 0 : 0.5, w = wa + wb || 1; A.addScaledVector(_v, e * wa / w); B.addScaledVector(_v, -e * wb / w); }
+        for (let i = 0; i < NODES - 2; i++) { const A = a.n[i], B = a.n[i + 2]; _v.subVectors(B, A); const d = _v.length() || 1e-6, m = seg * 1.55; if (d < m) { const e = (d - m) / d, wa = i === 0 ? 0 : 0.5, wb = i + 2 === NODES - 1 && stiff === 1 ? 0 : 0.5, w = wa + wb || 1; A.addScaledVector(_v, e * wa / w); B.addScaledVector(_v, -e * wb / w); } } // 급하게 꺾이지 않는다
         // 몸통 속으로 안 들어가게
         if (it % 3 === 2) for (let i = 2; i < NODES; i++) { if (i === NODES - 1 && stiff === 1) continue; const n = a.n[i]; for (const [y, r] of [[0.62, 0.42], [0.95, 0.36], [1.27, 0.36]]) { if (a.slap > 0 && y > 1.2) continue; const q = y < 0.7 ? hip : y < 1 ? chB : hdB; _v.set(0, y - (y < 0.7 ? 0.46 : y < 1 ? 0.72 : 1.06), 0).applyQuaternion(y < 0.7 ? c[0].q : y < 1 ? c[1].q : c[2].q).add(q); const d = n.distanceTo(_v); if (d < r) n.addScaledVector(_v2.subVectors(n, _v).normalize(), (r - d) * 0.8); } const g = feetY + 0.07; if (p.grounded && n.y < g) n.y = g; }
       }
