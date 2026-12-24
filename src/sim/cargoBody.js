@@ -130,6 +130,7 @@ export class CargoBody {
 
   // 가장 아래 점의 높이
   lowY() { let y = 1e9; for (const p of this.parts) for (const { col } of p.cols) { const a = col.translation(), q = col.projectPoint({ x: a.x, y: a.y - 60, z: a.z }, true); if (q) y = Math.min(y, q.point.y); } return y; }
+  highY() { let y = -1e9; for (const p of this.parts) for (const { col } of p.cols) { const a = col.translation(), q = col.projectPoint({ x: a.x, y: a.y + 60, z: a.z }, true); if (q) y = Math.max(y, q.point.y); } return y; }
   // 가운데에서 dir 쪽 겉까지의 거리 (수평)
   extent(dir) { const r = this.root.body.rotation(), [hx, hz] = this.def.half; _v.set(dir.x, 0, dir.z).applyQuaternion(_q.set(r.x, r.y, r.z, r.w).invert()); const l = Math.hypot(_v.x, _v.z) || 1; return this.def === CARGO.cake || this.def === CARGO.glass ? hx : Math.min((Math.abs(_v.x) * hx + Math.abs(_v.z) * hz) / l, Math.hypot(hx, hz)); }
 

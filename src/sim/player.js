@@ -238,10 +238,12 @@ export class Player {
       const W = 13, ay = GRAV * cg.gScale + clamp(W * W * (want - off), -40, 40) + 1.7 * W * (this.vel.y * 0.5 - vy), j = clamp(ay * m, 0, P.cap * Math.min(n, 2) * 1.15) * dt; for (const q of cg.parts) q.body.applyImpulse({ x: 0, y: j * q.m / m, z: 0 }, true); fy -= j / n; lim.up = lim.down = 0;
       cg.trayF = j;
     } else if (tray) { fy -= (cg.trayF || 0) / n; lim.up = lim.down = 0; }
+    // 둥둥 뜨는 물건은 긴 채 끝에서 풍선처럼 머리 위에 떠 있다. 앞에 낮은 문틀이 있으면 미리 채를 낮춘다
+    let high = 0; if (T?.id === 'net') { if (!((this._dk = (this._dk ?? 0) + 1) % 5)) T.room = headroom(this, cg, feet); T.high = (T.high ?? 0) + clamp((T.room ?? 0) - (T.high ?? 0), -3.2 * dt, 0.9 * dt); high = T.high; }
     for (const gr of this.grips) {
       const p = cg.toWorld(gr.owner, gr.local, gr.world); c.addScaledVector(p, 0.5); if (gr.off > 0) continue; // 빨판이 떨어진 손
       const e = this.liftK * this.liftK * (3 - 2 * this.liftK);
-      _t.copy(this.pos).addScaledVector(_f, reach).addScaledVector(_s, gr.side * 0.27); _t.x += sl.x * 0.6; _t.z += sl.z * 0.6; _t.y = feet + sl.y - sink + this.liftH * e + (1 - e) * (p.y - feet); cg.handY = _t.y;
+      _t.copy(this.pos).addScaledVector(_f, reach).addScaledVector(_s, gr.side * 0.27); _t.x += sl.x * 0.6; _t.z += sl.z * 0.6; _t.y = feet + sl.y - sink + high + this.liftH * e + (1 - e) * (p.y - feet); cg.handY = _t.y;
       if (over > 1.02) _t.y = Math.min(_t.y, feet + 0.75);
       if (this.heave > 0) { _t.y += 0.3 * this.heave; _t.x += (this.wishX * 0.25 - this.wishZ * this.heaveSide * 0.3) * this.heave; _t.z += (this.wishZ * 0.25 + this.wishX * this.heaveSide * 0.3) * this.heave; }
       _vt.copy(this.vel); _vt.y *= 0.5; if (tray) { _t.y = p.y; const v = gr.owner.part.body.linvel(); _vt.y = v.y; }
@@ -321,5 +323,11 @@ export class Player {
   }
 }
 
+// 물건 위쪽과 가는 길 머리 위에 남은 여유 (0 ~ 0.6m)
+function headroom(p, cg, feet) {
+  const c = cg.center(V()), l = Math.hypot(p.vel.x, p.vel.z), ux = l > 0.4 ? p.vel.x / l : Math.sin(p.holdYaw), uz = l > 0.4 ? p.vel.z / l : Math.cos(p.holdYaw), e = cg.extent({ x: ux, y: 0, z: uz }, c), top = cg.highY() - (p.tool.high ?? 0); let m = 0.6;
+  for (const f of [-e, 0, e, e + 0.7, e + 1.4, e + 2.1]) for (const s of [-0.45, 0.45]) { const h = p.world.castRay(new p.R.Ray({ x: c.x + ux * f - uz * s, y: feet + 1.35, z: c.z + uz * f + ux * s }, { x: 0, y: 1, z: 0 }), 5, true, undefined, GR.groundRayHold, undefined, p.body); if (h) m = Math.min(m, feet + 1.35 + h.timeOfImpact - 0.22 - top); }
+  return Math.max(0, m);
+}
 function world_castDown(p, max) { return p.world.castRay(new p.R.Ray(p.pos, { x: 0, y: -1, z: 0 }), max, true, undefined, GR.cargoRay, undefined, p.body); }
 function gb_push(gb, jy, pos) { if (gb.isDynamic()) gb.applyImpulseAtPoint({ x: 0, y: -Math.min(jy, 7), z: 0 }, pos, true); }

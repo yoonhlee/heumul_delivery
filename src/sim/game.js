@@ -116,6 +116,7 @@ export class Game {
     if (!p.grips) return false;
     const T = p.tool?.id; p.grips = null; p.grabCd = why === 'slip' ? { net: 0.12, lasso: 0.3 }[T] ?? 0.55 : 0.16; p.stretchT = 0; p.wet = 0; p.lastSlip = this.time; if (p.tool) { if (p.tool.reel) p.col.setCollisionGroups(GR.player); p.tool.reel = p.tool.cast = null; p.tool.lower = 0; } // 채는 놓치자마자 다시 휘두를 수 있다
     this.holders = this.players.filter((q) => q.grips).length;
+    if (why === 'fall' && !this.holders && this.cargo) this.cargo.freeT = -1.7; // 넘어져서 놓치면 한동안은 느릿느릿 떠올라 되찾을 틈이 있다
     if (why !== 'leave' && why !== 'end' && this.phase === 'carry') { this.slips.push({ t: this.time, p: p.idx, why }); p.slips++; }
     this.emit({ t: 'release', p: p.idx, why, stretch: p.stretch, pos: p.gripCenter.clone() });
     return true;
@@ -182,6 +183,13 @@ export class Game {
 
   // ── 장애물이 쓰는 도구 ─────────────────────
   // 사람을 툭 쳐서 넘어뜨린다
+  // 떠오르는 물건을 놓친 채 떨어졌으면 물건 바로 뒤쪽 길에서 되살아나 채를 휘두를 기회를 준다
+  _chaseSpot(p) {
+    const cg = this.cargo; if (!cg || cg.adj !== 'floaty' || cg.tied || !cg.touched || this.phase !== 'carry' || this.players.some((q) => q !== p && q.state === 'walk')) return null;
+    const pr = this.lv.project(cg.root.body.translation().x, cg.root.body.translation().z), o = {}; for (const back of [1.7, 2.4, 1.0, 3.2, 4.2, 5.4]) {
+      if (pr.s - back < 1) continue; this.lv.at(pr.s - back, o); let ok = true, y = -1e9; for (const [k, l] of [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) { const h = this.world.castRay(new this.R.Ray({ x: o.x + o.tx * k - o.tz * l, y: o.y + 0.9, z: o.z + o.tz * k + o.tx * l }, { x: 0, y: -1, z: 0 }), 1.6, true, undefined, GR.worldRay); if (!h) { ok = false; break; } y = Math.max(y, o.y + 0.9 - h.timeOfImpact); }
+      if (ok) return { x: o.x, y, z: o.z, yaw: Math.atan2(o.tx, o.tz) }; } return null;
+  }
   bop(p, vx, vy, vz) { if (p.state !== 'walk' || this.time - (p.lastKnock ?? -9) < 1.4) return false; p.lastKnock = this.time; if (!p.knock(vx, vy, vz, this)) return false; this.emit({ t: 'bonk', p: p.idx, v: Math.hypot(vx, vy, vz) }); return true; }
   // 사람을 납작하게 만든다
   flatten(p, dur) { if (p.state === 'gone' || p.state === 'flat') return; this.release(p, 'fall'); p.flatten(dur); this.emit({ t: 'flat', p: p.idx, pos: p.pos.clone() }); }
@@ -337,7 +345,7 @@ export class Game {
     for (const p of this.players) {
       const t = p.body.translation(), v = p.body.linvel(); p.pos.set(t.x, t.y, t.z); p.vel.set(v.x, v.y, v.z);
       const pr = this.lv.project(t.x, t.z), wet = this.lv.water(t.x, t.z); p.s = pr.s;
-      if (p.state === 'gone') { if (p.stateT > 0) p.stateT += 0; p.goneT += DT; if (!p.dipped && t.y < 0.35 && p.goneWater) { p.dipped = true; this.emit({ t: 'dip', p: p.idx, pos: p.pos.clone() }); } if (p.goneT > 2) { p.teleport(this.lv.respawn[p.checkpoint]); if (this.players.some((q) => q !== p && q.pos.distanceTo(p.pos) < 0.9)) { const s = this.lv.respawn[p.checkpoint]; p.teleport({ ...s, x: s.x + 0.5, z: s.z + 0.8 }); } this.emit({ t: 'respawn', p: p.idx }); } continue; }
+      if (p.state === 'gone') { if (p.stateT > 0) p.stateT += 0; p.goneT += DT; if (!p.dipped && t.y < 0.35 && p.goneWater) { p.dipped = true; this.emit({ t: 'dip', p: p.idx, pos: p.pos.clone() }); } const chase = p.goneT > 1.1 && this._chaseSpot(p); if (chase) { p.teleport(chase); p.lastKnock = this.time; this.emit({ t: 'respawn', p: p.idx, chase: true }); continue; } if (p.goneT > 2) { p.teleport(this.lv.respawn[p.checkpoint]); if (this.players.some((q) => q !== p && q.pos.distanceTo(p.pos) < 0.9)) { const s = this.lv.respawn[p.checkpoint]; p.teleport({ ...s, x: s.x + 0.5, z: s.z + 0.8 }); } this.emit({ t: 'respawn', p: p.idx }); } continue; }
       if (p.grounded && pr.d < 3.4 && Math.abs(t.y - 0.9 - pr.y) < 1.6) p.checkpoint = Math.max(p.checkpoint, this.lv.section(pr.s));
       if (t.y < pr.y - 2.6 || t.y < this.lv.killY) {
         this.release(p, 'fall'); p.state = 'gone'; p.stateT = 0; p.goneT = 0; this.emit({ t: 'playerFall', p: p.idx, water: wet !== null });

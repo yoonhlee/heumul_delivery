@@ -142,10 +142,10 @@ class Lasso extends Tool {
   }
   event(e) { if (e.t === 'release') { this.back = true; } }
   render(al, cv) {
-    super.render(al); const P = this.vl ||= this.loop.map(() => V()); this.loop.forEach((r, i) => P[i].lerpVectors(this.loopP[i], r, al)); if (this.k > 0 && cv) for (const q of P) cv.squish(q); writeTube(this.L.geometry, P, RR, { closed: true, cols: 7, v: 9 }); writeTube(this.M.geometry, this.main.at(al), RR, { cols: 7, v: 9 }); writeTube(this.Tm.geometry, this.tail.at(al), RR, { cols: 7, v: 9 });
+    super.render(al); const P = this.vl ||= this.loop.map(() => V()); this.loop.forEach((r, i) => P[i].lerpVectors(this.loopP[i], r, al)); if (this.k > 0 && cv) for (const q of P) cv.squish(q); writeTube(this.L.geometry, P, RR, { closed: true, cols: 7, v: 2.3 }); writeTube(this.M.geometry, this.main.at(al), RR, { cols: 7, v: 2.3 }); writeTube(this.Tm.geometry, this.tail.at(al), RR, { cols: 7, v: 2.3 });
   }
 }
-function coilGeo(pts) { const N = pts.length, g = dynGeo(N, 7, ROPE, 0.88); writeTube(g, pts.map((q) => V(...q)), RR, { cols: 7, v: 9 }); return g; }
+function coilGeo(pts) { const N = pts.length, g = dynGeo(N, 7, ROPE, 0.88); writeTube(g, pts.map((q) => V(...q)), RR, { cols: 7, v: 2.3 }); return g; }
 
 // ── 뚫어뻥 두 개 ──────────────────────────
 // 양손에 하나씩. 빨판이 겉면에 붙고, 새면 뽁 떨어졌다가 다시 눌러 붙인다.
@@ -269,7 +269,7 @@ class Gloves extends Tool {
 export class Tether {
   constructor(scene, noun) { this.g = new T.Group(); this.scene = scene; scene.add(this.g); this.noun = noun; const g = new Geo(); g.lathe(0, 0, 0, [[0.001, 0], [0.19, 0], [0.205, 0.018], [0.205, 0.05], [0.17, 0.15], [0.10, 0.19], [0.075, 0.205], [0.075, 0.225], [0.055, 0.235], [0.001, 0.236]], '#3b4148', -0.55, 28); g.tf([0, 0.27, 0], [Math.PI / 2, 0, 0], () => { const P = []; for (let i = 0; i <= 20; i++) { const a = i / 20 * PI2; P.push([Math.cos(a) * 0.052, 0, Math.sin(a) * 0.052]); } g.tube(P, 0.012, '#c9ced4', -0.25, 8); }); g.box(0, 0.11, 0.176, 0.10, 0.06, 0.01, '#f4c531', 0.4, { r: 0.004 }); const geo = g.build(); geo.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2)); this.mat = propMaterial({ def: { METAL: 1 } }); this.w = new T.Mesh(geo, this.mat); this.w.frustumCulled = false; this.rm = propMaterial({ rope: true }); this.r = new T.Mesh(dynGeo(30, 6, '#f2efe6', 0.8), this.rm); this.r.frustumCulled = false; this.g.add(this.w, this.r); this.rope = new Rope(9, 0.4); this.casters = [this.w, this.r]; this.life = 1e9; }
   tick(cg, dt) { const A = cg?.anchor; if (A) { this.w.position.set(A.x, A.y, A.z); const p = V(), q = new T.Quaternion(); partPose(cg, 0, p, q); const bot = V(0, this.noun === 'giraffe' ? 0.98 : this.noun === 'fish' ? 0.04 : 0.02, 0).applyQuaternion(q).add(p), top = V(A.x, A.y + 0.31, A.z); if (this.rope.fresh) this.rope.lay(top, bot); this.rope.pin.set(0, top); this.rope.pin.set(8, bot); this.rope.len = Math.max(0.1, top.distanceTo(bot) * 1.02); this.fl = A.y; } else { this.rope.pin.delete(8); this.rope.len = Math.max(this.rope.len, 0.3); if (this.life > 9) this.life = 6; this.life -= dt; this.w.scale.setScalar(sst(0, 0.35, this.life) + 1e-3); } this.rope.tick(dt, { floor: (this.fl ?? 12) + 0.02 }); return this.life > 0; }
-  render(al) { writeTube(this.r.geometry, this.rope.at(al), 0.011, { cols: 6, v: 9 }); }
+  render(al) { writeTube(this.r.geometry, this.rope.at(al), 0.011, { cols: 6, v: 4.3 }); }
   dispose() { this.g.removeFromParent(); this.w.geometry.dispose(); this.r.geometry.dispose(); this.mat.dispose(); this.rm.dispose(); }
 }
 
