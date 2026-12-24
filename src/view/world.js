@@ -65,6 +65,12 @@ export class World {
       case 'crack': cg?.setHp(e.hp, e.pos); this.rig.shake(clamp(0.28 + e.dmg * 0.012, 0, 0.7)); for (const c of this.chars) c.gasp(0.8); this.fx.dust(_v.copy(e.pos), 6, 0.8, [0.97, 0.95, 0.92]); this.chips(e.pos, clamp(e.dmg / 5, 2, 10)); break;
       case 'bounce': cg?.kick(clamp(e.v * 1.1, 1, 6), e.dir); break;
       case 'heave': this.char(e.p)?.squashHit(-2.6); { const p = g.players.find((q) => q.idx === e.p); if (p) this.fx.dust(_v.set(p.pos.x, p.pos.y - 0.86, p.pos.z), 3, 0.6); } break;
+      // 함께 들기: 영— 하고 웅크렸다가 차! 하고 같이 솟는다
+      case 'yo': this.char(e.p)?.squashHit(e.lone ? 1.5 : 2.6); break;
+      case 'cha': for (const c of this.chars) { c.squashHit(-4.2 - 1.2 * e.k); const p = g.players.find((q) => q.idx === c.idx); if (p) this.fx.dust(_v.set(p.pos.x, p.pos.y - 0.86, p.pos.z), 5, 0.8); } cg?.kick(1.2 + e.k); { const n = 8 + Math.round(8 * e.k); for (let i = 0; i < n; i++) { const a = i / n * 6.283; this.fx.add({ p: V(e.pos.x + Math.cos(a) * 0.5, e.pos.y + 0.5, e.pos.z + Math.sin(a) * 0.5), v: V(Math.cos(a) * 2.6, 0.7, Math.sin(a) * 2.6), g: 0, drag: 3.4, life: 0.42, s0: 0.06, s1: 0.012, kind: 1, c: e.k > 0.5 ? [1.5, 1.15, 0.4] : [1, 0.96, 0.85] }); } } break;
+      case 'yoMiss': this.char(e.p)?.gasp(0.5); break;
+      case 'topple': for (const c of this.chars) c.gasp(1.3); this.rig.punch(1); this.fx.dust(_v.set(e.pos.x + e.dir.x * 0.7, e.pos.y - 0.2, e.pos.z + e.dir.z * 0.7), 12, 1.4); break;
+      case 'join': { const p = g.players.find((q) => q.idx === e.p), c = this.char(e.p); c?.squashHit(-4); if (p) this.fx.spark(_v.set(p.pos.x, p.pos.y + 0.9, p.pos.z), 14, [0.6, 1, 0.5]); break; }
       case 'flop': this.fx.dust(_v.copy(cg.cur[0].p), 6, 1); break;
       case 'bonk': case 'doorHit': this.rig.shake(0.3); { const p = g.players.find((q) => q.idx === e.p); if (p) this.fx.spark(p.pos, 8, [1, 0.9, 0.5]); } break;
       case 'gateHit': case 'gateShut': this.gate.shake = e.t === 'gateHit' ? 1 : 0.4; if (e.t === 'gateHit') this.rig.shake(0.35); break;
@@ -100,7 +106,7 @@ export class World {
 
   tick(dt) { // 물리 한 틱마다
     const g = this.game; this.time += dt; for (const v of this.views) v.tick(v === this.bridge ? g.bridge : v === this.gate ? g.gate : g, dt, this); this.map.tick?.(g, dt, this); this.slot.tick(dt); this.tboard.tick(g, dt); if (this.customer.on && this.customer.t < 1.4 && g.cargo) g.cargo.center(this.customer.from); this.customer.tick(dt); this.fx.step(dt); for (const c of this.crowns) c.step(dt); this.debris.step(dt);
-    for (const c of this.chars) { const p = g.players.find((q) => q.idx === c.idx); if (p) { c.tick(p, dt, g); if (p.tool?.id === 'strap' && p.grips && p.tool.sta < 0.5 && g.frame % (p.tool.sta < 0.25 ? 11 : 22) === c.idx * 5) this.sweat(c.idx, 1); } }
+    for (const c of this.chars) { const p = g.players.find((q) => q.idx === c.idx); if (p) { c.tick(p, dt, g); if (p.tool?.id === 'strap' && p.grips && p.tool.sta < 0.5 && g.frame % (p.tool.sta < 0.25 ? 11 : 22) === c.idx * 5) this.sweat(c.idx, 1); const m = p.grips ? g.tt.m : 0; if (m > 0.42 && g.frame % (m > 0.7 ? 9 : 20) === c.idx * 4) this.sweat(c.idx, 1); } }
     if (this.tether && !this.tether.tick(g.cargo?.parts.length ? g.cargo : null, dt)) this.setTether(false);
     if (this.cargo && g.cargo && g.cargo.parts.length) { this.cargo.tick(g.cargo, dt); this.lastCargo = this.cargo.cur[0].p.clone(); this.lastCargo.y += 0.7; const a = g.combo.adj.id, k = this.cargo.k; if (g.frame % 5 === 0) { const b = this.cargo.cur[0].p; if (a === 'slippery' && Math.random() < 0.5 + k) this.fx.drops(_v.set(b.x + (Math.random() - 0.5) * 0.9, b.y + 0.5 + Math.random() * 0.7, b.z + (Math.random() - 0.5) * 0.9), 1, 0.35, [0.8, 0.95, 1], 0.2); if (g.combo.rare && Math.random() < 0.6) this.fx.spark(_v.set(b.x, b.y + 0.9, b.z), 1, [1, 0.8, 0.3], 0.5); if (a === 'floaty') this.fx.add({ p: V(b.x + (Math.random() - 0.5) * 1.4, b.y, b.z + (Math.random() - 0.5) * 1.4), v: V(0, 0.7 + k, 0), drag: 0.2, life: 0.9, s0: 0.05, s1: 0.09, kind: 2, c: [0.5, 0.75, 1], a: 0.5 }); } }
     if (this.goldT && !(this.darkT > 0) && Math.random() < 0.3) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 1.7; this.fx.add({ p: V(Math.cos(a) * r, 12.3 + Math.random() * 5, 6.2 + Math.sin(a) * r), v: V(0, -0.25, 0), life: 1.6, s0: 0.045, s1: 0.02, kind: 1, c: [1.6, 1.15, 0.4], wob: 0.4, drag: 0.2 }); }

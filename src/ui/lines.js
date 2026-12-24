@@ -33,9 +33,9 @@ export function oneLiner(res, rnd) {
   if (res.kind === 'fall' && !sea) return pick(LINES.fall.filter((x) => !SEA.test(x)).concat(res.wet ? FALL.river : FALL[res.map]), rnd); return pick(LINES[res.kind], rnd);
 }
 export function culpritText(res, names) {
-  const c = res.culprit, solo = res.solo; if (c.why === 'giveup') return ['공동 포기', '']; if (c.why === 'gravity') return ['중력', '아무도 안 잡고 있었어'];
-  const let_go = c.how === 'fall' ? '넘어지면서 놓쳤어' : c.how === 'slip' ? LOST[TOOL[res.combo?.adj.id]?.id] || '손에서 미끄러졌어' : '마지막으로 손을 놨어';
-  if (solo) return ['너', c.why === 'slip' ? let_go : '너밖에 없었어']; const n = c.who.map((i) => names[i]).join(', ');
-  if (c.why === 'slip') return c.who.length > 1 ? [n, '거의 동시에 손을 놨어'] : [n, let_go]; return [n, c.who.length > 1 ? '끝까지 들고 있었어' : '그때 혼자 들고 있었어'];
+  const c = res.culprit; if (c.why === 'giveup') return ['공동 포기', '']; if (c.why === 'gravity') return ['중력', '아무도 안 잡고 있었어'];
+  const let_go = c.how === 'yo' ? '영차에 대답을 안 했어' : c.how === 'left' ? '혼자 두고 가 버렸어' : c.how === 'tip' ? '한쪽으로 쏟아졌어' : c.how === 'fall' ? '넘어지면서 놓쳤어' : c.how === 'slip' ? LOST[TOOL[res.combo?.adj.id]?.id] || '손에서 미끄러졌어' : '마지막으로 손을 놨어';
+  const n = c.who.map((i) => names[i]).join(', ');
+  if (c.why === 'slip') return c.who.length > 1 ? [n, c.how === 'tip' ? '영차가 늦었어' : '거의 동시에 손을 놨어'] : [n, let_go]; return [n, c.who.length > 1 ? '끝까지 들고 있었어' : '그때 혼자 들고 있었어'];
 }
 export const mmss = (t) => `${Math.floor(t / 60)}분 ${String(Math.floor(t % 60)).padStart(2, '0')}초`;

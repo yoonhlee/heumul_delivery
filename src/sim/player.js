@@ -237,7 +237,8 @@ export class Player {
     const tray = T?.id === 'tray';
     if (tray && !this.groundCargo && (!cg.trayBy || cg.trayBy === this || !cg.trayBy.grips)) {
       cg.trayBy = this; const e = this.liftK * this.liftK * (3 - 2 * this.liftK), b = cg.root.body, bt = b.translation(), br = b.rotation(); _a.set(0, 0, 0).applyQuaternion(_q.set(br.x, br.y, br.z, br.w)); const base = bt.y + _a.y, gy = game.lv?.project(bt.x, bt.z)?.y ?? feet;
-      const low = cg.lowY(), want = Math.max(feet + 0.40 * e - sink, Math.min(gy, feet + 0.8) + 0.16 * e) + sl.y, off = Math.min(base, low + 0.12); let m = 0, vy = 0; for (const q of cg.parts) { m += q.m; vy += q.m * q.body.linvel().y; } vy /= m;
+      if (!((this._dk = (this._dk ?? 0) + 1) % 5)) T.room = Math.min(0, headroom(this, cg, feet)); T.high = (T.high ?? 0) + clamp((T.room ?? 0) - (T.high ?? 0), -1.6 * dt, 0.7 * dt); // 낮은 문 앞에서는 쟁반을 미리 낮춘다
+      const low = cg.lowY(), want = Math.max(feet + 0.40 * e - sink + T.high, Math.min(gy, feet + 0.8) + 0.16 * e) + sl.y, off = Math.min(base, low + 0.12); let m = 0, vy = 0; for (const q of cg.parts) { m += q.m; vy += q.m * q.body.linvel().y; } vy /= m;
       const W = 13, ay = GRAV * cg.gScale + clamp(W * W * (want - off), -40, 40) + 1.7 * W * (this.vel.y * 0.5 - vy), j = clamp(ay * m, 0, P.cap * Math.min(n, 2) * 1.15) * dt; for (const q of cg.parts) q.body.applyImpulse({ x: 0, y: j * q.m / m, z: 0 }, true); fy -= j / n; lim.up = lim.down = 0;
       cg.trayF = j;
     } else if (tray) { fy -= (cg.trayF || 0) / n; lim.up = lim.down = 0; }
@@ -247,7 +248,7 @@ export class Player {
       const p = cg.toWorld(gr.owner, gr.local, gr.world); c.addScaledVector(p, 0.5); if (gr.off > 0) continue; // 빨판이 떨어진 손
       const e = this.liftK * this.liftK * (3 - 2 * this.liftK);
       _t.copy(this.pos).addScaledVector(_f, reach).addScaledVector(_s, gr.side * 0.27); _t.x += sl.x * 0.6; _t.z += sl.z * 0.6; _t.y = feet + sl.y - sink + high + this.liftH * e + (1 - e) * (p.y - feet); cg.handY = _t.y;
-      _t.y -= TL * (tt.x * (p.x - tx0) + tt.z * (p.z - tz0)); _t.x += tt.x * 0.16; _t.z += tt.z * 0.16; // 기우는 쪽 손은 내려가고 반대쪽 손은 딸려 올라간다
+      _t.y += tt.hop - (tt.call?.p === this.idx ? 0.07 : 0) - TL * (tt.ox * (p.x - tx0) + tt.oz * (p.z - tz0)); _t.x += tt.ox * 0.16 + tt.sx; _t.z += tt.oz * 0.16 + tt.sz; // 기우는 쪽 손은 내려가고 반대쪽 손은 딸려 올라간다
       if (over > 1.02) _t.y = Math.min(_t.y, feet + 0.75);
       if (this.heave > 0) { _t.y += 0.3 * this.heave; _t.x += (this.wishX * 0.25 - this.wishZ * this.heaveSide * 0.3) * this.heave; _t.z += (this.wishZ * 0.25 + this.wishX * this.heaveSide * 0.3) * this.heave; }
       _vt.copy(this.vel); _vt.y *= 0.5; if (tray) { _t.y = p.y; const v = gr.owner.part.body.linvel(); _vt.y = v.y; }
@@ -271,11 +272,11 @@ export class Player {
       const root = cg.root.body.rotation();
       _q.setFromAxisAngle(UP, this.holdYaw).multiply(this.relQ); // 목표
       { const m = Math.hypot(sl.x, sl.z); if (m > 1e-3) { _h.set(sl.z / m, 0, -sl.x / m); _q.premultiply(_q2.setFromAxisAngle(_h, Math.min(0.5, m * 0.95))); } } // 출렁이면 기운다
-      if (tt.m > 1e-3 && TL) { _h.set(tt.z / tt.m, 0, -tt.x / tt.m); _q.premultiply(_q2.setFromAxisAngle(_h, TL * tt.m)); }
+      { const m = Math.hypot(tt.ox, tt.oz); if (m > 1e-3 && TL) { _h.set(tt.oz / m, 0, -tt.ox / m); _q.premultiply(_q2.setFromAxisAngle(_h, TL * m)); } }
       if (this.heave > 0) { _h.set(-this.wishZ, 0, this.wishX).normalize(); _q.premultiply(_q2.setFromAxisAngle(_h, 0.32 * this.heave)).premultiply(_q2.setFromAxisAngle(UP, 0.35 * this.heave * this.heaveSide)); } // 앞쪽을 들어 올리며 비튼다
       const cur = new Quaternion(r.x, r.y, r.z, r.w); const er = cur.multiply(_q.invert());
       let { x, y, z } = er; if (er.w < 0) { x = -x; y = -y; z = -z; } x *= 2; y *= 2; z *= 2;
-      const pullF = cg.lift > 0 && !cg.tied ? cg.liftForce(n) : 0; const maxT = Math.max(cg.mass * cg.gScale * GRAV, pullF) * (n === 1 ? 0.2 : 0.16 + 0.5 * tt.m) * (1 + this.heave) * (T?.id === 'tray' ? 1.6 : 1) + 12;
+      const pullF = cg.lift > 0 && !cg.tied ? cg.liftForce(n) : 0; const maxT = Math.max(cg.mass * cg.gScale * GRAV, pullF) * (T?.id === 'tray' ? (n === 1 ? 0.8 : 0.55 + 0.6 * tt.m) : n === 1 ? 0.2 : 0.16 + 0.5 * tt.m) * (1 + this.heave) + 12; /* 쟁반은 바닥이 있어서 물건이 눕지 않는다 */
       const I = Math.max(cg.mass * 0.55, Math.min(pullF * 0.027, part.I.x * 3.4)) / n, W = n === 1 ? 9 : 6;
       let tx = -(W * W * x + 1.6 * W * w.x) * I, ty = -(W * W * y * 0.5 + 1.2 * W * w.y) * I, tz = -(W * W * z + 1.6 * W * w.z) * I;
       const tl = Math.hypot(tx, ty, tz); if (tl > maxT) { const s = maxT / tl; tx *= s; ty *= s; tz *= s; }

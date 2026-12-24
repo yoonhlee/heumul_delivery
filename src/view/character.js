@@ -61,6 +61,13 @@ export class CharacterView {
   recoil(k = 1) { for (const a of this.arms) { a.slap = 0.42; a.slapK = k; } }
   gasp(t = 0.8) { this.shock = Math.max(this.shock, t); }
   squashHit(v) { this.st.sqV -= v; }
+  // 기우는 짐과 버티기: 온몸이 기우는 쪽 반대로 젖혀진다. 낮은 쪽은 쪼그려 밀어 올리고 높은 쪽은 발끝으로 서서 잡아당긴다
+  _strain(o, p, game, dt) {
+    const S = this.sp ||= { lean: 0, squat: 0, roll: 0, up: 0, tip: 0, step: 0 }, K = this.sk ||= { x: 0, z: 0, low: 0, m: 0 }, tt = game?.tt, cg = game?.cargo?.parts.length ? game.cargo : null, on = p.grips && cg && tt && game.phase === 'carry', m = on ? Math.min(1, Math.hypot(tt.ox, tt.oz)) : 0, a = Math.min(1, dt * 13), pw = on ? Math.pow(m, 1.25) / (m || 1) : 0;
+    let lo = 0; if (on) { const b = cg.root.body.translation(), dx = p.pos.x - b.x, dz = p.pos.z - b.z, d = Math.hypot(dx, dz) || 1; lo = (dx * tt.ox + dz * tt.oz) / d; } K.x += (-(on ? tt.ox : 0) * pw - K.x) * a; K.z += (-(on ? tt.oz : 0) * pw - K.z) * a; K.low += (lo - K.low) * a; K.m += (m - K.m) * a;
+    const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), q = Math.max(0, K.m - 0.4) / 0.6, sh = q * q, call = tt?.call?.p === p.idx ? 1 : 0; this.wind = (this.wind || 0) + (call - (this.wind || 0)) * Math.min(1, dt * 18);
+    S.lean = o.lean + clamp((K.x * sy + K.z * cy) * 0.5, -0.42, 0.42) + sh * 0.022 * Math.sin(this.t * 47); S.roll = o.roll - clamp((K.x * cy - K.z * sy) * 0.5, -0.42, 0.42) + sh * 0.026 * Math.sin(this.t * 53 + 1); S.squat = o.squat + 0.17 * clamp(K.low, 0, 1) + 0.13 * this.wind; S.tip = Math.max(o.tip, clamp(-K.low * 1.5, 0, 1)); S.up = o.up; S.step = o.step; return S;
+  }
 
   // 물리 한 틱마다 (1/60초). 흔들림을 여기서만 계산하니 프레임 속도와 상관없이 같은 모양이다.
   tick(p, dt, game) {
@@ -71,7 +78,7 @@ export class CharacterView {
     const feetY = p.pos.y - 0.9, down = p.state === 'down', gone = p.state === 'gone', vx = p.vel.x, vz = p.vel.z, hv = Math.hypot(vx - p.groundVel.x, vz - p.groundVel.z);
     // 몸 기울기 틀
     const tilt = _q.copy(p.tilt).clone(), base = V(p.pos.x, feetY, p.pos.z), cen = V(p.pos.x, p.pos.y, p.pos.z);
-    const yq = new T.Quaternion().setFromAxisAngle(UP, p.yaw), body = tilt.clone().multiply(yq), tool = this.tool && p.tool ? this.tool : null, on = tool && !down && !gone, ps = on ? tool.pose : NOPOSE, cl = Math.cos(ps.lean), sl = Math.sin(ps.lean), cr = Math.cos(ps.roll), sr = Math.sin(ps.roll), sqt = ps.squat, upv = ps.up;
+    const yq = new T.Quaternion().setFromAxisAngle(UP, p.yaw), body = tilt.clone().multiply(yq), tool = this.tool && p.tool ? this.tool : null, on = tool && !down && !gone, ps = on ? this._strain(tool.pose, p, game, dt) : NOPOSE, cl = Math.cos(ps.lean), sl = Math.sin(ps.lean), cr = Math.cos(ps.roll), sr = Math.sin(ps.roll), sqt = ps.squat, upv = ps.up;
     // 도구 때문에 숙이거나 쪼그리면 발을 축으로 온몸이 기운다
     const W = (x, y, z) => { y -= sqt * clamp((y - 0.1) / 0.36, 0, 1); const Y = y * cl - z * sl; return V(x * cr - Y * sr, x * sr + Y * cr - 0.9 + upv, y * sl + z * cl).applyQuaternion(body).add(cen); };
     // 출렁이는 윗몸: 스프링에 매달린 점 두 개가 늦게 따라온다
@@ -136,7 +143,7 @@ export class CharacterView {
     if (fresh) { this.prev.forEach((b, i) => { b.p.copy(c[i].p); b.q.copy(c[i].q); b.s.copy(c[i].s); }); for (const a of this.arms) { a.psh.copy(a.sh); a.pn.forEach((n, i) => n.copy(a.n[i])); } }
     // 표정
     const F = this.face; this.blinkT -= dt; if (this.blinkT < 0) this.blinkT = 1.6 + ((this.t * 7.3) % 1) * 3; const bl = this.blinkT < 0.13 ? 1 : 0; F.blink += (bl - F.blink) * 0.6; this.shock = Math.max(0, this.shock - dt);
-    const sq = p.state === 'flat' ? 1 : p.cheer ? (Math.sin(this.t * 2.6 + this.idx) > -0.35 ? 1 : 0) : holding ? clamp((p.stretch - 0.35) * 1.7, 0, 1) : down ? 1 : this.arms[0].slap > 0 ? 1 : 0; F.squint += (sq - F.squint) * 0.3; F.gasp += ((this.shock > 0 || gone ? 1 : 0) - F.gasp) * 0.4;
+    const sq = p.state === 'flat' ? 1 : p.cheer ? (Math.sin(this.t * 2.6 + this.idx) > -0.35 ? 1 : 0) : holding ? Math.max(clamp((p.stretch - 0.35) * 1.7, 0, 1), clamp(((this.sk?.m || 0) - 0.34) * 2.6, 0, 1), this.wind || 0) : down ? 1 : this.arms[0].slap > 0 ? 1 : 0; F.squint += (sq - F.squint) * 0.3; F.gasp += ((this.shock > 0 || gone ? 1 : 0) - F.gasp) * 0.4; if (this.shock > 0) F.squint *= 0.6;
   }
 
   render(al, dt) {

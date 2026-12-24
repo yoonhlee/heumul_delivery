@@ -7,6 +7,8 @@ const NONE = { x: 0, z: 0, jump: false, grab: false, giveup: false };
 // 사람 구실을 어떻게 나누는지. duo: 봇 둘, buddy: 봇과 신입, 나머지는 "혼자서는 못 깬다"를 확인하는 짝들
 export const CREW = {
   duo: (g, o) => [new Bot(g, 0, o), new Bot(g, 1, o)],
+  pals: (g, o) => [new Bot(g, 0, { ...o, slow: true }), new Bot(g, 1, { ...o, slow: true })], // 늦게 알아채고 가끔 대답을 놓치는, 사람 같은 짝
+  solo: (g, o) => [new Bot(g, 0, { ...o, slow: true }), new Buddy(g, 1, o)], // 그런 사람 혼자와 신입
   buddy: (g, o) => [new Bot(g, 0, o), new Buddy(g, 1, o)],
   lone: (g, o) => [new Bot(g, 0, { ...o, lone: true }), { think: () => NONE }], // 짝은 자리에 없다
   idle: (g, o) => { const b = new Bot(g, 1, { ...o, mute: true }); return [new Bot(g, 0, { ...o, lone: true }), { think: () => { const i = b.think(); return g.players[1].grips ? { ...NONE, grab: true } : i; } }]; }, // 잡고만 있는 짝
@@ -17,7 +19,7 @@ export const CREW = {
 let ready;
 export async function run(combo, crew, o = {}) {
   await (ready ||= RAPIER.init());
-  const g = new Game(RAPIER, { seed: 7, map: o.map, diff: o.diff, solo: crew === 'buddy' }); g.forced = combo; g.startRound();
+  const g = new Game(RAPIER, { seed: 7, map: o.map, diff: o.diff, solo: crew === 'buddy' || crew === 'solo' }); g.forced = combo; g.startRound();
   const bots = CREW[crew](g, { ...o, front: o.front ?? 0 });
   const stats = { cracks: [], slips: 0, falls: 0, knocks: 0, topples: 0, yo: 0, miss: 0, peak: 0, lean: 0 }; let held = 0;
   for (let i = 0; i < 60 * (o.limit ?? 240); i++) {

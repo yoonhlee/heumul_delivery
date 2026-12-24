@@ -87,10 +87,12 @@ export function stepSlosh(game, dt) {
   const m = Math.hypot(S.x, S.z); game.tip = m / RIM;
   if (!H.length) { const k = Math.exp(-dt * 6); S.x *= k; S.z *= k; S.vx *= k; S.vz *= k; S.y *= k; S.vy *= k; return; }
   if (m > RIM && game.phase === 'carry') { // 휙! 쟁반에서 튀어 올랐다. 떨어지는 자리에 쟁반을 대면 다시 받는다
-    const ux = S.x / m, uz = S.z / m; for (const p of H) game.release(p, 'slip'); for (const p of H) p.grabCd = 0.22;
-    for (const b of cg.parts) { const v = b.body.linvel(); b.body.applyImpulse({ x: ux * L.kick * b.m, y: (L.toss - Math.min(0, v.y)) * b.m, z: uz * L.kick * b.m }, true); }
-    cg.tossT = 1.6; cg.bounceLeft = 1; S.vx = S.vz = 0; game.emit({ t: 'toss', v: L.toss, pos: cg.center(V()) });
+    const ux = S.x / m, uz = S.z / m; for (const p of H) game.release(p, 'slip'); for (const p of H) p.grabCd = 0.22; fling(game, ux, uz);
   }
+}
+export function fling(game, ux, uz, k = 1) {
+  const cg = game.cargo, S = cg.slosh, L = cg.law; for (const b of cg.parts) { const v = b.body.linvel(); b.body.applyImpulse({ x: ux * L.kick * k * b.m, y: (L.toss - Math.min(0, v.y)) * b.m, z: uz * L.kick * k * b.m }, true); }
+  cg.tossT = 1.6; cg.bounceLeft = 1; S.vx = S.vz = 0; game.emit({ t: 'toss', v: L.toss, pos: cg.center(V()) });
 }
 // 튀어 오른 물건 밑에 쟁반을 대서 받는다
 export function scoop(p, game) {
