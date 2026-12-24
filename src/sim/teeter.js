@@ -1,0 +1,82 @@
+// 함께 들기. 물건은 받치지 않은 쪽으로 넘어간다. 둘이 박자를 맞춰 "영—차!" 해야 다시 똑바로 선다.
+// 기울기 L은 길이 0(똑바로)…1(쏟아짐)인 수평 화살표 하나다. 도구가 달라도, 몇 명이 들어도 같은 식을 쓴다.
+import { clamp, V } from './mathx.js';
+import { mulberry32 } from './rng.js';
+import { P } from './player.js';
+import { GRAV } from './cargoBody.js';
+
+export const YO = { win: 0.6, leash: 1.3, tilt: 0.52 }; // 대답을 기다리는 시간, 혼자 끌 수 있는 거리(m), 다 기울었을 때의 각도(rad)
+const _c = V();
+export const newTeeter = (seed) => ({ x: 0, z: 0, m: 0, bias: 0, sx: 0, sz: 0, wa: 0, steady: 0, call: null, miss: null, loneN: 0, loneT: 0, pairS: null, both: false, n2: 0, topples: 0, rand: mulberry32(seed) });
+const turnWander = (T, at) => { T.wa = Math.atan2(-at.tz, at.tx) + (T.rand() < 0.5 ? 0 : Math.PI) + (T.rand() - 0.5) * 1.5; }; // 주로 길 옆으로 기운다 (화면에서도 잘 보인다)
+const _at = {};
+
+export function stepTeeter(game, dt) {
+  const T = game.tt, cg = game.cargo, H = game.players.filter((p) => p.grips && !p.tool?.reel), c = cg.center(_c), n = H.length;
+  if (game.phase !== 'carry') { T.x = T.z = T.m = 0; return; }
+  const s = game.lv.project(c.x, c.z).s; game.lv.at(s, _at); T.pairS ??= s; T.steady = Math.max(0, T.steady - dt);
+  if (T.call && game.time - T.call.t > YO.win) missed(game, T, H, c);
+  if (!n) { const k = Math.exp(-dt * 5); T.x *= k; T.z *= k; T.m *= k; T.bias = 0; T.both = false; T.call = null; T._ax = undefined; return leash(game, cg, s, dt); }
+  // 받침: 물건 가운데에서 든 사람들 쪽 화살표를 더한다. 마주 서면 0, 혼자거나 한쪽에 몰리면 1
+  let ux = 0, uz = 0, vx = 0, vz = 0, walk = 0; for (const p of H) { const dx = p.pos.x - c.x, dz = p.pos.z - c.z, d = Math.hypot(dx, dz) || 1; ux += dx / d / n; uz += dz / d / n; vx += p.vel.x / n; vz += p.vel.z / n; walk += Math.hypot(p.vel.x - p.groundVel.x, p.vel.z - p.groundVel.z) / n / 2.4; }
+  const ul = Math.hypot(ux, uz), b = clamp((ul - 0.4) / 0.6, 0, 1), both = n > 1 && b < 0.5, L = cg.law; T.bias = b; walk = Math.min(1.3, walk);
+  if (both && !T.both) { T.n2++; T.loneN = 0; if (T.n2 === 1 || T.m < 0.1) turnWander(T, _at); game.emit({ t: 'pair', first: T.n2 === 1, pos: c.clone() }); }
+  T.both = both; T.loneT = both ? 0 : T.loneT + dt; const go = both && H.every((p) => p.wish > 0.2); if (go) T.pairS = Math.max(T.pairS, s); /* 둘 다 제 발로 걸을 때만 앞으로 나아간 것으로 친다 */ T.sx = ux; T.sz = uz;
+  // 1) 걸을수록 조금씩 기운다. 기울수록 더 빨리 기운다
+  const m0 = Math.hypot(T.x, T.z), hold = T.steady > 0 ? 0 : 1, drag = game.dragging && n > 1 ? 0.62 : 1; let dx = Math.sin(T.wa), dz = Math.cos(T.wa); if (m0 > 0.03) { const k = Math.min(1, m0 * 5); dx = dx * (1 - k) + T.x / m0 * k; dz = dz * (1 - k) + T.z / m0 * k; }
+  const grow = L.tip * drag * hold * (0.1 + 0.9 * walk) * (0.55 + 0.9 * m0) * dt; T.x += dx * grow; T.z += dz * grow;
+  // 2) 받치지 않은 쪽으로 넘어간다
+  if (b > 0) { const k = L.lone * b * (0.7 + 0.6 * m0) * dt / (ul || 1); T.x -= ux * k; T.z -= uz * k; }
+  // 발이 안 맞으면(한 명만 끌면) 끄는 쪽으로 쏠린다
+  if (n > 1) { const [p, q] = H, wx = p.wishX - q.wishX, wz = p.wishZ - q.wishZ, w = Math.hypot(wx, wz), a = p.wish > q.wish ? p : q, k = L.drag * Math.max(0, w - 0.4) * hold * dt; T.odd = w; if (k > 0 && a.wish > 0.1) { T.x += a.wishX / a.wish * k; T.z += a.wishZ / a.wish * k; } }
+  // 3) 급출발·급정거하면 뒤로·앞으로 쏠린다
+  T._ax ??= vx; T._az ??= vz; const f = Math.min(1, dt * 12); T._ax += (vx - T._ax) * f; T._az += (vz - T._az) * f; { let ax = (vx - T._ax) * 12, az = (vz - T._az) * 12; const a = Math.hypot(ax, az), k = (a > 14 ? 14 / a : 1) * L.sway * drag * hold * dt; T.x -= ax * k; T.z -= az * k; }
+  // 4) 기우는 쪽으로 같이 옆걸음하면 발이 밑으로 들어가 바로 선다
+  if (n > 1) { const along = vx * _at.tx + vz * _at.tz, lx = vx - along * _at.tx, lz = vz - along * _at.tz, m = Math.hypot(T.x, T.z); if (m > 0.05) { const q = clamp((lx * T.x + lz * T.z) / m, 0, 1.6) * 0.34 * dt, k = Math.max(0, m - q) / m; T.x *= k; T.z *= k; } }
+  T.m = Math.hypot(T.x, T.z); if (!go) leash(game, cg, s, dt);
+  if (T.m >= 1 && cg.adj !== 'bouncy') topple(game, H, c); else if (T.m > 1) { T.x /= T.m; T.z /= T.m; T.m = 1; } // 쟁반은 쏠린 물건이 튀어 오르는 걸로 끝난다
+}
+
+// 짝 없이는 마지막으로 함께 든 자리에서 한 걸음 반을 못 넘는다: 끌리는 쪽 끝이 땅을 파고든다
+function leash(game, cg, s, dt) {
+  const T = game.tt, over = clamp((s - T.pairS - YO.leash) / 0.7, 0, 1); T.pull = over; if (over <= 0) return; const k = Math.min(1, over * 1.6), to = -0.8 * over * over;
+  for (const p of cg.parts) { const v = p.body.linvel(), f = v.x * _at.tx + v.z * _at.tz - to; if (f > 0) p.body.applyImpulse({ x: -_at.tx * f * k * p.m, y: 0, z: -_at.tz * f * k * p.m }, true); }
+}
+
+// ── 영차 ──────────────────────────────────
+export function yo(game, p) {
+  const T = game.tt, cg = game.cargo; if (game.phase !== 'carry' || !cg || !p.grips || p.tool?.reel) return; const q = game.players.find((o) => o !== p && o.grips && !o.tool?.reel), now = game.time;
+  if (!q) { // 혼자 추켜올리면 잠깐은 더 버틴다. 할수록 덜 듣는다
+    const g = 0.34 * Math.pow(0.6, T.loneN++), k = Math.max(0, T.m - g) / (T.m || 1); T.x *= k; T.z *= k; T.m *= k; game.emit({ t: 'yo', p: p.idx, lone: true, pos: p.pos.clone() }); return;
+  }
+  if (T.call && T.call.p !== p.idx) { // 차!
+    const late = now - T.call.t, k = clamp(1 - late / YO.win, 0, 1), left = 0.1 + 0.26 * (1 - k); T.x *= left; T.z *= left; T.m *= left; T.steady = 1.1 + 0.9 * k; T.call = null; T.miss = null; game.lv.at(game.cargoS ?? 0, _at); turnWander(T, _at);
+    for (const h of [p, q]) refresh(h, cg, k); const S = cg.slosh; S.vx *= 0.2; S.vz *= 0.2; S.x *= 0.45; S.z *= 0.45; if (cg.adj === 'bouncy') S.vy = Math.min(S.vy, -0.6);
+    if (game.dragging) { p.heaveSide = -p.heaveSide; for (const h of [p, q]) { h.heaveT = 0.8; h.heaveSide = p.heaveSide; } } // 끌던 물건은 으쌰, 앞으로 쑥 나간다
+    game.emit({ t: 'cha', p: p.idx, q: q.idx, k, late, pos: cg.center(V()) }); return;
+  }
+  if (!T.call) { T.call = { p: p.idx, t: now }; game.emit({ t: 'yo', p: p.idx, pos: p.pos.clone() }); }
+}
+function missed(game, T, H, c) { // 대답이 없다: 추켜올린 쪽은 가벼워지고, 가만히 있던 짝 쪽으로 쏠린다
+  const who = T.call.p, q = H.find((p) => p.idx !== who); T.call = null; if (!q || !H.some((p) => p.idx === who)) return; const dx = q.pos.x - c.x, dz = q.pos.z - c.z, d = Math.hypot(dx, dz) || 1;
+  T.x += dx / d * 0.16; T.z += dz / d * 0.16; T.m = Math.hypot(T.x, T.z); T.miss = { p: q.idx, t: game.time }; game.emit({ t: 'yoMiss', p: who, q: q.idx });
+}
+// 영차는 도구에도 듣는다
+function refresh(p, cg, k) {
+  const t = p.tool; p.loose = 0; p.wet = 0; p.stretchT = 0; if (!t) return;
+  if (t.id === 'plunger') for (const g of p.grips) { g.seal = 1; g.off = 0; } // 빨판을 다시 뽁
+  if (t.id === 'strap') t.sta = Math.min(1, t.sta + 0.3 + 0.15 * k); // 멜빵을 추켜올린다
+}
+
+function topple(game, H, c) {
+  const T = game.tt, cg = game.cargo, ux = T.x / T.m, uz = T.z / T.m, lone = !T.both, miss = T.miss && game.time - T.miss.t < 2.6 ? T.miss.p : null; T.topples++;
+  const gone = lone && H.length === 1 ? game.players.find((p) => p !== H[0]) : null; // 혼자 두고 간 짝이 범인이다
+  for (const p of H) { game.release(p, 'tip', gone ? { p: gone.idx, why: 'left' } : miss !== null ? { p: miss, why: 'yo' } : null); p.grabCd = 0.75; }
+  const push = cg.lift > 0 ? 0.5 : 1.25; for (const b of cg.parts) b.body.applyImpulse({ x: ux * push * b.m, y: (cg.lift > 0 ? 0 : 0.5) * b.m, z: uz * push * b.m }, true);
+  const I = cg.root.I; cg.root.body.applyTorqueImpulse({ x: uz * I.x * 1.7, y: 0, z: -ux * I.z * 1.7 }, true);
+  if (cg.lift > 0) cg.freeT = -0.9; // 뜨는 물건은 잠깐 머뭇거린다. 그 틈에 다시 덮친다
+  T.x = T.z = T.m = 0; T.call = T.miss = null; T.loneN = 0; game.emit({ t: 'topple', lone, pos: c.clone(), dir: { x: ux, z: uz } });
+}
+// 기울어 끌려가는 빠르기 (m/s): 든 사람도 비틀비틀 딸려 간다
+export const drift = (T) => (T.m > 0.25 ? 0.62 * (T.m - 0.25) ** 1.5 / (T.m || 1) : 0);
+export const loneUp = (cg) => Math.min(P.cap / 2, 0.29 * cg.mass * cg.gScale * GRAV); // 혼자 들면 한쪽 끝만 들린다 (손 하나마다)

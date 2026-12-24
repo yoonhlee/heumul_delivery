@@ -6,6 +6,7 @@ import { CargoBody, GRAV } from './cargoBody.js';
 import { Player, P } from './player.js';
 import { findCulprit, GRADE } from './culprit.js';
 import { TOOL, freshTool, stepCast, stepSlosh } from './tools.js';
+import { newTeeter, stepTeeter, yo } from './teeter.js';
 import { drawCombo, makeCombo } from './words.js';
 import { mulberry32 } from './rng.js';
 import { V, Quaternion, clamp, wrapPi, quatToRotVec } from './mathx.js';
@@ -21,7 +22,7 @@ const _a = V(), _b = V(), _c = V();
 
 export class Game {
   constructor(R, opts = {}) {
-    this.R = R; this.lv = levelOf(opts.map || 'hill'); this.diff = diffOf(opts.diff ?? 1); this.pad = this.lv.pad; this.nPlayers = opts.players || 2; this.rand = mulberry32(opts.seed ?? 1);
+    this.R = R; this.lv = levelOf(opts.map || 'hill'); this.diff = diffOf(opts.diff ?? 1); this.pad = this.lv.pad; this.solo = !!opts.solo; /* 둘째 자리에 신입이 앉았는지. 규칙은 똑같고 영수증 글에만 쓴다 */ this.rand = mulberry32(opts.seed ?? 1);
     const w = this.world = new R.World({ x: 0, y: -GRAV, z: 0 });
     w.timestep = DT / SUB; w.numSolverIterations = 6;
     this.queue = new R.EventQueue(true);
@@ -30,12 +31,11 @@ export class Game {
     this._static();
     this.hazards = this.lv.hazards(this);
     this.players = [];
-    for (let i = 0; i < this.nPlayers; i++) this.players.push(new Player(R, w, i, SPAWN[i]));
-    this.soloRules = this.nPlayers === 1;
+    for (let i = 0; i < 2; i++) this.players.push(new Player(R, w, i, SPAWN[i])); // 언제나 두 명이다
     this.phase = 'ready'; this.phaseT = 0; this.puller = 0; this.combo = null; this.prevCombo = null; this.cargo = null;
     this.streak = 0; this.best = 0; this.round = 0; this.hp = 100;
     this.result = null; this.slips = []; this.giveUp = 0; this.holders = 0; this.dragging = false;
-    this.impacts = [];
+    this.impacts = []; this.tt = newTeeter(1);
   }
 
   get now() { return this.clock + this.subT; } // 장애물 시계: 판마다 0에서 시작한다
@@ -66,14 +66,13 @@ export class Game {
     this._clearCargo();
     this.phase = 'ready'; this.phaseT = 0; this.hp = 100; this.slips = []; this.result = null; this.giveUp = 0; this.runTime = 0; this.padT = 0;
     this.impacts.length = 0; this.floatT = 0; this.rescueT = 0; this.stat = { section: 0, maxS: 0 }; this.clock = 0; this.rescues = this.diff.rescue; this.rescued = 0; for (const h of this.hazards) h.reset();
-    if (!retry && this.round > 0) this.puller = (this.puller + 1) % this.players.length;
+    if (!retry && this.round > 0) this.puller = this.solo ? 0 : 1 - this.puller;
     this.round++;
     this.players.forEach((p, i) => {
       this.grips = null; p.grips = null; p.tool = null; p.slips = 0; p.holdTime = 0; p.maxSection = 0;
-      const sp = retry ? { x: i ? -2.4 : 2.4, y: 12, z: 7, yaw: Math.PI + (i ? -0.6 : 0.6) } : SPAWN[this.players.length === 1 ? 0 : i === this.puller ? 0 : 1];
+      const sp = retry ? { x: i ? -2.4 : 2.4, y: 12, z: 7, yaw: Math.PI + (i ? -0.6 : 0.6) } : SPAWN[i === this.puller ? 0 : 1];
       p.teleport(sp); p.col.setFriction(0);
     });
-    if (this.players.length === 1) this.puller = 0;
     if (retry && this.combo) { this._reveal(); } else { this.combo = null; this.emit({ t: 'ready', puller: this.puller }); }
   }
 
@@ -93,7 +92,7 @@ export class Game {
 
   _spawnCargo() {
     this._clearCargo(); if (this.players[0].tool?.adj !== this.combo.adj.id) this._equip();
-    this.cargo = new CargoBody(this.R, this.world, this.combo, V(DROP.x, DROP.y + 5.2, DROP.z), FACE[this.combo.noun.id] ?? 0, this.players.length === 1 ? 0.5 : 1);
+    this.cargo = new CargoBody(this.R, this.world, this.combo, V(DROP.x, DROP.y + 5.2, DROP.z), FACE[this.combo.noun.id] ?? 0); this.tt = newTeeter((this.round * 7919 + (this.rand() * 1e6 | 0)) | 0); /* 판마다 기우는 쪽이 다르다 */
     this.cargo.active = false; if (this.cargo.lift) this.cargo.anchor = { x: DROP.x, y: DROP.y, z: DROP.z, len: 0.34 };
   }
   // 첫 화면 시범용: 뽑기를 건너뛰고 다리 앞에서 바로 시작한다
@@ -106,19 +105,14 @@ export class Game {
   }
   _clearCargo() { if (this.cargo) { this.cargo.removeFrom(this.world); this.cargo = null; } for (const p of this.players) { p.grips = null; if (p.tool) { if (p.tool.reel) p.col.setCollisionGroups(GR.player); p.tool.cast = p.tool.reel = null; } } this.holders = 0; }
 
-  removePlayer(i) { // 중간에 나가면 남은 사람 기준으로
-    if (this.players.length < 2) return;
-    const p = this.players[i]; this.release(p, 'leave'); this.world.removeRigidBody(p.body); this.players.splice(i, 1);
-    this.soloRules = true; this.cargo?.setMassScale(0.5); if (this.puller >= this.players.length) this.puller = 0; this.emit({ t: 'leave', p: p.idx });
-  }
-
   // ── 손 ───────────────────────────────────
-  release(p, why) {
+  // blame: 놓친 까닭이 다른 사람에게 있을 때 { p, why }
+  release(p, why, blame) {
     if (!p.grips) return false;
-    const T = p.tool?.id; p.grips = null; p.grabCd = why === 'slip' ? { net: 0.12, lasso: 0.3 }[T] ?? 0.55 : 0.16; p.stretchT = 0; p.wet = 0; p.lastSlip = this.time; if (p.tool) { if (p.tool.reel) p.col.setCollisionGroups(GR.player); p.tool.reel = p.tool.cast = null; p.tool.lower = 0; } // 채는 놓치자마자 다시 휘두를 수 있다
+    const T = p.tool?.id; p.grips = null; p.grabCd = why === 'slip' || why === 'tip' ? { net: 0.12, lasso: 0.3 }[T] ?? 0.55 : 0.16; p.stretchT = 0; p.wet = 0; p.lastSlip = this.time; if (p.tool) { if (p.tool.reel) p.col.setCollisionGroups(GR.player); p.tool.reel = p.tool.cast = null; p.tool.lower = 0; } // 채는 놓치자마자 다시 휘두를 수 있다
     this.holders = this.players.filter((q) => q.grips).length;
     if (why === 'fall' && !this.holders && this.cargo) this.cargo.freeT = -1.7; // 넘어져서 놓치면 한동안은 느릿느릿 떠올라 되찾을 틈이 있다
-    if (why !== 'leave' && why !== 'end' && this.phase === 'carry') { this.slips.push({ t: this.time, p: p.idx, why }); p.slips++; }
+    if (why !== 'leave' && why !== 'end' && this.phase === 'carry') { this.slips.push({ t: this.time, p: blame ? blame.p : p.idx, why: blame ? blame.why : why }); if (why !== 'tip' || blame?.p === undefined) p.slips++; else if (this.players[blame.p] !== p) this.players[blame.p].slips++; }
     this.emit({ t: 'release', p: p.idx, why, stretch: p.stretch, pos: p.gripCenter.clone() });
     return true;
   }
@@ -146,11 +140,11 @@ export class Game {
       const eff = cg.mass * cg.gScale * GRAV, cap = P.cap * Math.max(1, this.holders), over = eff / cap;
       this.dragging = over > 1.02;
       for (const p of this.players) {
-        let k = 1; if (p.grips && !p.tool?.reel) { k = 0.9 - 0.34 * clamp(over, 0, 1); if (over > 1) k = clamp(0.52 - (over - 1) * 0.14, 0.37, 0.52); if (cg.adj === 'heavy') k = over > 1 ? clamp(0.54 - (over - 1) * 0.1, 0.4, 0.54) : 0.94 - 0.4 * Math.pow(over, 0.7); }
+        let k = 1; if (p.grips && !p.tool?.reel && this.holders === 1) k = 0.34; /* 혼자서는 한쪽 끝을 질질 끈다 */ else if (p.grips && !p.tool?.reel) { k = 0.9 - 0.34 * clamp(over, 0, 1); if (over > 1) k = clamp(0.52 - (over - 1) * 0.14, 0.37, 0.52); if (cg.adj === 'heavy') k = over > 1 ? clamp(0.54 - (over - 1) * 0.1, 0.4, 0.54) : 0.94 - 0.4 * Math.pow(over, 0.7); }
         if (p.tool?.id === 'strap' && p.grips) k *= p.tool.sta <= 0 ? 0.5 : 1 - 0.18 * clamp(1 - p.tool.sta * 2.5, 0, 1); // 지치면 후들후들
         p.speedK += (k - p.speedK) * 0.2;
       }
-      const f = cg.friction * (this.holders && this.dragging ? 0.22 : this.holders ? 0.7 : 1);
+      const f = cg.friction * (this.holders > 1 && this.dragging ? 0.22 : this.holders > 1 ? 0.7 : 1);
       if (f !== this._cf) { this._cf = f; for (const [h] of cg.colOwner) this.world.getCollider(h)?.setFriction(f); }
     } else for (const p of this.players) p.speedK += (1 - p.speedK) * 0.2;
 
@@ -168,7 +162,7 @@ export class Game {
           if (p.grips && !had) { this.holders++; if (cg.tied) { cg.tied = false; cg.anchor = null; this.emit({ t: 'untie', pos: cg.center(V()) }); } cg.touched = true; }
           if (T && !p.grips) { T.sta = Math.min(1, T.sta + 0.4 * dt); T.bub = Math.min(1, T.bub + 0.3 * dt); T.squat = Math.max(0, T.squat - 4 * dt); }
         }
-        for (const p of this.players) if (p.grips) p.applyGrips(dt, this);
+        stepTeeter(this, dt); for (const p of this.players) if (p.grips) p.applyGrips(dt, this);
         for (const d of cg.doors) d.gripped = this.players.some((p) => p.grips?.some((q) => q.owner.door === d));
         cg.bound = cg.slackT > 0 ? false : this.players.some((p) => p.grips && (p.tool?.id === 'strap' || (p.tool?.id === 'lasso' && !p.tool.reel))); if (cg.adj === 'bouncy') stepSlosh(this, dt); // 띠나 밧줄로 묶이면 문이 못 열린다
         cg.substep(dt, this.holders, (e) => this.emit(e));
@@ -200,7 +194,7 @@ export class Game {
     for (const [h, o] of cg.colOwner) { const col = this.world.getCollider(h), pr = col?.projectPoint(at, true); if (!pr) continue; if (slab && Math.abs(slab.F.uv(pr.point.x, pr.point.z)[0] - slab.u) > slab.hu + 0.12) continue; const d = pr.isInside ? 0 : Math.hypot(pr.point.x - at.x, pr.point.y - at.y, pr.point.z - at.z); if (d < nd) { nd = d; near = { o, x: pr.point.x, y: pr.point.y, z: pr.point.z }; } }
     if (!near) return false; const k = clamp(62 / cg.mass, 0.55, 1.15) * (this.holders ? 0.75 : 1);
     if (kc) for (const p of cg.parts) { const v = p.body.linvel(), al = v.x * dir.x + v.z * dir.z, j = Math.max(0, kc * k - al) * p.m; p.body.applyImpulse({ x: dir.x * j, y: up * k * p.m, z: dir.z * j }, true); }
-    this._hitT = this.time; this._pend = null; this.impacts.length = 0; this._impact({ dv: dv * clamp(62 / cg.baseMass, 0.45, 1), bc: null, dir, at: near, cap: clamp(50 / cg.baseMass, 0.55, 1) }); return true; // 무거운 것일수록 부딪혀도 덜 흔들리고 덜 상한다 (혼자 들 때 줄여 둔 무게가 아니라 본래 무게로 잰다)
+    this._hitT = this.time; this._pend = null; this.impacts.length = 0; this._impact({ dv: dv * clamp(62 / cg.mass, 0.45, 1), bc: null, dir, at: near, cap: clamp(50 / cg.mass, 0.55, 1) }); return true; // 무거운 것일수록 부딪혀도 덜 흔들리고 덜 상한다 
   }
   _contacts(dt, v0, vb) {
     const cg = this.cargo; if (!cg) { this.queue.drainContactForceEvents(() => {}); return; }
@@ -293,7 +287,7 @@ export class Game {
     this._finish({ ok: true, kind: 'ok', state: g.label, stars: g.stars, longest: lead, holdTime: mx });
     this.emit({ t: 'success', stars: g.stars });
     // 길에서 떨어졌거나 한참 뒤처진 친구도 축하 자리에는 하늘에서 떨어져 끼어든다
-    if (this.players.length > 1) { const D = this.pad, [fx, fz] = this.lv.face, far = (p) => p.state === 'gone' || Math.hypot(p.pos.x - D.x, p.pos.z - D.z) > 5 || Math.abs(p.pos.y - 0.9 - D.y) > 2.5, [a, b] = this.players; if (far(a) || far(b)) { const q = far(a) ? b : a; q.spot = fx ? (q.pos.z - D.z) * fx < 0 ? -1 : 1 : (q.pos.x - D.x) * -fz < 0 ? -1 : 1; (q === a ? b : a).spot = -q.spot; for (const p of this.players) if (far(p)) { this.release(p, 'fall'); p.teleport({ x: D.x - fx * 0.75 - fz * p.spot * 1.95, y: D.y + 4.2, z: D.z - fz * 0.75 + fx * p.spot * 1.95, yaw: Math.atan2(-fx, -fz) }); p.late = true; this.emit({ t: 'late', p: p.idx, pos: p.pos.clone() }); } } }
+    { const D = this.pad, [fx, fz] = this.lv.face, far = (p) => p.state === 'gone' || Math.hypot(p.pos.x - D.x, p.pos.z - D.z) > 5 || Math.abs(p.pos.y - 0.9 - D.y) > 2.5, [a, b] = this.players; if (far(a) || far(b)) { const q = far(a) ? b : a; q.spot = fx ? (q.pos.z - D.z) * fx < 0 ? -1 : 1 : (q.pos.x - D.x) * -fz < 0 ? -1 : 1; (q === a ? b : a).spot = -q.spot; for (const p of this.players) if (far(p)) { this.release(p, 'fall'); p.teleport({ x: D.x - fx * 0.75 - fz * p.spot * 1.95, y: D.y + 4.2, z: D.z - fz * 0.75 + fx * p.spot * 1.95, yaw: Math.atan2(-fx, -fz) }); p.late = true; this.emit({ t: 'late', p: p.idx, pos: p.pos.clone() }); } } }
   }
   // 배달 성공: 물건 양옆으로 비켜서서 화면을 보고 폴짝폴짝 뛴다
   _cheer() {
@@ -304,10 +298,10 @@ export class Game {
       _q.setFromAxisAngle(UPV, yawF + ({ cake: 0, glass: 0, fridge: 0.35 }[this.combo.noun.id] ?? 0.55)).multiply(_q2.set(r.x, r.y, r.z, r.w).invert()); quatToRotVec(_q, _b); if (_b.length() > 0.9) _b.setLength(0.9);
       b.setLinvel({ x: v.x + (sp(this.pad.x + 0.1 * fx - p.x, 4) - v.x) * k * 0.5, y: v.y + (sp(ty - p.y, 5) - v.y) * k * 0.5, z: v.z + (sp(this.pad.z + 0.1 * fz - p.z, 4) - v.z) * k * 0.5 }, true); b.setAngvel({ x: w.x + (_b.x * 9 - w.x) * k * 0.5, y: w.y + (_b.y * 9 - w.y) * k * 0.5, z: w.z + (_b.z * 9 - w.z) * k * 0.5 }, true);
     }
-    const solo = this.players.length === 1, left = solo ? null : this.players[0].pos.z <= this.players[1].pos.z ? 0 : 1; const t = this.time;
+    const left = this.players[0].pos.z <= this.players[1].pos.z ? 0 : 1; const t = this.time;
     for (const p of this.players) {
       const inp = p.input; inp.grab = false; inp.jump = false; inp.x = inp.z = 0; if (p.state !== 'walk') { p.cheer = 0; continue; }
-      p.spot ??= (solo ? (p.pos.z < this.pad.z ? -1 : 1) : this.players.indexOf(p) === left ? -1 : 1);
+      p.spot ??= (this.players.indexOf(p) === left ? -1 : 1);
       const dx = this.pad.x - fx * 0.75 - fz * p.spot * 1.95 - p.pos.x, dz = this.pad.z - fz * 0.75 + fx * p.spot * 1.95 - p.pos.z, d = Math.hypot(dx, dz);
       if (d > 0.22 && !p.there) { const k = Math.min(1, d * 1.6 + 0.25); inp.x = dx / d * k; inp.z = dz / d * k; if (this.phaseT > 1.6 && this.phase === 'ending') p.there = true; continue; }
       p.there = true; p.cheer = 1; p.yaw += clamp(wrapPi(yawF - p.spot * 0.42 - p.yaw), -9 * DT, 9 * DT);
@@ -317,7 +311,7 @@ export class Game {
   _finish(r) {
     const mostN = Math.max(0, ...this.players.map((p) => p.slips));
     this.result = { ...r, combo: this.combo, time: this.runTime, section: this.lv.sections[this.stat.section], sectionIdx: this.stat.section, map: this.lv.id, diff: this.diff.id, wet: !!this.cargo && this.lv.water(this.cargo.center(_c).x, _c.z) !== null, rescued: this.rescued, puller: this.puller, hp: this.hp,
-      most: mostN ? { who: this.players.filter((p) => p.slips === mostN).map((p) => p.idx), n: mostN } : null, streak: this.streak, best: this.best, solo: this.players.length === 1 };
+      most: mostN ? { who: this.players.filter((p) => p.slips === mostN).map((p) => p.idx), n: mostN } : null, streak: this.streak, best: this.best, solo: this.solo };
   }
 
   _flow() {

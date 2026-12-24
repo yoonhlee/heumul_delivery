@@ -1,13 +1,15 @@
-// 자동 배달원. 첫 화면 뒤에서 시범을 보이고, 180가지 조합이 전부 배달되는지 시험할 때도 쓴다.
+// 자동 배달원. 첫 화면 뒤에서 시범을 보이고, 180가지 조합이 전부 배달되는지 시험할 때도 쓴다. 영차는 사람만큼 늦게 대답한다.
+// o.lone: 짝을 안 기다리고 혼자 끌고 간다 (혼자서는 못 깨는지 시험용). o.mute: 영차를 안 한다.
 import { LEVER, DROP } from './game.js';
 import { clamp, wrapPi } from './mathx.js';
 import { inReach } from './tools.js';
+import { mulberry32 } from './rng.js';
 
 const DROPZ = DROP.z;
 const cs0 = (g) => g.cargoS ?? 0;
 const LONG = { cake: 1.3, giraffe: 1.2, fish: 1.15 }; // 앞뒤로 긴 물건
 export class Bot {
-  constructor(game, idx, o = {}) { this.g = game; this.lv = game.lv; this.idx = idx; this.o = o; this.gates = game.hazards.flatMap((h) => h.gates?.() ?? []).filter((x) => x.group); this.jumps = game.hazards.flatMap((h) => h.jumps?.() ?? []); this.reset(); }
+  constructor(game, idx, o = {}) { this.g = game; this.lv = game.lv; this.idx = idx; this.o = o; this.gates = game.hazards.flatMap((h) => h.gates?.() ?? []).filter((x) => x.group); this.jumps = game.hazards.flatMap((h) => h.jumps?.() ?? []); this.rnd = mulberry32((o.seed ?? 1) * 131 + idx * 17 + 5); this.call = 0.48 + 0.14 * this.rnd(); this.reset(); }
   reset() { this.angle = 0; this.stuckT = 0; this.bestS = -1; this.wait = 0; this.regrip = 0; this.settle = 0; this.jumpT = 0; this.tries = 0; this.t = 0; this.open = null; this.gw = 0; this.waitT = 0; }
   get me() { return this.g.players.find((p) => p.idx === this.idx); }
 
@@ -24,17 +26,16 @@ export class Bot {
     }
     if (g.phase === 'spin') return out;
     const cg = g.cargo; if (!cg || (g.phase !== 'carry' && g.phase !== 'reveal')) return out;
-    const c = cg.root.body.worldCom(), cs = L.project(c.x, c.z).s, duo = g.players.length > 1;
-    const other = duo ? g.players.find((q) => q !== p) : null;
+    const c = cg.root.body.worldCom(), cs = L.project(c.x, c.z).s, other = g.players.find((q) => q !== p);
     const inR = (q) => !!q && cs0(g) > q[0] && cs0(g) < q[1], onBr = inR(B.slow);
     // 끌고 가야 하는 물건은 다리에서 앞에 서서 당긴다. 둘 다 뒤에 남았으면 같이 뒤에서 민다.
-    let front = duo ? this.idx === (this.o.front ?? 0) : g.dragging && inR(B.pull);
-    if (duo && front && onBr && !p.grips && L.project(p.pos.x, p.pos.z).s < cs0(g) - 0.3 && this.stuckT > 1.5) front = false;
+    let front = this.idx === (this.o.front ?? 0);
+    if (front && onBr && !p.grips && L.project(p.pos.x, p.pos.z).s < cs0(g) - 0.3 && this.stuckT > 1.5) front = false;
     const at = L.at(cs, {}), my = L.project(p.pos.x, p.pos.z);
     const delicate = cg.frag > 1.6 || cg.combo.noun.id === 'glass' || (cg.combo.noun.id === 'cake');
 
     if (g.phase === 'reveal') { // 떨어질 자리에서 비켜서 기다린다
-      const side = duo ? (front ? -1 : 1) : 1; go(0, DROPZ + side * 2.4, 0.9, 0.3); return out;
+      const side = front ? -1 : 1; go(0, DROPZ + side * 2.4, 0.9, 0.3); return out;
     }
     // 진행이 멈췄는지
     if (cs > this.bestS + 0.35) { this.bestS = cs; this.stuckT = 0; } else this.stuckT += 1 / 60;
@@ -65,7 +66,8 @@ export class Bot {
     out.grab = true; this.held += 1 / 60;
     if (this.regrip > 0) { out.grab = false; return out; }
     if (this.held < 0.45) return out;
-    if (duo && !other.grips && other.state !== 'gone' && this.held < 6 && !(this.solo > 0)) { return out; }
+    if (!other.grips && !this.o.lone) { const T = g.tt; if (T.m > 0.72 && T.loneN < 2 && !p.lastJumpPress) out.jump = true; return out; } // 혼자서는 버티면서 짝을 기다린다
+    this._yo(p, other, out);
     // 도착: 발판 가운데에 물건을 둔다
     const goal = L.len - 0.05;
     if (cs > goal - 1.3) { const dx = L.pad.x - c.x, dz = L.pad.z - c.z, d = Math.hypot(dx, dz); if (d > 0.35) { out.x = dx / d * 0.6; out.z = dz / d * 0.6; } return out; }
@@ -85,10 +87,9 @@ export class Bot {
     if (p.stretch > 0.35) { // 팔이 늘어나면 물건 쪽으로
       const gx = p.gripCenter.x - p.pos.x, gz = p.gripCenter.z - p.pos.z, gd = Math.hypot(gx, gz) || 1, k = clamp((p.stretch - 0.35) * 1.8, 0, 1.4); dx = dx * (1 - 0.6 * Math.min(1, k)) + gx / gd * k; dz = dz * (1 - 0.6 * Math.min(1, k)) + gz / gd * k;
     }
-    if (!duo && front && my.s < cs - 0.4) { this.regrip = 0.3; out.grab = false; return out; }
-    if (duo && other.grips) { const gap = Math.abs(my.s - L.project(other.pos.x, other.pos.z).s); if (front && other.stretch > 0.4) sp *= 0.45; if (!front && gap < 1.35 && !g.dragging) sp *= 0.6; }
+    if (other.grips) { const gap = Math.abs(my.s - L.project(other.pos.x, other.pos.z).s); if (front && other.stretch > 0.4) sp *= 0.45; if (!front && gap < 1.35 && !g.dragging) sp *= 0.6; }
     // 멜빵: 땀이 다 마를 때까지 쪼그려 쉰다. 쟁반: 많이 출렁이면 걸음을 늦춘다. 빨판: 하나가 떨어지면 붙을 때까지 살살
-    { const T = p.tool; if (T?.id === 'strap') { const nearGate = (g.gate && Math.abs(g.gate.gates()[0].s - my.s) < 3.2) || this.gates.some((w) => w.s0 - my.s > -0.5 && w.s0 - my.s < 3.2); if (T.sta < (nearGate && this.gateWait ? 0.75 : nearGate ? 0.05 : 0.16)) this.rest = true; /* 문 앞에서 미리 쉬어 둔다 */ if (T.sta > 0.9) this.rest = false; const mate = duo && other.tool?.squat > 0.3 && other.tool.sta < 0.85 && other.grips; if ((this.rest || mate) && !blow) { this.stuckT = Math.max(0, this.stuckT - 1 / 60); return out; } } if (T?.id === 'tray') sp *= clamp(1.35 - 0.8 * (g.tip ?? 0), 0.5, 1); if (T?.id === 'plunger' && p.grips.some((q) => q.off > 0)) sp *= 0.45; }
+    { const T = p.tool; if (T?.id === 'strap') { const nearGate = (g.gate && Math.abs(g.gate.gates()[0].s - my.s) < 3.2) || this.gates.some((w) => w.s0 - my.s > -0.5 && w.s0 - my.s < 3.2); if (T.sta < (nearGate && this.gateWait ? 0.75 : nearGate ? 0.05 : 0.16)) this.rest = true; /* 문 앞에서 미리 쉬어 둔다 */ if (T.sta > 0.9) this.rest = false; const mate = other.tool?.squat > 0.3 && other.tool.sta < 0.85 && other.grips; if ((this.rest || mate) && !blow) { this.stuckT = Math.max(0, this.stuckT - 1 / 60); return out; } } if (T?.id === 'tray') sp *= clamp(1.35 - 0.8 * (g.tip ?? 0), 0.5, 1); if (T?.id === 'plunger' && p.grips.some((q) => q.off > 0)) sp *= 0.45; }
     const n2 = Math.hypot(dx, dz); if (n2 > 1) { dx /= n2; dz /= n2; }
     out.x = dx * sp; out.z = dz * sp;
     // 문틀에 걸리면 뒤로 살짝 뺐다가 다시
@@ -98,6 +99,13 @@ export class Bot {
     if (cg.adj === 'floaty' && g.combo.noun.id === 'fridge') { const m = Math.hypot(out.x, out.z); this.ramp = m < 0.05 ? 0 : Math.min(1, (this.ramp ?? 0) + 1 / 50); const k = Math.min(1, 0.35 + this.ramp * 0.65); out.x *= k; out.z *= k; } // 살살 출발해야 냉장고 문이 안 열린다
     if (cg.adj === 'slippery' || cg.adj === 'bouncy') { const o = this._sm ||= { x: 0, z: 0 }, dx = out.x - o.x, dz = out.z - o.z, l = Math.hypot(dx, dz), m = (cg.adj === 'bouncy' ? (cg.s > 2 ? 2.7 : 3.2) : cg.s > 1.6 ? 1.9 : 3) / 60, k = l > m ? m / l : 1; o.x += dx * k; o.z += dz * k; out.x = o.x; out.z = o.z; } else this._sm = null; // 미끄러운 것은 방향도 속도도 살살 바꾼다
     return out;
+  }
+
+  // 영—차! 기울면 부르고, 짝이 부르면 사람처럼 조금 늦게 받는다
+  _yo(p, other, out) {
+    const T = this.g.tt, now = this.g.time; if (this.o.mute || !other.grips || p.lastJumpPress) return;
+    if (T.call && T.call.p !== p.idx) { if (this.ansT !== T.call.t) { this.ansT = T.call.t; this.ans = 0.2 + 0.26 * this.rnd(); } if (now - T.call.t > this.ans) out.jump = true; }
+    else if (!T.call && T.m > this.call && now > (this.nextYo ?? 0)) { out.jump = true; this.nextYo = now + 1; this.call = 0.48 + 0.14 * this.rnd(); }
   }
 
   _hazard(p, out, carry) {

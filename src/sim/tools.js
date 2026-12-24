@@ -82,7 +82,7 @@ export function stepSlosh(game, dt) {
   const cg = game.cargo, S = cg.slosh, L = cg.law, H = game.players.filter((p) => p.grips); let ax = 0, az = 0;
   if (H.length && game.phase === 'carry') { for (const p of H) { p._sx = (p._sx ?? p.vel.x) + (p.vel.x - (p._sx ?? p.vel.x)) * Math.min(1, dt * 16); p._sz = (p._sz ?? p.vel.z) + (p.vel.z - (p._sz ?? p.vel.z)) * Math.min(1, dt * 16); ax += (p.vel.x - p._sx) * 16 / H.length; az += (p.vel.z - p._sz) * 16 / H.length; } } else for (const p of game.players) p._sx = p._sz = undefined;
   const w = L.slW, c = 2 * L.slZ * w, a = Math.hypot(ax, az), lim = a > 30 ? 30 / a : 1, G = L.slG * (H.length > 1 ? 0.85 : 1) * (cg.slK = H.length ? Math.min(1, (cg.slK ?? 0) + dt * 0.7) : 0.2); // 막 받은 직후에는 두 손으로 다독인다
-  S.vx += (-w * w * S.x - c * S.vx - ax * lim * G) * dt; S.vz += (-w * w * S.z - c * S.vz - az * lim * G) * dt; S.x += S.vx * dt; S.z += S.vz * dt;
+  const T = game.tt, ox = T.x * RIM * 0.9, oz = T.z * RIM * 0.9; /* 쟁반이 기운 만큼 한쪽으로 쏠려 있다 */ S.vx += (-w * w * (S.x - ox) - c * S.vx - ax * lim * G) * dt; S.vz += (-w * w * (S.z - oz) - c * S.vz - az * lim * G) * dt; S.x += S.vx * dt; S.z += S.vz * dt;
   S.vy += (-w * w * 2.2 * S.y - c * 1.4 * S.vy) * dt; S.y += S.vy * dt; // 걸음마다 위아래로도 통통
   const m = Math.hypot(S.x, S.z); game.tip = m / RIM;
   if (!H.length) { const k = Math.exp(-dt * 6); S.x *= k; S.z *= k; S.vx *= k; S.vz *= k; S.y *= k; S.vy *= k; return; }

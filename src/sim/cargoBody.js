@@ -14,12 +14,12 @@ const eulerQ = (r) => {
 };
 
 export class CargoBody {
-  constructor(R, world, combo, pos, yaw, massScale) {
+  constructor(R, world, combo, pos, yaw) {
     this.R = R; this.world = world; this.combo = combo;
     const def = this.def = CARGO[combo.noun.id];
     const L = this.law = laws(combo), s = combo.s, adj = combo.adj.id; // 모든 성질의 숫자는 laws.js에서 온다
     this.adj = adj; this.s = s;
-    this.baseMass = L.mass; this.massScale = massScale; this.mass = L.mass * massScale;
+    this.mass = L.mass;
     this.frag = L.frag; this.tough = L.tough; this.friction = L.mu; this.restitution = L.rest;
     // 둥둥: 뜬다. 부사가 약해도 반드시 하늘로 간다
     this.lift = L.rise; this.gScale = L.rise > 0 ? 0 : 1; this.freeT = 0; this.over = 0;
@@ -102,8 +102,6 @@ export class CargoBody {
       return door;
     });
   }
-
-  setMassScale(k) { this.massScale = k; this.mass = this.baseMass * k; for (const p of this.parts) this._massProps(p, this.mass * p.frac); }
 
   _placeDoor(d) {
     const ang = d.side * d.a, c = Math.cos(ang), s = Math.sin(ang), [x, y, z] = d.col.c;
@@ -218,8 +216,8 @@ export class CargoBody {
     }
   }
 
-  // 든 손을 위로 끄는 힘(N): 든 사람 몸무게 기준. 한 명만 남아도 땅에 겨우 붙들 수 있다.
-  liftForce(nHeld) { const PW = 50 * GRAV; return Math.min(PW * this.law.tug * (this.massScale < 1 ? 1 : 1.5), 0.84 * PW * Math.max(1, nHeld)); }
+  // 든 손을 위로 끄는 힘(N): 든 사람 몸무게 기준. 둘이면 땅에 붙들 수 있지만 혼자면 발이 떠서 대롱대롱 매달린다 (hang: 매달린 높이)
+  liftForce(nHeld) { const PW = 50 * GRAV; return nHeld > 1 ? Math.min(PW * this.law.tug * 1.5, 0.84 * PW * nHeld) : PW * (1.16 + 0.1 * this.law.feel - 0.32 * clamp((this.hang ?? 0) / (0.35 + 0.75 * this.law.feel), 0, 1.6)); }
 
   _door(d, dt, emit) {
     const r = this.root.body.rotation(); _q.set(r.x, r.y, r.z, r.w).invert();
