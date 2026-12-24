@@ -233,19 +233,19 @@ function trayGeo(rx, rz, e) { // 바닥은 평평하고 가장자리는 부드�
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < S; i++) { const a = j * (S + 1) + i, b = a + 1, d = a + S + 1, f = d + 1; I.push(a, b, d, b, f, d); } g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setAttribute('mid', new T.Float32BufferAttribute(M, 1)); g.setIndex(I); g.computeVertexNormals(); { const N = g.attributes.normal; for (let j = 0; j < n; j++) { const a = j * (S + 1), b = a + S; const x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); } } return g;
 }
 class Tray extends Tool {
-  constructor(scene, idx, combo) { super(scene, idx, combo); const [rx, rz, e] = this.r = TRAY[this.noun]; this.tray = this.part(trayGeo(rx, rz, e)); this.k = 0; this.kv = 0; this.P = V(); this.Q = new T.Quaternion(); this.sc = Math.min(0.62, 0.62 / Math.max(rx, rz)); }
+  constructor(scene, idx, combo) { super(scene, idx, combo); const [rx, rz, e] = this.r = TRAY[this.noun]; this.tray = this.part(trayGeo(rx, rz, e)); this.k = 0; this.kv = 0; this.P = V(); this.Q = new T.Quaternion(); this.sc = 0.47 / Math.max(rx, rz); }
   tick(p, dt, g, ch, f) {
     const { W } = f, cg = g.cargo && g.cargo.parts.length ? g.cargo : null, held = !!p.grips && !!cg; this.t += dt; this.step(); const first = held && g.players.find((q) => q.grips) === p, under = held && first, wait = !held && cg && cg.tossT > 0; this.kv += ((under ? 1 : 0) - this.k) * 420 * dt - this.kv * 26 * dt; this.k = clamp(this.k + this.kv * dt, 0, 1.12); const [rx, rz, e] = this.r;
-    const s = mix(wait ? Math.min(0.85, this.sc * 1.5) : this.sc, 1, clamp(this.k, 0, 1.08)); let P, Q;
+    const s = mix(wait ? Math.min(0.85, this.sc * 2) : this.sc, 1, clamp(this.k, 0, 1.08)); let P, Q;
     if (under) { const pp = V(), q = new T.Quaternion(); partPose(cg, 0, pp, q); P = V(TRAY_O[this.noun]?.[0] || 0, -0.016, TRAY_O[this.noun]?.[1] || 0).applyQuaternion(q).add(pp); Q = q; }
     else if (held) { P = W(0, 0.95, -0.36); Q = basisQ(f.fwd.clone().multiplyScalar(-1).addScaledVector(UP, 0.12), UP, new T.Quaternion()); } // 같이 받칠 때 남는 쟁반은 거북이 등딱지처럼 멘다
     else if (wait || (p.input.grab && g.phase === 'carry')) { P = W(0, 0.74, 0.66 + Math.max(rx, rz) * s * 0.3); Q = basisQ(V().copy(UP).applyQuaternion(f.bq), f.fwd, new T.Quaternion()); }
-    else { const b = Math.sin(this.t * 2.2) * 0.02; P = W(-0.33, 1.42 + b, 0.16); Q = basisQ(V(0.05 * Math.sin(this.t * 1.7), 1, 0.05 * Math.cos(this.t * 1.3)).addScaledVector(f.fwd, 0.06), f.fwd, new T.Quaternion()); } // 웨이터처럼 한 손에 받쳐 든다
+    else { const b = Math.sin(this.t * 2.2) * 0.02; P = W(-0.80, 1.36 + b, 0.10); Q = basisQ(V(0.05 * Math.sin(this.t * 1.7), 1, 0.05 * Math.cos(this.t * 1.3)).addScaledVector(f.fwd, 0.06), f.fwd, new T.Quaternion()); } // 웨이터처럼 한 손에 받쳐 든다
     const a = under ? sst(0, 0.75, this.k) : 1 - Math.exp(-15 * dt); if (this.fresh === undefined) { this.fresh = 0; this.P.copy(P); this.Q.copy(Q); } if (under) { this.P.lerp(P, Math.max(a, 0.35)); this.Q.slerp(Q, Math.max(a, 0.35)); if (this.k > 0.75) { this.P.copy(P); this.Q.copy(Q); } } else { this.P.lerp(P, a); this.Q.slerp(Q, a); } this.tray.set(this.P, this.Q, s); this.under = under;
     // 손: 쟁반 테두리를 아래에서 받친다
     let T0 = this.P, Tq = this.Q, S0 = s; if (held && !under) { const o = this.mate; if (o?.under) { T0 = o.P; Tq = o.Q; S0 = 1; } }
     if (held || wait || p.input.grab) for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1, l = _a.copy(W(sd * 0.27, 0.6, 0.35)).sub(T0).applyQuaternion(_q.copy(Tq).invert()), th = Math.atan2(l.z / rz, l.x / rx); sup(th, rx - 0.05, rz - 0.05, e, _b).multiplyScalar(S0); _b.y = -0.055; this.hand(i, _b.applyQuaternion(Tq).add(T0), 0.6); }
-    else { this.hand(1, _b.copy(this.P).addScaledVector(UP, -0.10), 0.8); } this.pose.lean = held ? -0.12 : 0;
+    else { this.hand(1, _b.copy(this.P).addScaledVector(f.right, -0.10).addScaledVector(UP, -0.10), 0.8); } this.pose.lean = held ? -0.12 : 0;
     return [held || wait || p.input.grab ? this.h[0] : null, this.h[1]];
   }
   render(al, cv) { super.render(al); void cv; }

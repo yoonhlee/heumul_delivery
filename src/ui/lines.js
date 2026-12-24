@@ -1,4 +1,6 @@
 // 영수증 글: 범인 이유와 한줄평
+import { TOOL } from '../sim/tools.js';
+const LOST = { net: '채를 놓쳤어', lasso: '줄을 놓쳤어', plunger: '빨판이 둘 다 떨어졌어', strap: '힘이 다 빠졌어', tray: '쟁반을 너무 흔들었어' }; // 도구마다 놓치는 까닭이 다르다
 const recent = []; // 최근에 나온 말은 피한다
 const pick = (l, r) => { const f = l.filter((x) => !recent.includes(x)), m = f.length ? f : [...l].sort((a, b) => recent.lastIndexOf(a) - recent.lastIndexOf(b)).slice(0, Math.ceil(l.length / 2)), v = m[Math.floor(r() * m.length) % m.length]; recent.push(v); if (recent.length > 8) recent.shift(); return v; };
 const LINES = {
@@ -32,7 +34,8 @@ export function oneLiner(res, rnd) {
 }
 export function culpritText(res, names) {
   const c = res.culprit, solo = res.solo; if (c.why === 'giveup') return ['공동 포기', '']; if (c.why === 'gravity') return ['중력', '아무도 안 잡고 있었어'];
-  if (solo) return ['너', c.why === 'slip' ? '마지막으로 손을 놨어' : '너밖에 없었어']; const n = c.who.map((i) => names[i]).join(', ');
-  if (c.why === 'slip') return c.who.length > 1 ? [n, '거의 동시에 손을 놨어'] : [n, res.kind === 'ascend' ? '마지막으로 손을 놨어' : '마지막으로 손을 놨어']; return [n, c.who.length > 1 ? '끝까지 들고 있었어' : '그때 혼자 들고 있었어'];
+  const let_go = c.how === 'fall' ? '넘어지면서 놓쳤어' : c.how === 'slip' ? LOST[TOOL[res.combo?.adj.id]?.id] || '손에서 미끄러졌어' : '마지막으로 손을 놨어';
+  if (solo) return ['너', c.why === 'slip' ? let_go : '너밖에 없었어']; const n = c.who.map((i) => names[i]).join(', ');
+  if (c.why === 'slip') return c.who.length > 1 ? [n, '거의 동시에 손을 놨어'] : [n, let_go]; return [n, c.who.length > 1 ? '끝까지 들고 있었어' : '그때 혼자 들고 있었어'];
 }
 export const mmss = (t) => `${Math.floor(t / 60)}분 ${String(Math.floor(t % 60)).padStart(2, '0')}초`;
