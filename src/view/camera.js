@@ -3,7 +3,7 @@ import * as T from '../../vendor/three.module.js';
 
 const V = (...a) => new T.Vector3(...a), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export class CameraRig {
-  constructor(cam) { this.cam = cam; this.pos = V(0, 16, 13); this.look = V(0, 13, 2); this.pv = V(); this.lv = V(); this.fov = 44; this.trauma = 0; this.t = 0; this.dir = V(0, 0, -1); this.focus = V(); this.snap = true; }
+  constructor(cam) { this.cam = cam; this.pos = V(0, 16, 13); this.look = V(0, 13, 2); this.pv = V(); this.lv = V(); this.fov = 44; this.trauma = 0; this.t = 0; this.dir = V(0, 0, -1); this.focus = V(); this.snap = true; this.side = 0; this.sideS = 1; this.sideT = 0; }
   shake(k) { this.trauma = Math.min(1, this.trauma + k); }
   _aim(o) { // 상황별 목표
     const { phase, cargo, players, aspect } = o, tall = aspect < 1 ? 1 : 0; let P = V(), A = V(), F = 44;
@@ -14,7 +14,14 @@ export class CameraRig {
       const c = cargo || o.lastCargo || players[0]?.pos || V(0, 12.9, 6), act = players.filter((p) => p.state !== 'gone'); const fo = c.clone().multiplyScalar(1.4); let w = 1.4; for (const p of act) { fo.addScaledVector(p.pos, 1); w += 1; } fo.divideScalar(w); let r = 0; for (const p of act) r = Math.max(r, Math.hypot(p.pos.x - fo.x, p.pos.z - fo.z)); r = Math.max(r, Math.hypot(c.x - fo.x, c.z - fo.z));
       const lv = o.lv, s = lv.project(fo.x, fo.z).s, a = lv.at(s - 1.2, {}), b = lv.at(s + 3.6, {}); const d = V(b.x - a.x, 0, b.z - a.z); if (d.lengthSq() > 0.01) d.normalize(); else d.copy(this.dir); if (!this.dirT) this.dirT = d.clone(); this.dirT.copy(d);
       const tallItem = o.tall || 0, D = clamp(7.4 + Math.max(0, r - 2) * 1.15 + tallItem * 0.55 + tall * 3.5, 7.4, 17), H = 3.9 + Math.max(0, r - 2) * 0.55 + tallItem * 0.42; const inside = sst(-3.5, 1.5, fo.z); this.dir.lerp(this.dirT, this.snap ? 1 : 1 - Math.exp(-o.dt * 2.1)).normalize();
-      P.copy(fo).addScaledVector(this.dir, -D); P.y = fo.y + H; A.copy(fo).addScaledVector(this.dir, 1.6); A.y = fo.y + 0.25 + tallItem * 0.42 - tall * 1.5; F = tall ? 60 : 46;
+      // 배달원·도구·물건이 한 줄로 겹치면 겹침이 풀리는 쪽으로 비스듬히 돌아가 본다 (조작 방향은 그대로 길 방향)
+      { const v = this.dir, dx = -v.z, dz = v.x, on = phase === 'carry' && !o.mode, amp = (act.length > 1 ? 0.40 : 0.25) * (tall ? 0.7 : 1), out = sst(-5, -11, fo.z), room = lv.camRoom ?? 2.8;
+        const score = (f) => { const cs = Math.cos(f), sn = Math.sin(f), px = -D * (v.x * cs + dx * sn), pz = -D * (v.z * cs + dz * sn); let k = 0; const L = act.map((p) => { const rx = p.pos.x - c.x, rz = p.pos.z - c.z, e = (rx * dx + rz * dz) * cs - (rx * v.x + rz * v.z) * sn; k += Math.min(1.1, Math.abs(e)); return e; }); if (L.length > 1) k += Math.min(1.3, Math.abs(L[0] - L[1]));
+          if (o.ray) for (const [ox, oz, w] of [[0, 0, 2.2], [dx * 1.3, dz * 1.3, 1.5], [-dx * 1.3, -dz * 1.3, 1.5]]) { const h = o.ray(fo.x + ox, fo.y + 0.5, fo.z + oz, px - ox * 0.4, H - 0.5, pz - oz * 0.4); if (h < 1) k -= w; } // 담장이 가리면 그쪽으로는 안 돈다
+          const q = lv.project(fo.x + px, fo.z + pz); if (q.d > room) k -= (q.d - room) * 1.1; return k; };
+        this.sideT -= o.dt; if (on && out > 0 && this.sideT <= 0) { this.sideT = 0.2; const now = score(this.sideS * amp); let b = this.sideS, bk = now + 0.4; for (const f of [1, 0.5, 0, -0.5, -1]) { const k = score(f * amp); if (k > bk) { bk = k; b = f; } } if (b !== this.sideS) { if (b * this.sideS < 0) this.sideT = 1.4; this.sideS = b; } }
+        const T = on ? this.sideS * amp * out : 0; this.side += (T - this.side) * (this.snap ? 1 : 1 - Math.exp(-o.dt * 1.5)); }
+      { const cs = Math.cos(this.side), sn = Math.sin(this.side), v = this.dir; P.copy(fo); P.x -= D * (v.x * cs - v.z * sn); P.z -= D * (v.z * cs + v.x * sn); } P.y = fo.y + H; A.copy(fo).addScaledVector(this.dir, 1.6 - Math.abs(this.side) * 0.9); A.y = fo.y + 0.25 + tallItem * 0.42 - tall * 1.5; F = tall ? 60 : 46;
       if (inside > 0) { P.z = Math.min(P.z, 14.4); P.y = Math.min(P.y, 18.6); P.x = clamp(P.x, -5.6, 5.6); }
       // 창고 문을 지날 때는 카메라도 문틀 아래로 몸을 낮춘다 (간판을 뚫고 지나가지 않게)
       const dk = sst(10.2, 6.2, P.z) * sst(-2.6, -0.9, P.z); if (Math.abs(fo.x) < 6 && dk > 0) { P.y += (Math.min(P.y, 14.2 + clamp(P.z - 4, 0, 6) * 0.14) - P.y) * dk; P.x += (clamp(P.x, -0.7, 0.7) - P.x) * dk; A.y += (Math.max(A.y, 13.1) - A.y) * dk * 0.75; }
