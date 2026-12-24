@@ -323,11 +323,12 @@ export class Player {
   }
 }
 
-// 물건 위쪽과 가는 길 머리 위에 남은 여유 (0 ~ 0.6m)
+// 물건 위쪽과 가는 길 머리 위에 남은 여유 (m). 모자라면 음수
 function headroom(p, cg, feet) {
   const c = cg.center(V()), l = Math.hypot(p.vel.x, p.vel.z), ux = l > 0.4 ? p.vel.x / l : Math.sin(p.holdYaw), uz = l > 0.4 ? p.vel.z / l : Math.cos(p.holdYaw), e = cg.extent({ x: ux, y: 0, z: uz }, c), top = cg.highY() - (p.tool.high ?? 0); let m = 0.04 + 1.5 * cg.law.feel; /* 세게 뜰수록 높이 떠 있다 */
-  for (const f of [-e, 0, e, e + 0.7, e + 1.4, e + 2.1]) for (const s of [-0.45, 0.45]) { const h = p.world.castRay(new p.R.Ray({ x: c.x + ux * f - uz * s, y: feet + 1.35, z: c.z + uz * f + ux * s }, { x: 0, y: 1, z: 0 }), 5, true, undefined, GR.groundRayHold, undefined, p.body); if (h) m = Math.min(m, feet + 1.35 + h.timeOfImpact - 0.22 - top); }
-  return Math.max(0, m);
+  const n = Math.ceil((2 * e + 2.35) / 0.3); /* 문틀(50cm)을 사이로 놓치지 않게 촘촘히 */ for (let i = 0; i <= n; i++) for (const s of [-0.45, 0.45]) { const f = -e - 0.25 + (2 * e + 2.35) * i / n; const h = p.world.castRay(new p.R.Ray({ x: c.x + ux * f - uz * s, y: feet + 1.35, z: c.z + uz * f + ux * s }, { x: 0, y: 1, z: 0 }), 5, true, undefined, GR.groundRayHold, undefined, p.body); if (h) m = Math.min(m, feet + 1.35 + h.timeOfImpact - 0.22 - top); }
+  if (m >= 0) return m; const low = cg.lowY() - (p.tool.high ?? 0) - feet - 0.16; // 낮은 문이면 평소보다도 더 내린다. 내려도 못 지나갈 키(기린)는 그대로 둔다
+  return low > 0 && -m - 0.16 <= low ? Math.max(m, -low) : 0;
 }
 function world_castDown(p, max) { return p.world.castRay(new p.R.Ray(p.pos, { x: 0, y: -1, z: 0 }), max, true, undefined, GR.cargoRay, undefined, p.body); }
 function gb_push(gb, jy, pos) { if (gb.isDynamic()) gb.applyImpulseAtPoint({ x: 0, y: -Math.min(jy, 7), z: 0 }, pos, true); }

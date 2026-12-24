@@ -369,7 +369,7 @@ export class Game {
       if (c.y < pr.y - 1.7 || this.offroad) { this.offroad = false; if (this.rescues > 0) return this._rescue(); return this._fail('fall'); }
       if (this.rescueT > 0) this._float(cg);
       // 배달 발판
-      const on = Math.hypot(c.x - this.pad.x, c.z - this.pad.z) < this.pad.r + 0.25 && c.y < this.pad.y + 3.4;
+      const on = Math.hypot(c.x - this.pad.x, c.z - this.pad.z) < this.pad.r + 0.25 && c.y < this.pad.y + (this.holders ? 4.9 : 3.4); // 채에 걸려 높이 떠 있어도 들고 서 있으면 도착이다
       if (on) { if (!this.padT) this.emit({ t: 'pad' }); this.padT += DT; const k = Math.floor(this.padT); if (k > 0 && k < 3 && k !== Math.floor(this.padT - DT)) this.emit({ t: 'padTick', k }); } else this.padT = Math.max(0, this.padT - DT * 1.5);
       if (this.padT >= 3) this._succeed();
     } else if (this.phase === 'ending' && this.result && !this.result.ok) {
