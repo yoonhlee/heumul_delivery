@@ -69,21 +69,22 @@ function leash(game, cg, s, dt) {
 export function yo(game, p) {
   const T = game.tt, cg = game.cargo; if (game.phase !== 'carry' || !cg || !p.grips || p.tool?.reel) return; const q = game.players.find((o) => o !== p && o.grips && !o.tool?.reel), now = game.time;
   if (!q) { // 혼자 추켜올리면 잠깐은 더 버틴다. 할수록 덜 듣는다
-    const g = 0.34 * Math.pow(0.6, T.loneN++), k = Math.max(0, T.m - g) / (T.m || 1); T.x *= k; T.z *= k; T.m *= k; game.emit({ t: 'yo', p: p.idx, lone: true, pos: p.pos.clone() }); return;
+    const g = 0.34 * Math.pow(0.6, T.loneN++), k = Math.max(0, T.m - g) / (T.m || 1); T.x *= k; T.z *= k; T.m *= k; p.hopV = 1.5; game.emit({ t: 'yo', p: p.idx, lone: true, pos: p.pos.clone() }); return;
   }
   if (now < T.deaf) return;
   if (!T.call && T.m < YO.ripe && !overGap(game, p)) { // 헛영차: 멀쩡히 선 것을 추켜올리면 오히려 휘청한다. 되풀이하면 팔에 힘이 빠져 더 크게
-    const g = 0.24 + 0.16 * T.tire, m = Math.hypot(T.x, T.z), x = m > 0.04 ? T.x / m : Math.sin(T.wa), z = m > 0.04 ? T.z / m : Math.cos(T.wa); T.x += x * g; T.z += z * g; T.steady = 0; T.tire = Math.min(6, T.tire + 1); T.deaf = now + 0.5; T.vain++; game.emit({ t: 'yoVain', p: p.idx, q: q.idx, n: T.tire, pos: p.pos.clone() }); return;
+    const g = 0.24 + 0.16 * T.tire, m = Math.hypot(T.x, T.z), x = m > 0.04 ? T.x / m : Math.sin(T.wa), z = m > 0.04 ? T.z / m : Math.cos(T.wa); T.x += x * g; T.z += z * g; T.steady = 0; T.tire = Math.min(6, T.tire + 1); T.deaf = now + 0.5; T.vain++; p.hopV = 1.5; game.emit({ t: 'yoVain', p: p.idx, q: q.idx, n: T.tire, pos: p.pos.clone() }); return;
   }
   if (T.call && T.call.p !== p.idx) { // 차! 참았다가 부를수록 더 오래 반듯하다
     const late = now - T.call.t, k = clamp(1 - late / YO.win, 0, 1), ripe = clamp((T.call.m - YO.ripe) / 0.5, 0, 1), left = 0.06 + 0.22 * (1 - k); T.x *= left; T.z *= left; T.m *= left; T.down = false; T.steady = (0.7 + 2.1 * ripe) * (0.6 + 0.4 * k); T.deaf = now + 0.2; T.call = null; T.miss = null; T.yos++; T.since = 0; game.lv.at(game.cargoS ?? 0, _at); turnWander(T, _at);
-    T.hopT = 0; for (const h of [p, q]) refresh(h, cg, k); const S = cg.slosh; S.vx *= 0.2; S.vz *= 0.2; S.x *= 0.45; S.z *= 0.45; if (cg.adj === 'bouncy') S.vy = Math.min(S.vy, -0.6);
+    T.hopT = 0; for (const h of [p, q]) { h.hopV = 2.1; refresh(h, cg, k); } for (const b of cg.parts) { const v = b.body.linvel(); b.body.applyImpulse({ x: 0, y: Math.max(0, 1.9 - v.y) * b.m, z: 0 }, true); } // 두 사람과 물건이 함께 솟는다
+    const S = cg.slosh; S.vx *= 0.2; S.vz *= 0.2; S.x *= 0.45; S.z *= 0.45; if (cg.adj === 'bouncy') S.vy = Math.min(S.vy, -0.6);
     if (game.dragging) { p.heaveSide = -p.heaveSide; for (const h of [p, q]) { h.heaveT = 0.8; h.heaveSide = p.heaveSide; } } // 끌던 물건은 으쌰, 앞으로 쑥 나간다
     game.emit({ t: 'cha', p: p.idx, q: q.idx, k, late, pos: cg.center(V()) }); return;
   }
   if (!T.call) { T.call = { p: p.idx, t: now, m: T.m }; game.emit({ t: 'yo', p: p.idx, pos: p.pos.clone() }); }
 }
-const overGap = (g, p) => (g._gaps ??= g.hazards.flatMap((h) => h.jumps?.() ?? [])).some((j) => p.pos.x > j.x0 - 1.7 && p.pos.x < j.x1 + 1.7 && Math.abs(p.pos.z - j.z) < 1.8); // 다리 구멍을 뛰어넘는 영차는 언제나 제때다
+export const overGap = (g, p) => (g._gaps ??= g.hazards.flatMap((h) => h.jumps?.() ?? [])).some((j) => p.pos.x > j.x0 - 1.7 && p.pos.x < j.x1 + 1.7 && Math.abs(p.pos.z - j.z) < 1.8); // 다리 구멍을 뛰어넘는 영차는 언제나 제때다
 function missed(game, T, H, c) { // 대답이 없다: 추켜올린 쪽은 가벼워지고, 가만히 있던 짝 쪽으로 쏠린다
   const who = T.call.p, q = H.find((p) => p.idx !== who); T.call = null; if (!q || !H.some((p) => p.idx === who)) return; const dx = q.pos.x - c.x, dz = q.pos.z - c.z, d = Math.hypot(dx, dz) || 1;
   T.x += dx / d * 0.16; T.z += dz / d * 0.16; T.m = Math.hypot(T.x, T.z); T.miss = { p: q.idx, t: game.time }; T.misses++; game.emit({ t: 'yoMiss', p: who, q: q.idx });
@@ -102,7 +103,7 @@ function topple(game, H, c) {
   if (cg.adj === 'bouncy') { for (const p of H) p.grabCd = 0.4; const f = V(ux - _at.tx * 1.15, 0, uz - _at.tz * 1.15).normalize(); fling(game, f.x, f.z, Math.min(3.2, 1.7 + 0.4 * T.topples)); } // 쟁반에서는 왔던 길 쪽으로 통 튀어 나간다. 떨어지는 자리에서 다시 받을 수 있다
   else { const push = cg.lift > 0 ? 0.5 : 1.25; for (const b of cg.parts) b.body.applyImpulse({ x: ux * push * b.m, y: (cg.lift > 0 ? 0 : 1.0) * b.m, z: uz * push * b.m }, true);
   const I = cg.root.I; cg.root.body.applyTorqueImpulse({ x: uz * I.x * 3.6, y: 0, z: -ux * I.z * 3.6 }, true); } // 살짝 떴다가 기운 쪽으로 데굴 넘어간다
-  if (cg.lift > 0) { const n = Math.min(4, T.topples - 1); cg.freeT = -0.9 + 0.3 * n; cg.gust = { t: 1.7, x: -_at.tx * (1.5 + 0.2 * n), z: -_at.tz * (1.5 + 0.2 * n) }; /* 바닷바람을 타고 왔던 길로 되돌아간다 */ for (const b of cg.parts) b.body.applyImpulse({ x: 0, y: (0.5 + 0.5 * n) * Math.min(1.4, 0.5 + cg.lift * 0.5) * b.m, z: 0 }, true); } // 뜨는 물건은 잠깐 머뭇거린다. 그 틈에 다시 덮친다. 달아나는 맛을 들일수록 머뭇거림이 줄고 더 높이 솟는다
+  if (cg.lift > 0) { const n = Math.min(12, T.topples - 1); cg.freeT = -0.9 + 0.3 * n; cg.gust = { t: 1.7, x: -_at.tx * (1.5 + 0.2 * n), z: -_at.tz * (1.5 + 0.2 * n) }; /* 바닷바람을 타고 왔던 길로 되돌아간다 */ for (const b of cg.parts) b.body.applyImpulse({ x: 0, y: (0.5 + 0.5 * n) * Math.min(1.4, 0.5 + cg.lift * 0.5) * b.m, z: 0 }, true); } // 뜨는 물건은 잠깐 머뭇거린다. 그 틈에 다시 덮친다. 달아나는 맛을 들일수록 머뭇거림이 줄고 더 높이 솟는다
   T.x = T.z = T.m = 0; T.call = T.miss = null; T.down = false; T.tire *= 0.6; T.loneN = 0; T.spill = { t: game.time, d: cg.lift > 0 ? 0 : cg.law.spill }; game.emit({ t: 'topple', lone, pos: c.clone(), dir: { x: ux, z: uz } });
 }
 // 기울어 끌려가는 빠르기 (m/s): 든 사람도 비틀비틀 딸려 간다

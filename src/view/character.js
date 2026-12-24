@@ -65,8 +65,8 @@ export class CharacterView {
   _strain(o, p, game, dt) {
     const S = this.sp ||= { lean: 0, squat: 0, roll: 0, up: 0, tip: 0, step: 0 }, K = this.sk ||= { x: 0, z: 0, low: 0, m: 0 }, tt = game?.tt, cg = game?.cargo?.parts.length ? game.cargo : null, on = p.grips && cg && tt && game.phase === 'carry', m = on ? Math.min(1, Math.hypot(tt.ox, tt.oz)) : 0, a = Math.min(1, dt * 13), pw = on ? Math.pow(m, 1.25) / (m || 1) : 0;
     let lo = 0; if (on) { const b = cg.root.body.translation(), dx = p.pos.x - b.x, dz = p.pos.z - b.z, d = Math.hypot(dx, dz) || 1; lo = (dx * tt.ox + dz * tt.oz) / d; } K.x += (-(on ? tt.ox : 0) * pw - K.x) * a; K.z += (-(on ? tt.oz : 0) * pw - K.z) * a; K.low += (lo - K.low) * a; K.m += (m - K.m) * a;
-    const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), q = Math.max(0, K.m - 0.4) / 0.6, sh = q * q, call = tt?.call?.p === p.idx ? 1 : 0; this.wind = (this.wind || 0) + (call - (this.wind || 0)) * Math.min(1, dt * 18);
-    S.lean = o.lean + clamp((K.x * sy + K.z * cy) * 0.5, -0.42, 0.42) + sh * 0.022 * Math.sin(this.t * 47); S.roll = o.roll - clamp((K.x * cy - K.z * sy) * 0.5, -0.42, 0.42) + sh * 0.026 * Math.sin(this.t * 53 + 1); S.squat = o.squat + 0.17 * clamp(K.low, 0, 1) + 0.13 * this.wind; S.tip = Math.max(o.tip, clamp(-K.low * 1.5, 0, 1)); S.up = o.up; S.step = o.step; return S;
+    const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), q = Math.max(0, K.m - 0.4) / 0.6, sh = q * q, call = on && tt.call ? (tt.call.p === p.idx ? 1 : 0.7) : 0; this.wind = (this.wind || 0) + (call - (this.wind || 0)) * Math.min(1, dt * 18);
+    S.lean = o.lean + clamp((K.x * sy + K.z * cy) * 0.5, -0.42, 0.42) + sh * 0.022 * Math.sin(this.t * 47); S.roll = o.roll - clamp((K.x * cy - K.z * sy) * 0.5, -0.42, 0.42) + sh * 0.026 * Math.sin(this.t * 53 + 1); S.squat = o.squat + 0.17 * clamp(K.low, 0, 1) + 0.2 * this.wind; S.tip = Math.max(o.tip, clamp(-K.low * 1.5, 0, 1)); S.up = o.up; S.step = o.step; return S;
   }
 
   // 물리 한 틱마다 (1/60초). 흔들림을 여기서만 계산하니 프레임 속도와 상관없이 같은 모양이다.

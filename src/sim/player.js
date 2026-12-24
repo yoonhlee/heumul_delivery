@@ -3,7 +3,7 @@ import { GR } from './groups.js';
 import { Vector3, Quaternion, clamp, wrapPi, V } from './mathx.js';
 import { GRAV } from './cargoBody.js';
 import { startCast, stepReel, scoop } from './tools.js';
-import { yo, drift, loneUp } from './teeter.js';
+import { yo, overGap, drift, loneUp } from './teeter.js';
 
 export const P = {
   mass: 50, r: 0.34, half: 0.26, ride: 0.3,
@@ -165,7 +165,8 @@ export class Player {
     if (this.hangT > 0.9 && this.wish > 0.3) { this.jumpBuf = 0.1; this.hangT = 0.5; }
 
     // 점프
-    if (inp.jump && !this.lastJumpPress) { this.jumpBuf = 0.13; if (carry) yo(game, this); }
+    if (inp.jump && !this.lastJumpPress) { if (!carry || this.tool?.reel || game.dragging || this.hangT > 0.35 || !this.grounded || overGap(game, this)) this.jumpBuf = 0.13; if (carry) yo(game, this); } // 들고 있을 때 점프는 영차다. 다리 구멍 위나 어딘가에 끼었을 때만 진짜로 뛴다
+    if (this.hopV) { if (carry && this.grounded && this.jumpBuf <= 0) { b.setLinvel({ x: v.x, y: Math.max(0, this.groundVel.y) + this.hopV, z: v.z }, true); this.jumpCd = 0.12; this.grounded = false; this.air = 0.2; } this.hopV = 0; }
     this.lastJumpPress = inp.jump; this.jumpBuf = Math.max(0, this.jumpBuf - dt);
     if (this.jumpBuf > 0 && (this.grounded || this.air < 0.09 || this.hangT > 0.35) && this.jumpCd <= 0) {
       const up = carry ? P.jumpCarryV : P.jumpV;
@@ -238,8 +239,8 @@ export class Player {
     if (tray && !this.groundCargo && (!cg.trayBy || cg.trayBy === this || !cg.trayBy.grips)) {
       cg.trayBy = this; const e = this.liftK * this.liftK * (3 - 2 * this.liftK), b = cg.root.body, bt = b.translation(), br = b.rotation(); _a.set(0, 0, 0).applyQuaternion(_q.set(br.x, br.y, br.z, br.w)); const base = bt.y + _a.y, gy = game.lv?.project(bt.x, bt.z)?.y ?? feet;
       if (!((this._dk = (this._dk ?? 0) + 1) % 5)) T.room = Math.min(0, headroom(this, cg, feet)); T.high = (T.high ?? 0) + clamp((T.room ?? 0) - (T.high ?? 0), -1.6 * dt, 0.7 * dt); // 낮은 문 앞에서는 쟁반을 미리 낮춘다
-      const low = cg.lowY(), want = Math.max(feet + 0.40 * e - sink + T.high, Math.min(gy, feet + 0.8) + 0.16 * e) + sl.y, off = Math.min(base, low + 0.12); let m = 0, vy = 0; for (const q of cg.parts) { m += q.m; vy += q.m * q.body.linvel().y; } vy /= m;
-      const W = 13, ay = GRAV * cg.gScale + clamp(W * W * (want - off), -40, 40) + 1.7 * W * (this.vel.y * 0.5 - vy), j = clamp(ay * m, 0, P.cap * Math.min(n, 2) * 1.15) * dt; for (const q of cg.parts) q.body.applyImpulse({ x: 0, y: j * q.m / m, z: 0 }, true); fy -= j / n; lim.up = lim.down = 0;
+      const low = cg.lowY(), want = Math.max(feet + 0.40 * e - sink + T.high, Math.min(gy, feet + 0.8) + 0.16 * e) + sl.y + tt.hop - (tt.call ? 0.06 : 0), off = Math.min(base, low + 0.12); let m = 0, vy = 0; for (const q of cg.parts) { m += q.m; vy += q.m * q.body.linvel().y; } vy /= m;
+      const W = 13, ay = GRAV * cg.gScale + clamp(W * W * (want - off), -40, 40) + 1.7 * W * (this.vel.y * 0.5 + (tt.hop > 0 ? Math.cos(tt.hopT / 0.34 * Math.PI) * 1.3 : 0) - vy), j = clamp(ay * m, 0, P.cap * Math.min(n, 2) * 1.15) * dt; for (const q of cg.parts) q.body.applyImpulse({ x: 0, y: j * q.m / m, z: 0 }, true); fy -= j / n; lim.up = lim.down = 0;
       cg.trayF = j;
     } else if (tray) { fy -= (cg.trayF || 0) / n; lim.up = lim.down = 0; }
     // 둥둥 뜨는 물건은 긴 채 끝에서 풍선처럼 머리 위에 떠 있다. 앞에 낮은 문틀이 있으면 미리 채를 낮춘다
@@ -249,7 +250,7 @@ export class Player {
       const p = cg.toWorld(gr.owner, gr.local, gr.world); c.addScaledVector(p, 0.5); if (gr.off > 0) continue; // 빨판이 떨어진 손
       const e = this.liftK * this.liftK * (3 - 2 * this.liftK);
       _t.copy(this.pos).addScaledVector(_f, reach).addScaledVector(_s, gr.side * 0.27); _t.x += sl.x * 0.6; _t.z += sl.z * 0.6; _t.y = feet + sl.y - sink + high + this.liftH * e + (1 - e) * (p.y - feet); cg.handY = _t.y;
-      _t.y += tt.hop - (tt.call?.p === this.idx ? 0.07 : 0) - TL * (tt.ox * (p.x - tx0) + tt.oz * (p.z - tz0)); _t.x += tt.ox * 0.16 + tt.sx; _t.z += tt.oz * 0.16 + tt.sz; // 기우는 쪽 손은 내려가고 반대쪽 손은 딸려 올라간다
+      _t.y += tt.hop - (tt.call ? (tt.call.p === this.idx ? 0.09 : 0.05) : 0) - TL * (tt.ox * (p.x - tx0) + tt.oz * (p.z - tz0)); _t.x += tt.ox * 0.16 + tt.sx; _t.z += tt.oz * 0.16 + tt.sz; // 기우는 쪽 손은 내려가고 반대쪽 손은 딸려 올라간다
       if (over > 1.02) _t.y = Math.min(_t.y, feet + 0.75);
       if (this.heave > 0) { _t.y += 0.3 * this.heave; _t.x += (this.wishX * 0.25 - this.wishZ * this.heaveSide * 0.3) * this.heave; _t.z += (this.wishZ * 0.25 + this.wishX * this.heaveSide * 0.3) * this.heave; }
       _vt.copy(this.vel); _vt.y *= 0.5; if (tray) { _t.y = p.y; const v = gr.owner.part.body.linvel(); _vt.y = v.y; }
