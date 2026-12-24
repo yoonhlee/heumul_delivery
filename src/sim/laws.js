@@ -24,8 +24,8 @@ export function laws(combo) {
       break;
     case 'bouncy': // 용수철: 부사만큼 무르고 높이 튄다. 무거우면 느리고 크게 출렁이고, 가벼우면 빠르게 통통 튄다.
       L.rest = Math.min(0.72, (0.32 + 0.13 * s) * inert(0.08)); L.bounceV = (2.2 + 2.6 * s) * inert(0.18); L.bounceK = (0.75 + s * 0.42) * inert(0.1);
-      L.slW = (7.4 - 0.95 * s) * inert(0.18); L.slZ = 0.2 - 0.045 * s; L.slG = (0.32 + 0.5 * s) * load(0.2); L.frag = noun.frag * 0.4;
-      L.toss = (2.5 + 0.55 * s) * inert(0.16);
+      L.slW = (7.4 - 0.95 * s) * inert(0.18); L.slZ = 0.2 - 0.045 * s; L.slG = (0.34 + 0.42 * s) * load(0.1); L.frag = noun.frag * 0.4; L.tough = noun.tough + 0.4 * s;
+      L.toss = (2.5 + 0.55 * s) * inert(0.16); L.kick = 0.85 * inert(0.4); // 튀어 오르는 빠르기, 옆으로 밀려나는 빠르기
       break;
     case 'fragile': // 부딪힘 에너지 ½mv²: 부사만큼 약해지고, 무거울수록 낮은 속도에서도 금이 간다.
       L.frag = noun.frag * (1 + 0.72 * s); L.tough = noun.tough - 0.22 * s * load(0.25); L.press = (0.5 + 0.4 * s) * load(0.35);

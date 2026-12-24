@@ -88,7 +88,7 @@ export function stepSlosh(game, dt) {
   if (!H.length) { const k = Math.exp(-dt * 6); S.x *= k; S.z *= k; S.vx *= k; S.vz *= k; S.y *= k; S.vy *= k; return; }
   if (m > RIM && game.phase === 'carry') { // 휙! 쟁반에서 튀어 올랐다. 떨어지는 자리에 쟁반을 대면 다시 받는다
     const ux = S.x / m, uz = S.z / m; for (const p of H) game.release(p, 'slip'); for (const p of H) p.grabCd = 0.22;
-    for (const b of cg.parts) { const v = b.body.linvel(); b.body.applyImpulse({ x: ux * 0.9 * b.m, y: (L.toss - Math.min(0, v.y)) * b.m, z: uz * 0.9 * b.m }, true); }
+    for (const b of cg.parts) { const v = b.body.linvel(); b.body.applyImpulse({ x: ux * L.kick * b.m, y: (L.toss - Math.min(0, v.y)) * b.m, z: uz * L.kick * b.m }, true); }
     cg.tossT = 1.6; cg.bounceLeft = 1; S.vx = S.vz = 0; game.emit({ t: 'toss', v: L.toss, pos: cg.center(V()) });
   }
 }
