@@ -3,6 +3,7 @@
 import RAPIER from '../vendor/rapier.js';
 import { Game } from '../src/sim/game.js';
 import { ADVERBS, ADJECTIVES, NOUNS, makeCombo } from '../src/sim/words.js';
+import { laws } from '../src/sim/laws.js';
 const DT = 1 / 60, NONE = { x: 0, z: 0, jump: false, grab: false };
 // 창고 안에서 물건 하나와 사람 하나를 꺼내 놓는다
 export function setup(a, j, n) {
@@ -30,6 +31,8 @@ export const MEASURES = {
   fragile: { '25cm에서 놓치면 깎이는 체력': [1, 0, (a, n) => { const g = setup(a, 'fragile', n), cg = g.cargo; free(g); cg.touched = true; for (const p of cg.parts) { const t = p.body.translation(); p.body.setTranslation({ x: t.x, y: t.y + 0.25, z: t.z }, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } run(g, NONE, 1.5); const d = 100 - g.hp; g.world.free(); return d; }],
     '100걸음에 터지는 뽁뽁이(%)': [1, 1, (a, n) => { const g = setup(a, 'fragile', n); const v = Math.min(100, 0.65 * g.cargo.law.press * 100); g.world.free(); return v; }] },
 };
+// 배달원이 온몸으로 버티는 정도 (자세, 떠오르는 높이가 이 값을 따른다)
+for (const j of ADJECTIVES) MEASURES[j.id]['배달원이 온몸으로 느끼는 세기'] = [1, j.id === 'floaty' || j.id === 'bouncy' ? -1 : 1, (a, n) => laws(makeCombo(a, j.id, n)).feel];
 export async function measure(adj) { const out = {}; for (const [k, [byAdv, byMass, f]] of Object.entries(MEASURES[adj])) out[k] = { byAdv, byMass, v: NOUNS.map((n) => ADVERBS.map((a) => f(a.id, n.id))) }; return out; }
 if (process.argv[1]?.endsWith('measure-laws.mjs')) {
   await RAPIER.init(); const pick = process.argv[2]; const pad = (x, w) => { x = String(x); let l = 0; for (const c of x) l += c.charCodeAt(0) > 255 ? 2 : 1; return x + ' '.repeat(Math.max(0, w - l)); };
