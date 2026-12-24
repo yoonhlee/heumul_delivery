@@ -87,6 +87,8 @@ class Net extends Tool {
     const per = this.per = PI2 * Math.sqrt((H.rx * H.rx + H.rz * H.rz) / 2) * (H.e > 3 ? 1.09 : 1), ax = _c.set(0, 1, 0).applyQuaternion(H.q).clone(); const push = held || (c && c.t > t.hit * 0.6) || (cg && cg.touched);
     if (held && this.heldT > 0.45 && sq) { // 자루가 벗겨져 빈 채로 늘어지면 다시 푹 씌운다
       const B = this.bag, m = _a.set(0, 0, 0); for (let i = 0; i < B.c; i++) m.addScaledVector(B.p[(B.r - 1) * B.c + i], 1 / B.c); if (m.sub(H.p).dot(ax) < (sq.min ?? 0.08)) this.heldT = 0; }
+    // 씌운 자루는 물건을 따라 움직인다. 물건이 갑자기 솟거나 기울어도 천을 뚫고 나오지 않는다
+    if (held && sq && cg) { const M = this.pm ||= { p: V(), q: new T.Quaternion(), k: -1 }, np = V(), nq = new T.Quaternion(); partPose(cg, sq.part, np, nq); if (M.k === sq.part && np.distanceTo(M.p) < 0.6) { const iq = M.q.clone().invert(), mv = (v) => { const w = _a.copy(v).sub(M.p).applyQuaternion(iq).applyQuaternion(nq).add(np); v.lerp(w, 0.94); }; for (const v of this.bag.p) mv(v); for (const v of this.bag.o) mv(v); } M.p.copy(np); M.q.copy(nq); M.k = sq.part; } else if (this.pm) this.pm.k = -1;
     this.bag.tick(dt, (u, o) => this.hoopAt(H, u, o), ax, per, { side: held ? { p: H.p, n: ax } : null, hull: push && cg ? this.hull : null, guide: held ? 0.30 * (1 - sst(0.1, 0.45, this.heldT = (this.heldT || 0) + dt)) : (this.heldT = 0), pad: 0.05 + (this.noun === 'cake' ? 0.03 : 0), g: held ? 6 : 8, floor: f.feet + 0.04, wind: { x: 0, z: 0 }, body: c || held ? { p: W(0, 0, 0.36), n: f.fwd, top: f.feet + 1.62 } : null });
     if (first) { this.Sp.copy(this.S); this.Rp.copy(this.R); this.Bp.copy(this.B); this.ring.forEach((r, i) => this.ringP[i].copy(r)); }
     // 물건이 위로 끄는 만큼 몸이 따라 뜬다: 살짝이면 발이 붙어 있고, 셀수록 까치발, 미친 듯이면 껑충껑충 끌려 올라간다
