@@ -200,7 +200,7 @@ export class Game {
     for (const [h, o] of cg.colOwner) { const col = this.world.getCollider(h), pr = col?.projectPoint(at, true); if (!pr) continue; if (slab && Math.abs(slab.F.uv(pr.point.x, pr.point.z)[0] - slab.u) > slab.hu + 0.12) continue; const d = pr.isInside ? 0 : Math.hypot(pr.point.x - at.x, pr.point.y - at.y, pr.point.z - at.z); if (d < nd) { nd = d; near = { o, x: pr.point.x, y: pr.point.y, z: pr.point.z }; } }
     if (!near) return false; const k = clamp(62 / cg.mass, 0.55, 1.15) * (this.holders ? 0.75 : 1);
     if (kc) for (const p of cg.parts) { const v = p.body.linvel(), al = v.x * dir.x + v.z * dir.z, j = Math.max(0, kc * k - al) * p.m; p.body.applyImpulse({ x: dir.x * j, y: up * k * p.m, z: dir.z * j }, true); }
-    this._hitT = this.time; this._pend = null; this.impacts.length = 0; this._impact({ dv: dv * clamp(62 / cg.mass, 0.7, 1), bc: null, dir, at: near }); return true; // 아주 무거운 것은 부딪혀도 덜 튄다
+    this._hitT = this.time; this._pend = null; this.impacts.length = 0; this._impact({ dv: dv * clamp(62 / cg.baseMass, 0.45, 1), bc: null, dir, at: near, cap: clamp(50 / cg.baseMass, 0.55, 1) }); return true; // 무거운 것일수록 부딪혀도 덜 흔들리고 덜 상한다 (혼자 들 때 줄여 둔 무게가 아니라 본래 무게로 잰다)
   }
   _contacts(dt, v0, vb) {
     const cg = this.cargo; if (!cg) { this.queue.drainContactForceEvents(() => {}); return; }
@@ -246,7 +246,7 @@ export class Game {
     }
   }
 
-  _impact({ dv, bc, dir, at }) {
+  _impact({ dv, bc, dir, at, cap = 1 }) {
     const cg = this.cargo; let pos = cg.center(_a).clone();
     if (bc) { const a = this.world.getCollider(bc[0]), b = this.world.getCollider(bc[1]); if (a && b) this.world.contactPair(a, b, (m) => { if (m.numSolverContacts() > 0) { const c = m.solverContactPoint(0); if (c) pos.set(c.x, c.y, c.z); } }); }
     if (at) pos.set(at.x, at.y, at.z); if (pos.distanceTo(cg.center(_b)) > 5) pos.copy(_b);
@@ -261,7 +261,7 @@ export class Game {
     let tough = cg.tough; if (cg.calm > 0) tough += (cg.flopV ?? 1.4) + 1.1; if (cg.adj === 'bouncy') tough += 0.5;
     // 손에 들려 있으면 말랑한 팔이 충격을 받아 준다. 놓쳐서 떨어뜨리면 그대로 다 맞는다.
     const held = this.holders > 0; if (held) tough += 0.75;
-    const over = dv - tough, top = 52 + (cg.adj === 'fragile' ? 9 * cg.s : 0);
+    const over = dv - tough, top = 52 * cap + (cg.adj === 'fragile' ? 9 * cg.s : 0);
     let dmg = 0; if (over > 0 && !safe) dmg = Math.min(17 * cg.frag * (held ? 0.62 : 1) * Math.pow(over, 1.12) * this.diff.dmg, top);
     if (held && cg.adj === 'fragile') dmg = this._cushion(dmg / 0.62, pos); // 뽁뽁이가 대신 터진다
     this.emit({ t: 'hit', v: dv, pos, dir, dmg });
