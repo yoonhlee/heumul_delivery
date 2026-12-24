@@ -41,6 +41,7 @@ function height(x, z, o) {
   if (x > -9 && x < 11 && z > -0.9 && z < 19) h = Math.min(h, 11.8 + 12 * sm(8.0, 9.6, x));
   let pk = 0; const floor = (r, y, lip, k = 1) => { const e = outside(x, z, r); if (e === 0) { h = y; pk = Math.max(pk, k * sm(-0.1, 0.5, inside(x, z, r))); } else if (e < 3) { const c = y - (e < 0.12 ? 0.02 : lip * (e - 0.1)); if (h < c && lip < 20) h = c; else if (h > y && e < 0.5 && lip < 20) h = mix(y, h, sm(0, 0.5, e)); } };
   floor([-5, 4.6, -5.55, -0.32], 12, 0.6); floor([-2.12, 4.6, -22.5, -5.5], ledgeY(z), 30); floor([-2.62, 4.62, -29.62, -22.4], 9.4, 30); if (x > 2.4 && x < 5.4 && z > -22.6 && z < -20.8) h = 9.4; floor([21.66, 36.5, Z - 2.9, Z + 2.9], 9.37, 0.9, 0.7); floor([DUNE.x0, DUNE.x1 + 0.1, DUNE.z0 - 0.35, DUNE.z1 + 0.35], duneY(x) - 0.03, 0.35, 0); floor([YARD.x0, 67, YARD.z0 - 0.4, YARD.z1 + 0.4], 12.2, 0.35);
+  if (x < -2.11 && x > -3.8 && z < -5.5 && z > -30) h = Math.min(h, (z > -22.45 ? ledgeY(z) + (x + 2.12) * 0.9 : 9.4 + Math.min(0, x + 2.62) * 0.9) - 0.12); // 벼랑길보다 높은 땅 조각이 가장자리에 널빤지처럼 서지 않게
   if (o) o.pk = pk; return h;
 }
 const SW = (x) => -19.7 + 0.95 * Math.sin(x * 0.46 + 0.8) + 0.5 * Math.sin(x * 1.13 + 2.2) - 0.5 * sm(50, 62, x);
