@@ -70,25 +70,36 @@ const MAKE = {
   },
 };
 const TAPE = () => { const C = 60; return fuse([sheet(4, C, (j, i, o) => { const th = i / C * PI2, y = [1.3935, 1.395, 1.4085, 1.41][3 - j] + 0.012 * Math.cos(th), R = headR(y) + [0.020, 0.0295, 0.0295, 0.018][3 - j] + 0.004; o.set(Math.sin(th) * R, y, 0.02 + Math.cos(th) * R); }, () => rgb('#c79a5b'), () => 0.35)]); };
-const cache = {}; const geos = (id, accent) => (cache[id + accent] ||= ((r) => (Array.isArray(r) ? [fuse(r)] : [fuse(r.main), fuse(r.rest)]))(MAKE[id](accent))); let tape;
+// 신입 표시: 모자 꼭대기에 돋은 새싹. 사람이 자리를 이어받으면 뽁 뽑혀 날아간다
+const TOP = { net: 1.685, lasso: 1.650, plunger: 2.070, strap: 1.578, tray: 1.905, gloves: 1.606 };
+const SPROUT = () => {
+  const G = rgb('#5fbf3f'), D = rgb('#3f9a2e'), Y = rgb('#a8dd5e'), L = [sheet(8, 8, (j, i, o) => { const t = j / 7, a = -i / 8 * PI2, r = 0.017 - 0.005 * t; o.set(Math.cos(a) * r + 0.02 * Math.sin(t * 2.6), -0.02 + 0.17 * t, Math.sin(a) * r); }, () => D, () => 0.5)];
+  for (const s of [-1, 1]) { const len = s > 0 ? 0.235 : 0.195, N = 15, M = 14; L.push(sheet(N, M, (j, i, o) => { const t = j / (N - 1), a = -i / M * PI2 * s, w = 0.088 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.85) + 0.004, c = Math.cos(a), x = len * (t - 0.16 * t * t * t), y = 0.145 + 0.115 * Math.sin(t * 2.2) - 0.055 * t * t; // 잎은 가운데 맥을 따라 살짝 접혀 있다
+    o.set(0.012 + s * x, y + Math.abs(c) * w * 0.30 + Math.sin(a) * 0.011 * (1 - t * 0.6), c * w); }, (j, i) => { const c = Math.abs(Math.cos(i / M * PI2)); return c < 0.24 ? Y : lerp(G, D, 0.35 * (j / (N - 1)) * c); }, () => 0.38)); }
+  return fuse(L);
+};
+const cache = {}; let sprout; const geos = (id, accent) => (cache[id + accent] ||= ((r) => (Array.isArray(r) ? [fuse(r)] : [fuse(r.main), fuse(r.rest)]))(MAKE[id](accent))); let tape;
 
 // 흔들림: 머리가 움직이면 늦게 따라오고, 착지하면 들썩인다
 const LOOK = { net: { w: 13, z: 0.16, k: 0.050, tilt: [-0.16, 0], hop: 1 }, lasso: { w: 14, z: 0.18, k: 0.045, tilt: [-0.14, 0], hop: 1 }, plunger: { w: 17, z: 0.07, k: 0.085, tilt: [-0.13, -0.10], hop: 0.15 }, strap: { w: 20, z: 0.3, k: 0.012, tilt: [0, 0], hop: 0 }, tray: { w: 11, z: 0.13, k: 0.060, tilt: [-0.10, 0.05], hop: 0.6 }, gloves: { w: 20, z: 0.3, k: 0.010, tilt: [0, 0], hop: 0 } };
 export class Hat {
   constructor(tool, id, accent) {
     this.L = LOOK[id]; this.a = V(); this.v = V(); this.ap = V(); this.h = 0; this.hv = 0; this.hp = 0; this.pv = V(); this.pp = V(); this.t = 0; this.s = 0; this.sp = 0; this.fresh = true; const film = id === 'gloves';
-    let m; if (film) { m = tool.mat({ transparent: true, def: { FILM: 1 } }); m.depthWrite = true; } else if (id === 'net') m = tool.mat({ def: { STRAW: 1 } }); this.m = geos(id, accent).map((g, i) => tool.add(g, i ? undefined : m, film ? { order: 5 } : {})); if (film) this.m.push(tool.add((tape ||= TAPE()))); for (const x of this.m) { x.userData.shared = true; x.matrixAutoUpdate = false; }
+    let m; if (film) { m = tool.mat({ transparent: true, def: { FILM: 1 } }); m.depthWrite = true; } else if (id === 'net') m = tool.mat({ def: { STRAW: 1 } }); this.m = geos(id, accent).map((g, i) => tool.add(g, i ? undefined : m, film ? { order: 5 } : {})); if (film) this.m.push(tool.add((tape ||= TAPE()))); this.top = TOP[id]; this.leaf = tool.add((sprout ||= SPROUT())); this.leaf.visible = false; this.k = this.kp = 0; this.off = -1; for (const x of [...this.m, this.leaf]) { x.userData.shared = true; x.matrixAutoUpdate = false; }
   }
   tick(dt, ch, p) {
     const c = ch.cur[2].p, L = this.L; this.ap.copy(this.a); this.hp = this.h; this.sp = this.s; this.t += dt; const u = clamp(this.t / 0.30, 0, 1); this.s = u < 1 ? 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2) : 1; if (this.fresh) { this.pp.copy(c); this.fresh = false; }
     _p.subVectors(c, this.pp).divideScalar(dt); if (_p.length() > 30) _p.set(0, 0, 0); this.pp.copy(c); _s.subVectors(_p, this.pv).divideScalar(dt).clampLength(0, 60); this.pv.copy(_p);
     const w2 = L.w * L.w, d = 2 * L.z * L.w; this.v.x += (-w2 * this.a.x - d * this.v.x - _s.z * L.k * 6) * dt; this.v.z += (-w2 * this.a.z - d * this.v.z + _s.x * L.k * 6) * dt; this.a.x = clamp(this.a.x + this.v.x * dt, -0.42, 0.42); this.a.z = clamp(this.a.z + this.v.z * dt, -0.42, 0.42);
     this.hv += (-_s.y * 0.55 * L.hop - 26 - this.h * 60) * dt; this.h += this.hv * dt; if (this.h < 0) { this.h = 0; this.hv = Math.max(0, -this.hv * 0.25); if (this.hv < 0.12) this.hv = 0; } this.h = Math.min(this.h, 0.07); void p;
+    this.kp = this.k; if (ch.rookie) { this.off = -1; const q = clamp((this.t - 0.22) / 0.34, 0, 1); this.k = q < 1 ? q * (1 + 1.4 * Math.sin(q * Math.PI)) : 1; } else if (this.k > 0) { this.off = Math.max(0, this.off) + dt; this.k = this.off > 0.9 ? 0 : 1; }
   }
   render(al, ch) {
     ch.boneMat(2, al, _m); const y0 = 1.44, tx = mix(this.ap.x, this.a.x, al), tz = mix(this.ap.z, this.a.z, al), yaw = ch.st.yaw, c = Math.cos(yaw), s = Math.sin(yaw), lx = tx * c - tz * s, lz = tx * s + tz * c, k = Math.max(1e-3, mix(this.sp, this.s, al)); // 세상 기준 기울기를 머리 기준으로
     _p.set(0, y0 + mix(this.hp, this.h, al), 0.02); _q.setFromEuler(_e.set(this.L.tilt[0] + lx, 0, this.L.tilt[1] + lz)); _m.multiply(_m2.compose(_p, _q, _s.set(k, k, k))).multiply(_m2.makeTranslation(0, -y0, -0.02));
     const U = ch.mat.userData.u; if (ch._fl) { const O = U.uDefO.value, F = U.uOff.value, e = U.uDef.value.elements; _m2.set(e[0], e[3], e[6], 0, e[1], e[4], e[7], 0, e[2], e[5], e[8], 0, 0, 0, 0, 1); const A = new T.Matrix4().makeTranslation(O.x + F.x, O.y + F.y, O.z + F.z).multiply(_m2).multiply(new T.Matrix4().makeTranslation(-O.x, -O.y, -O.z)); _m.premultiply(A); }
+    this.leaf.visible = this.k > 0; if (this.k > 0) { const f = Math.max(0, this.off), sz = Math.max(1e-3, mix(this.kp, this.k, al) * (f > 0.55 ? 1 - (f - 0.55) / 0.36 : 1)); _p.set(0, this.top, 0.02); _q.setFromEuler(_e.set(lx * 1.5, 0.5, lz * 1.5 + 0.06 * Math.sin(this.t * 2.3))); this.leaf.matrix.copy(_m).multiply(_m2.compose(_p, _q, _s.set(sz, sz, sz))); // 줄기 끝이 모자보다 더 까딱거린다
+      if (f > 0) { const e = this.leaf.matrix.elements, x = e[12], y = e[13], z = e[14]; this.leaf.matrix.premultiply(_m2.makeTranslation(-x, -y, -z)).premultiply(new T.Matrix4().makeRotationZ(f * 9)).premultiply(_m2.makeTranslation(x + f * 0.7, y + 3.6 * f - 4.6 * f * f, z)); } this.leaf.matrixWorldNeedsUpdate = true; }
     for (const m of this.m) { m.matrix.copy(_m); m.matrixWorldNeedsUpdate = true; } if (ch.hatGh) for (const m of ch.hatGh) m.matrixWorldNeedsUpdate = true;
   }
 }

@@ -260,6 +260,7 @@ export class Game {
     const over = dv - tough, top = 52 * cap + (cg.adj === 'fragile' ? 9 * cg.s : 0);
     let dmg = 0; if (over > 0 && !safe) dmg = Math.min(17 * cg.frag * (held ? 0.62 : 1) * Math.pow(over, 1.12) * this.diff.dmg, top);
     if (held && cg.adj === 'fragile') dmg = this._cushion(dmg / 0.62, pos); // 뽁뽁이가 대신 터진다
+    if (this.tt.spill && !held && dir?.y > 0.4) { dmg = Math.max(dmg, this.tt.spill.d); this.tt.spill = null; } // 기울어 쏟아진 물건은 낮은 데서 떨어져도 크게 다친다
     this.emit({ t: 'hit', v: dv, pos, dir, dmg });
     if (dmg > 0.8) this._damage(dmg, pos, dir);
   }
@@ -268,6 +269,7 @@ export class Game {
     const H = this.players.filter((p) => p.grips), CAP = 42; let left = d; void pos;
     for (const p of H) { const take = Math.min(d * 0.78 / H.length, p.tool.bub * CAP); left -= take; this.popBubbles(p, Math.max(take, 0.6) / CAP); } return left;
   }
+  spilt(pos) { const d = this.tt.spill?.d; this.tt.spill = null; if (d > 0) this._damage(d, pos.clone(), { x: 0, y: 1, z: 0 }); }
   _damage(d, pos, dir) {
     const was = this.hp; this.hp = Math.max(0, this.hp - d);
     this.emit({ t: 'crack', dmg: d, hp: this.hp, was, pos, dir });
@@ -313,7 +315,7 @@ export class Game {
   _finish(r) {
     const mostN = Math.max(0, ...this.players.map((p) => p.slips));
     this.result = { ...r, combo: this.combo, time: this.runTime, section: this.lv.sections[this.stat.section], sectionIdx: this.stat.section, map: this.lv.id, diff: this.diff.id, wet: !!this.cargo && this.lv.water(this.cargo.center(_c).x, _c.z) !== null, rescued: this.rescued, puller: this.puller, hp: this.hp,
-      most: mostN ? { who: this.players.filter((p) => p.slips === mostN).map((p) => p.idx), n: mostN } : null, streak: this.streak, best: this.best, solo: this.solo };
+      most: mostN ? { who: this.players.filter((p) => p.slips === mostN).map((p) => p.idx), n: mostN } : null, streak: this.streak, best: this.best, solo: this.solo, yo: this.tt?.yos || 0, yoMiss: this.tt?.misses || 0 };
   }
 
   _flow() {

@@ -32,8 +32,8 @@ export function laws(combo) {
       break;
   }
   // 체감 세기 0…1: 배달원의 자세·높이·흔들림이 모두 이 하나를 본다. 부사가 크게 정하고, 무게는 형용사마다 도와주거나(짐이 되는 것) 덜어 낸다(가벼울수록 잘 뜨고 튀는 것)
-  // 함께 들기: 걸을 때 기우는 빠르기, 혼자 들 때 넘어가는 빠르기 (1초에 얼마나), 갑자기 움직이면 쏠리는 정도, 한 명만 끌 때 쏠리는 빠르기
-  L.tip = load(0.14) / (8 - 4.2 * k) * ({ flopping: 0.8, bouncy: 0.8, slippery: 1.08 }[adj.id] ?? 1); L.lone = load(0.16) / (3.7 - 1.7 * k); L.sway = 0.085 + 0.05 * k; L.drag = 0.42 + 0.2 * k;
+  // 함께 들기: 걸을 때 기우는 빠르기, 혼자 들 때 넘어가는 빠르기 (1초에 얼마나), 쏟았을 때 깎이는 체력, 갑자기 움직이면 쏠리는 정도, 한 명만 끌 때 쏠리는 빠르기
+  L.tip = load(0.14) / (6.8 - 3.5 * k) * ({ flopping: 0.8, bouncy: 0.8, slippery: 1.08 }[adj.id] ?? 1); L.lone = load(0.16) / (3.7 - 1.7 * k); L.spill = (10 + 6 * k) * load(0.12) * ({ fragile: 0.6, slippery: 0.7, heavy: 0.9, flopping: 0.85 }[adj.id] ?? 1); L.sway = 0.085 + 0.05 * k; L.drag = 0.42 + 0.2 * k;
   const light = Math.min(1, inert(0.6) / 1.83), hefty = Math.min(1, Math.pow(r / 2.8, 0.5)), w = adj.id === 'floaty' || adj.id === 'bouncy' ? light : hefty;
   L.feel = k * (0.56 + 0.38 * w) + 0.06 + (w === hefty ? 0.12 : 0.03) * w; L.feel = Math.min(1, L.feel);
   return L;

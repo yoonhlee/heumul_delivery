@@ -44,12 +44,12 @@ button:focus-visible,input:focus-visible{outline:calc(var(--u)*.45) solid var(--
 #dish.bad{background:radial-gradient(circle at 50% 42%,#ffeae2 0 26%,#ff9d86 60%,#ec4a30 100%);animation:shk .13s infinite}#dish.bad u::before{background:radial-gradient(circle at 34% 28%,#ffd9d0 0 12%,#f0331c 40%,#8c120a)}
 /* 말풍선 */
 .bub{position:absolute;left:0;top:0;font-size:calc(var(--u)*3.2);line-height:1;color:var(--ink);background:var(--cream);border-radius:.62em;padding:.34em .6em .26em;white-space:nowrap;opacity:0;transform:translate(-50%,-100%) scale(.5);transform-origin:50% 120%;box-shadow:0 0 0 calc(var(--u)*.3) var(--ink)}
-.bub::after{content:"";position:absolute;left:50%;top:100%;width:.5em;height:.5em;margin:-.22em 0 0 -.25em;background:inherit;transform:rotate(45deg);box-shadow:calc(var(--u)*.3) calc(var(--u)*.3) 0 0 var(--ink);clip-path:polygon(100% 0,200% 100%,200% 200%,0 200%,0 100%)}
+.bub::after{content:"";position:absolute;left:calc(50% + var(--tx,0px));top:100%;width:.5em;height:.5em;margin:-.22em 0 0 -.25em;background:inherit;transform:rotate(45deg);box-shadow:calc(var(--u)*.3) calc(var(--u)*.3) 0 0 var(--ink);clip-path:polygon(100% 0,200% 100%,200% 200%,0 200%,0 100%)}
 .bub.on{opacity:1;transform:translate(-50%,-100%);transition:transform .16s cubic-bezier(.3,1.9,.5,1)}
-.bub.yo,.bub.cha,.bub.lone{font-family:"Black Han Sans",sans-serif;font-size:calc(var(--u)*5)}
+.bub.yo,.bub.cha,.bub.lone{font-family:"Black Han Sans",sans-serif;font-size:calc(var(--u)*4.4)}
 .bub.yo{background:linear-gradient(var(--gold),var(--gold)) no-repeat 0 0/100% 100%,var(--cream)}.bub.yo.on{animation:fuse var(--sec) linear forwards}
 @keyframes fuse{to{background-size:0% 100%,auto}}
-.bub.cha{background:var(--gold)}.bub.big{font-size:calc(var(--u)*7.2);background:var(--red);color:#fff}
+.bub.cha{background:var(--gold)}.bub.big{font-size:calc(var(--u)*5.6);background:var(--red);color:#fff}
 .bub.miss{background:#d8d2c8}
 
 /* 이름 도장 */
@@ -117,6 +117,7 @@ button:focus-visible,input:focus-visible{outline:calc(var(--u)*.45) solid var(--
 .pick .t{font-family:"Black Han Sans";font-size:calc(var(--u)*4.8);line-height:1.1}
 .pick .k{white-space:nowrap;font-size:calc(var(--u)*2.15);line-height:1.5;color:#6d5546;margin-top:.2em}
 .pick .k b{color:var(--ink);font-weight:400}
+.pick .k em{display:block;font-style:normal;font-size:1.22em;line-height:1.25;color:#b3401f;margin:.05em 0 .22em}
 .pick kbd{display:inline-block;font:inherit;font-size:.92em;line-height:1.3;color:var(--ink);background:#fff;border-radius:.34em;min-width:1.55em;padding:.02em .42em 0;margin:0 .1em;box-shadow:0 0 0 .07em #b9a27e,0 .16em 0 .07em #b9a27e}
 /* 동네 우표 */
 #menu .nav{display:flex}
