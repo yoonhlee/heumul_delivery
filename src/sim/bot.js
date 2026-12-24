@@ -127,7 +127,7 @@ export class Bot {
     // 탈것 위: 도착할 때까지 가운데서 얌전히
     for (const h of g.hazards) if (h.s1 !== undefined && h.on) {
       const c = h.pos, up = h.on(p.pos.x, p.pos.y - 0.9, p.pos.z, 0.2); if (!up) continue; if (h.st === 'B') continue; const u = cs - L.project(c[0], c[2]).s;
-      if (h.st === 'A' && (!carry || u < -0.05) && this.g.cargoS < h.s0 + 3 && carry) { continue; } if (h.st !== 'A' || carry) { const w = Math.abs(p.pos.z - c[2]) > 0.8 ? Math.sign(c[2] - p.pos.z) * 0.4 : 0; out.x = 0; out.z = w; this.stuckT = 0; this.gateWait = true; return; }
+      if (h.st === 'A' && carry && (u < -0.05 || (u < 0.8 && g.players.every((q) => !h.on(q.pos.x, q.pos.y - 0.9, q.pos.z, -0.2)))) && this.g.cargoS < h.s0 + 3) { continue; } /* 문턱에 걸쳤으면 한 걸음 더 들어간다 */ if (h.st !== 'A' || carry) { const w = Math.abs(p.pos.z - c[2]) > 0.8 ? Math.sign(c[2] - p.pos.z) * 0.4 : 0; out.x = 0; out.z = w; this.stuckT = 0; this.gateWait = true; return; }
     }
     if (fwd < 0.05) return; const v = !carry ? 3 : g.dragging ? Math.min(1.35, 3 * p.speedK) : Math.min(g.cargo.adj === 'heavy' ? 1.62 : 9, 2.45 * (this.spd ?? 0.9), Math.max(0.8, 2.7 * Math.hypot(out.x, out.z)));
     const lo0 = lo, hi0 = hi; for (const w of this.gates) {
