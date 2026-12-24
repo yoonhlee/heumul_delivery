@@ -17,7 +17,8 @@
 2. `src/sim/level.js`의 `MAPS`에 동네를, `DIFFS`에 난이도를 넣는다. 둘 중 하나라도 두 개 이상이 되면 첫 화면에 고르기 메뉴가 저절로 나온다.
 3. `src/view/world.js`의 `BUILD`에 동네 화면을 넣고, `attach()`에 `makeHazards`, `Rails`, `Balloon`을 다시 붙인다.
 4. `src/audio/sound.js`의 이름 목록과 `LOOP`, `PLACE`에 소리를 넣고, `src/ui/style.css`에 동네 그림(`.m-snow` 등)을 넣는다.
-5. 잡기 규칙은 치워 둔 뒤에 바뀌었다. 동네마다 `node tools/test-delivery.mjs map=이름`으로 다시 맞춰 봐야 한다.
+5. 동네의 `camRoom(x, z)`는 카메라가 길 한가운데서 옆으로 얼마나 나가도 되는지(m)다. 트인 쪽은 크게, 벽이 높은 쪽은 작게 둔다. 안 적으면 2.8이다.
+6. 잡기 규칙은 치워 둔 뒤에 바뀌었다. 동네마다 `node tools/test-delivery.mjs map=이름`으로 다시 맞춰 봐야 한다.
 
 ## 난이도 숫자
 
