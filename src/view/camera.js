@@ -4,6 +4,7 @@ import * as T from '../../vendor/three.module.js';
 const V = (...a) => new T.Vector3(...a), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export class CameraRig {
   constructor(cam) { this.cam = cam; this.pos = V(0, 16, 13); this.look = V(0, 13, 2); this.pv = V(); this.lv = V(); this.fov = 44; this.trauma = 0; this.t = 0; this.dir = V(0, 0, -1); this.focus = V(); this.snap = true; this.side = 0; this.sideS = 1; this.sideT = 0; }
+  punch(k) { this.pk = Math.max(this.pk || 0, k); } // 잡는 순간 화면이 살짝 당겨졌다 풀린다
   shake(k) { this.trauma = Math.min(1, this.trauma + k); }
   _aim(o) { // 상황별 목표
     const { phase, cargo, players, aspect } = o, tall = aspect < 1 ? 1 : 0; let P = V(), A = V(), F = 44;
@@ -38,6 +39,6 @@ export class CameraRig {
     const sp = (x, v, t, w) => { const e = x.clone().sub(t), n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n; for (let i = 0; i < n; i++) { v.addScaledVector(e, -w * w * h).multiplyScalar(1 / (1 + 2 * w * h)); e.addScaledVector(v, h); } x.copy(t).add(e); }; const k = o.phase === 'carry' ? 1 : 1.15;
     sp(this.pos, this.pv, P, (this.pos.z < -0.8 && this.pos.z > -9 && P.y > this.pos.y ? 5.4 : 3.6) * k); sp(this.look, this.lv, A, 5.2 * k); this.fov += (F - this.fov) * (1 - Math.exp(-dt * 3)); this.trauma = Math.max(0, this.trauma - dt * 1.5);
     { const k = this.pos.z > 0 ? sst(3.2, 1.2, this.pos.z) : sst(-1.4, -0.6, this.pos.z); if (k > 0 && Math.abs(this.pos.x) < 4) { this.pos.y += (Math.min(this.pos.y, 14.3) - this.pos.y) * k; this.pos.x += (clamp(this.pos.x, -1.0, 1.0) - this.pos.x) * k; } }
-    const c = this.cam, q = this.trauma * this.trauma, n = (a, b) => Math.sin(this.t * a) * 0.6 + Math.sin(this.t * a * 1.73 + b) * 0.4; c.position.copy(this.pos); c.position.x += n(31, 1) * q * 0.22; c.position.y += n(37, 2) * q * 0.22; c.fov = this.fov; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.lookAt(this.look.x, this.look.y, this.look.z); c.rotateZ(n(27, 3) * q * 0.03); c.updateMatrixWorld();
+    const c = this.cam, q = this.trauma * this.trauma, n = (a, b) => Math.sin(this.t * a) * 0.6 + Math.sin(this.t * a * 1.73 + b) * 0.4; c.position.copy(this.pos); c.position.x += n(31, 1) * q * 0.22; c.position.y += n(37, 2) * q * 0.22; this.pk = (this.pk || 0) * Math.exp(-dt * 8); c.fov = this.fov - 2.6 * this.pk; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.lookAt(this.look.x, this.look.y, this.look.z); c.rotateZ(n(27, 3) * q * 0.03); c.updateMatrixWorld();
   }
 }

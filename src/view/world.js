@@ -79,7 +79,7 @@ export class World {
       // 도구가 하는 일
       case 'cast': this.char(e.p)?.squashHit(-1.6); break;
       case 'castMiss': if (e.pos) this.fx.dust(_v.copy(e.pos), 5, 0.7); break;
-      case 'hook': this.fx.dust(_v.copy(e.pos), e.tool === 'net' ? 10 : 5, e.tool === 'net' ? 1.1 : 0.7, [0.98, 0.97, 0.94]); this.rig.shake(0.12); cg?.kick(clamp(3.2 / (g.cargo?.law?.r || 1), 0.8, 4)); this.char(e.p)?.squashHit(2.2); break;
+      case 'hook': this.fx.dust(_v.copy(e.pos), e.tool === 'net' ? 10 : 5, e.tool === 'net' ? 1.1 : 0.7, [0.98, 0.97, 0.94]); this.rig.shake(0.12); this.rig.punch(1); cg?.kick(clamp(3.2 / (g.cargo?.law?.r || 1), 0.8, 4)); this.char(e.p)?.squashHit(2.2); break;
       case 'untie': this.fx.spark(e.pos, 10, [1, 0.95, 0.75]); cg?.kick(1.6); break;
       case 'cupOff': this.fx.drops(e.pos, 9, 0.9, [0.8, 0.95, 1]); this.fx.dust(_v.copy(e.pos), 4, 0.5, [0.95, 0.98, 1]); this.char(e.p)?.squashHit(1.4); break;
       case 'cupOn': this.fx.drops(e.pos, 4, 0.5, [0.8, 0.95, 1]); break;
@@ -87,7 +87,7 @@ export class World {
       case 'plop': { const p = g.players.find((q) => q.idx === e.p); this.char(e.p)?.squashHit(5); if (p) this.fx.dust(_v.set(p.pos.x, p.pos.y - 0.86, p.pos.z), 9, 1.1); break; }
       case 'setDown': if (cg) { const b = cg.cur[0].p; this.fx.dust(_v.copy(b), 9, 1.1); this.rig.shake(clamp(0.05 * (g.cargo?.law?.r || 1), 0, 0.2)); } break;
       case 'toss': cg?.kick(4); this.fx.spark(e.pos, 6, [1, 1, 1]); for (const c of this.chars) c.gasp(0.6); break;
-      case 'trayCatch': cg?.kick(5); this.fx.spark(e.pos, 12, [1, 0.98, 0.9]); this.char(e.p)?.squashHit(3); break;
+      case 'trayCatch': cg?.kick(5); this.rig.punch(1); this.fx.spark(e.pos, 12, [1, 0.98, 0.9]); this.char(e.p)?.squashHit(3); break;
       case 'bubble': for (let i = 0; i < Math.min(14, (e.n || 1) * 2); i++) this.fx.add({ p: V(e.pos.x, e.pos.y, e.pos.z), v: V((Math.random() - 0.5) * 2.6, 0.6 + Math.random() * 2, (Math.random() - 0.5) * 2.6), g: 5, drag: 2.4, life: 0.35 + Math.random() * 0.3, s0: 0.05, s1: 0.015, kind: 1, c: [0.92, 0.98, 1] }); break;
       case 'fail': this.mode = e.kind === 'fall' ? 'fall' : e.kind === 'ascend' ? 'ascend' : e.kind === 'break' ? 'break' : null; for (const c of this.chars) c.gasp(2.5); break;
       case 'shatter': if (cg) { const c = cg.cur[0].p.clone(), v = e.pose?.[0]?.v || [0, 0, 0]; const lo = _v.copy(c); lo.y += 0.8; this.lastCargo = lo.clone(); this.debris.burst(cg, lo.clone(), V(...v), this.stage.cam.position.clone(), (k, p) => snd?.('shard', { k, p })); this.setCargo(null); this.rig.shake(1); this.fx.dust(lo, 22, 2.2, [0.98, 0.96, 0.93]); this.chips(lo, 40, 2.4); } break;
