@@ -96,7 +96,7 @@ export class Bot {
     if (this.stuckT > 3.2 && this.stuckT < 3.3) out.jump = true;
     this._hazard(p, out, true);
     if (cg.adj === 'floaty' && g.combo.noun.id === 'fridge') { const m = Math.hypot(out.x, out.z); this.ramp = m < 0.05 ? 0 : Math.min(1, (this.ramp ?? 0) + 1 / 50); const k = Math.min(1, 0.35 + this.ramp * 0.65); out.x *= k; out.z *= k; } // 살살 출발해야 냉장고 문이 안 열린다
-    if (cg.adj === 'slippery' || cg.adj === 'bouncy') { const o = this._sm ||= { x: 0, z: 0 }, dx = out.x - o.x, dz = out.z - o.z, l = Math.hypot(dx, dz), m = (cg.adj === 'bouncy' ? 3.2 : cg.s > 1.6 ? 1.9 : 3) / 60, k = l > m ? m / l : 1; o.x += dx * k; o.z += dz * k; out.x = o.x; out.z = o.z; } else this._sm = null; // 미끄러운 것은 방향도 속도도 살살 바꾼다
+    if (cg.adj === 'slippery' || cg.adj === 'bouncy') { const o = this._sm ||= { x: 0, z: 0 }, dx = out.x - o.x, dz = out.z - o.z, l = Math.hypot(dx, dz), m = (cg.adj === 'bouncy' ? (cg.s > 2 ? 2.7 : 3.2) : cg.s > 1.6 ? 1.9 : 3) / 60, k = l > m ? m / l : 1; o.x += dx * k; o.z += dz * k; out.x = o.x; out.z = o.z; } else this._sm = null; // 미끄러운 것은 방향도 속도도 살살 바꾼다
     return out;
   }
 

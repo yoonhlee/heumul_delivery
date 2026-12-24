@@ -254,6 +254,7 @@ export class Game {
     if (cg.adj === 'bouncy' && dv > 1.6 && dir && this.phase === 'carry' && cg.touched) {
       const v = cg.root.body.linvel(), out = v.x * dir.x + v.y * dir.y + v.z * dir.z, want = Math.min(cg.bounceV, dv * cg.law.bounceK) * cg.bounceLeft * (this.holders ? 0.55 : 1);
       if (want > out) for (const p of cg.parts) p.body.applyImpulse({ x: dir.x * (want - out) * p.m, y: dir.y * (want - out) * p.m, z: dir.z * (want - out) * p.m }, true);
+      if (dir.y > 0.6 && !this.holders) for (const p of cg.parts) { const u = p.body.linvel(); p.body.setLinvel({ x: u.x * 0.6, y: u.y, z: u.z * 0.6 }, true); } // 바닥에서 눌렸다 튈 때는 옆으로 덜 간다: 제자리에서 통통
       cg.bounceLeft = Math.max(0.12, cg.bounceLeft * (0.52 + cg.s * 0.1)); this.emit({ t: 'bounce', v: want, pos, dir });
     }
     const safe = this.phase !== 'carry' || !cg.active || !cg.touched; // 아무도 손대기 전에는 금이 안 간다
