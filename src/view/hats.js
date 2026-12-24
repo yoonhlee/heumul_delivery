@@ -37,11 +37,9 @@ const MAKE = {
   // 밀짚을 땋은 끈을 정수리부터 빙빙 돌려 꿰맨 모자. 챙 끝은 올이 풀려 있다
   net(accent) {
     const B = 0.0205, path = spline([[0.004, 1.690], [0.10, 1.686], [0.185, 1.665], [0.232, 1.62], [0.250, 1.55], [0.262, 1.475], [0.285, 1.437], [0.36, 1.418], [0.45, 1.402], [0.535, 1.378]], 10), L = [0]; for (let i = 1; i < path.length; i++) L.push(L[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
-    const N = Math.floor(L[L.length - 1] / B), rows = []; for (let k = 0; k < N; k++) for (const [f, h] of [[0.04, -0.0035], [0.3, 0.003], [0.7, 0.0035], [0.96, -0.001]]) { const s = (k + f) * B; let i = 1; while (i < L.length - 1 && L[i] < s) i++; const t = (s - L[i - 1]) / (L[i] - L[i - 1]), a = path[i - 1], b = path[i], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); rows.push([a[0] + dx * t - dy / l * h, a[1] + dy * t + dx / l * h, k, f]); }
-    const S1 = rgb('#e9c77a'), S2 = rgb('#c99a48'), C = 168, brim = (o, th) => { const r = Math.hypot(o.x, o.z), t = clamp((r - 0.29) / 0.25, 0, 1); o.y += t * t * (0.030 * Math.sin(th * 2 + 0.6) + 0.014 * Math.sin(th * 5 + 1.3)); const e = clamp((r - 0.51) / 0.02, 0, 1); if (e > 0) { const f = rnd(Math.round(th * 40)) * 0.022 * e; o.x += Math.sin(th) * f; o.z += Math.cos(th) * f; } };
-    const straw = (j, i) => { const [, , k, f] = rows[j], w = (i * 0.5 + (f > 0.5 ? 1 : 0) + k * 0.7) % 2 < 1 ? 1 : 0, n = rnd(k * 57 + Math.floor(i / 3)); return mul(lerp(S1, S2, w * 0.45 + n * 0.35), f < 0.1 || f > 0.9 ? 0.62 : 1); };
-    const under = [...rows].reverse().filter((_, i) => i % 4 === 1).filter((r) => r[0] > 0.22).map((r) => [r[0] - 0.002, r[1] - 0.009]);
-    const rb = rgb(accent); return [lathe(rows, C, straw, 0.72, brim), lathe(under, 60, mul(S2, 0.72), 0.85, brim), lathe([[0.2645, 1.462], [0.269, 1.468], [0.2585, 1.548], [0.253, 1.553]].reverse(), 60, rb, 0.62)];
+    const rows = path.map((q, i) => [q[0], q[1], L[i] / B]), S1 = rgb('#eccb80'), S2 = rgb('#c99a48'), brim = (o, th) => { const r = Math.hypot(o.x, o.z), t = clamp((r - 0.29) / 0.25, 0, 1); o.y += t * t * (0.030 * Math.sin(th * 2 + 0.6) + 0.014 * Math.sin(th * 5 + 1.3)); const e = clamp((r - 0.51) / 0.02, 0, 1); if (e > 0) { const f = (rnd(Math.round(th * 26.7)) * 0.016 - 0.004) * e; o.x += Math.sin(th) * f; o.z += Math.cos(th) * f; } };
+    const under = [...rows].reverse().filter((_, i) => i % 5 === 0).filter((r) => r[0] > 0.22).map((r) => [r[0] - 0.002, r[1] - 0.009]);
+    const rb = rgb(accent), top = lathe(rows, 168, S1, 0.72, brim); for (let k = 0; k < top.mid.length; k++) top.uv[k * 2 + 1] = rows[Math.floor(k / 169)][2]; return { main: [top], rest: [lathe(under, 60, mul(S2, 0.72), 0.85, brim), lathe([[0.2645, 1.462], [0.269, 1.468], [0.2585, 1.548], [0.253, 1.553]].reverse(), 60, rb, 0.62)] };
   },
   // 펠트를 눌러 만든 카우보이 모자: 가운데 골, 앞쪽 양옆 눌림, 옆이 말려 올라간 챙
   lasso(accent) {
@@ -55,7 +53,7 @@ const MAKE = {
   },
   // 땀 닦는 수건을 꼬아 두른 머리띠, 매듭은 뒤통수에
   strap() {
-    const A = rgb('#f3f1ea'), S = rgb('#2f6fd6'), C = 110, K = 16, tw = 9, L = [sheet(C, K, (j, i, o) => { const th = j / (C - 1) * PI2 + Math.PI, a = i / K * PI2, y0 = 1.385 + 0.035 * Math.cos(th), R = headR(y0) + 0.012, m = 0.040 * (1 + 0.17 * Math.cos(2 * a - tw * th)) * (0.82 + 0.18 * Math.cos(th)); o.set(Math.sin(th) * (R + Math.cos(a) * m), y0 + Math.sin(a) * m * 1.12, 0.02 + Math.cos(th) * (R + Math.cos(a) * m)); }, (j, i) => { const th = j / (C - 1) * PI2, a = i / K * PI2, k = Math.cos(2 * a - tw * th), s = Math.sin(a - tw / 2 * th + 0.8); return mul(s > 0.80 ? S : A, 0.70 + 0.30 * clamp(k * 0.8 + 0.6, 0, 1)); }, () => 0.95)];
+    const A = rgb('#f3f1ea'), S = rgb('#2f6fd6'), C = 110, K = 16, tw = 9, L = [sheet(C, K, (j, i, o) => { const th = j / (C - 1) * PI2 + Math.PI, a = i / K * PI2 + tw / 2 * th, y0 = 1.385 + 0.035 * Math.cos(th), R = headR(y0) + 0.012, m = 0.040 * (1 + 0.17 * Math.cos(2 * a - tw * th)) * (0.82 + 0.18 * Math.cos(th)); o.set(Math.sin(th) * (R + Math.cos(a) * m), y0 + Math.sin(a) * m * 1.12, 0.02 + Math.cos(th) * (R + Math.cos(a) * m)); }, (j, i) => { const k = Math.cos(2 * i / K * PI2), s = i === 2 || i === 3; return mul(s ? S : A, 0.70 + 0.30 * clamp(k * 0.8 + 0.6, 0, 1)); }, () => 0.95)];
     const z = -0.315, y = 1.352; L.push(ball(0, y, z, 0.046, 0.054, 0.042, mul(A, 0.96), 0.95, 0.4)); for (const s of [-1, 1]) L.push(sheet(12, 10, (j, i, o) => { const t = j / 11, a = -i / 10 * PI2, w = 0.030 + 0.050 * t, th = 0.014 * (1 - t * 0.5); o.set(s * (0.02 + 0.13 * t + 0.02 * Math.sin(t * 5)) + Math.cos(a) * w * 0.75, y - 0.02 - 0.135 * t * t - 0.03 * t + s * Math.cos(a) * w * 0.55 * (1 - t * 0.4), z - 0.012 - 0.06 * Math.sin(t * 2.4) + Math.sin(a) * th); }, (j) => mul(j === 9 || j === 10 ? S : A, 0.94), () => 0.95)); return L;
   },
   // 빳빳한 띠 위로 부풀어 오른 요리사 모자. 주름은 띠에서 시작해 위로 가며 풀린다
@@ -66,20 +64,20 @@ const MAKE = {
   // 뽁뽁이를 뒤집어쓰고 테이프로 두른 두건
   gloves() {
     const F = rgb('#d5e9f2'), P = []; for (let y = 1.345; y < 1.575; y += 0.014) P.push([headR(y) + 0.020, y]); P.push([0.09, 1.602], [0.004, 1.612]); P.reverse(); P.push([headR(1.335) + 0.036, 1.328], [headR(1.33) + 0.012, 1.322]);
-    const L = [lathe(P, 56, F, 0.16, (o, th, j) => { if (j >= P.length - 2) o.y += 0.010 * Math.sin(th * 13); })], B = []; for (const [y, n, o] of [[1.375, 25, 0], [1.4275, 23, 0.5], [1.476, 19, 0], [1.520, 14, 0.5], [1.556, 9, 0], [1.585, 4, 0.5]]) for (let i = 0; i < n; i++) B.push([(i + o) / n * PI2, y]);
-    for (const [th, y] of B) { const R = headR(y) + 0.020, sl = clamp((headR(y - 0.02) - headR(y + 0.02)) / 0.04, 0, 6), n = V(Math.sin(th), sl, Math.cos(th)).normalize(), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), n), r = 0.0305; L.push(sheet(5, 9, (j, i, o) => { const a = j / 4 * Math.PI / 2, t = i / 9 * PI2; o.set(Math.sin(a) * Math.sin(t) * r, Math.cos(a) * r * 0.80, Math.sin(a) * Math.cos(t) * r).applyQuaternion(q); o.x += Math.sin(th) * R; o.y += y; o.z += 0.02 + Math.cos(th) * R; }, () => [0.92, 0.92, 0.92], () => 0.10)); }
+    const L = [lathe(P, 56, F, 0.16, (o, th, j) => { if (j >= P.length - 2) o.y += 0.010 * Math.sin(th * 13); })], B = []; for (const [y, n, o] of [[1.375, 25, 0], [1.4275, 23, 0.5], [1.476, 19, 0], [1.520, 14, 0.5], [1.556, 9, 0], [1.584, 4, 0.5], [1.594, 1, 0]]) for (let i = 0; i < n; i++) B.push([(i + o) / n * PI2, y]);
+    for (const [th, y] of B) { const R = y > 1.59 ? 0 : headR(y) + 0.020, sl = clamp((headR(y - 0.02) - headR(y + 0.02)) / 0.04, 0, 6), n = V(Math.sin(th), sl, Math.cos(th)).normalize(), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), n), r = 0.0305; L.push(sheet(5, 9, (j, i, o) => { const a = j / 4 * Math.PI / 2, t = i / 9 * PI2; o.set(Math.sin(a) * Math.sin(t) * r, Math.cos(a) * r * 0.80, Math.sin(a) * Math.cos(t) * r).applyQuaternion(q); o.x += Math.sin(th) * R; o.y += y; o.z += 0.02 + Math.cos(th) * R; }, () => [0.92, 0.92, 0.92], () => 0.10)); }
     return L;
   },
 };
 const TAPE = () => { const C = 60; return fuse([sheet(4, C, (j, i, o) => { const th = i / C * PI2, y = [1.3935, 1.395, 1.4085, 1.41][3 - j] + 0.012 * Math.cos(th), R = headR(y) + [0.020, 0.0295, 0.0295, 0.018][3 - j] + 0.004; o.set(Math.sin(th) * R, y, 0.02 + Math.cos(th) * R); }, () => rgb('#c79a5b'), () => 0.35)]); };
-const cache = {}; const geo = (id, accent) => (cache[id + accent] ||= fuse(MAKE[id](accent))); let tape;
+const cache = {}; const geos = (id, accent) => (cache[id + accent] ||= ((r) => (Array.isArray(r) ? [fuse(r)] : [fuse(r.main), fuse(r.rest)]))(MAKE[id](accent))); let tape;
 
 // 흔들림: 머리가 움직이면 늦게 따라오고, 착지하면 들썩인다
 const LOOK = { net: { w: 13, z: 0.16, k: 0.050, tilt: [-0.16, 0], hop: 1 }, lasso: { w: 14, z: 0.18, k: 0.045, tilt: [-0.14, 0], hop: 1 }, plunger: { w: 17, z: 0.07, k: 0.085, tilt: [-0.13, -0.10], hop: 0.15 }, strap: { w: 20, z: 0.3, k: 0.012, tilt: [0, 0], hop: 0 }, tray: { w: 11, z: 0.13, k: 0.060, tilt: [-0.10, 0.05], hop: 0.6 }, gloves: { w: 20, z: 0.3, k: 0.010, tilt: [0, 0], hop: 0 } };
 export class Hat {
   constructor(tool, id, accent) {
     this.L = LOOK[id]; this.a = V(); this.v = V(); this.ap = V(); this.h = 0; this.hv = 0; this.hp = 0; this.pv = V(); this.pp = V(); this.t = 0; this.s = 0; this.sp = 0; this.fresh = true; const film = id === 'gloves';
-    let m; if (film) { m = tool.mat({ transparent: true, def: { FILM: 1 } }); m.depthWrite = true; } this.m = [tool.add(geo(id, accent), m, film ? { order: 5 } : {})]; if (film) this.m.push(tool.add((tape ||= TAPE()))); for (const x of this.m) { x.userData.shared = true; x.matrixAutoUpdate = false; }
+    let m; if (film) { m = tool.mat({ transparent: true, def: { FILM: 1 } }); m.depthWrite = true; } else if (id === 'net') m = tool.mat({ def: { STRAW: 1 } }); this.m = geos(id, accent).map((g, i) => tool.add(g, i ? undefined : m, film ? { order: 5 } : {})); if (film) this.m.push(tool.add((tape ||= TAPE()))); for (const x of this.m) { x.userData.shared = true; x.matrixAutoUpdate = false; }
   }
   tick(dt, ch, p) {
     const c = ch.cur[2].p, L = this.L; this.ap.copy(this.a); this.hp = this.h; this.sp = this.s; this.t += dt; const u = clamp(this.t / 0.30, 0, 1); this.s = u < 1 ? 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2) : 1; if (this.fresh) { this.pp.copy(c); this.fresh = false; }

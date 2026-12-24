@@ -387,6 +387,12 @@ export function propMaterial(o = {}) {
       { // 나일론 띠: 가장자리 두 줄과 촘촘한 골
         float e = abs(vU.x - 0.5) * 2.0, aa = fwidth(vU.x) * 2.0 + 1e-4; alb = mix(alb, vec3(0.045, 0.045, 0.05), smoothstep(0.60 - aa, 0.60 + aa, e) * (1.0 - smoothstep(0.80 - aa, 0.80 + aa, e))); float s = vU.y * 95.0, kk = 1.0 - smoothstep(0.25, 0.8, fwidth(s)); alb *= 1.0 - 0.24 * kk * (0.5 + 0.5 * sin(s * 6.2832)); }
 #endif
+#ifdef STRAW
+      { // 땋은 밀짚 끈을 빙빙 꿰맨 결. vU.y = 몇 번째 줄인지. 멀어지면 골이 사라져 어른거리지 않는다
+        float q = fract(vU.y), row = floor(vU.y), R = length(vO.xz - vec2(0.0, 0.02)), k = 1.0 - smoothstep(0.16, 0.52, fwidth(vU.y)), st = vU.x * max(8.0, floor(R * 260.0)), dr = mod(row, 2.0) * 2.0 - 1.0, w = abs(fract(st + q * 0.9 * dr) * 2.0 - 1.0), kw = k * (1.0 - smoothstep(0.2, 0.7, fwidth(st))), pr = sqrt(max(0.0, 4.0 * q * (1.0 - q)));
+        float nz = texture2D(uNoise, vec2(vU.x * 5.0, row * 0.137)).g; alb *= mix(0.84, 0.50 + 0.52 * pr, k) * mix(1.0, 0.74 + 0.42 * smoothstep(0.05, 0.6, w), kw) * (0.80 + 0.42 * nz);
+        vec3 dx = dFdx(vP), dy = dFdy(vP), t = dx * dFdx(vU.y) + dy * dFdy(vU.y); t = normalize(t + 1e-9); N = normalize(N + t * (q * 2.0 - 1.0) * 0.62 * k); }
+#endif
 #ifdef FILM
       { float nv0 = abs(dot(N, V)); alpha *= mix(0.92, 0.42, smoothstep(0.1, 0.95, nv0)); }
 #endif
