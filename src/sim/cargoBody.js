@@ -230,6 +230,7 @@ export class CargoBody {
     const c = Math.cos(d.a), s = Math.sin(d.a);
     d.hitCd = Math.max(0, d.hitCd - dt); d.blocked = Math.max(0, d.blocked - dt);
     d.g = (d.g ?? 0) + (_v.z - (d.g ?? 0)) * Math.min(1, dt * 22);
+    if (this.bound && !d.gripped) { d.a = Math.max(0, d.a - dt * 7); d.w = 0; return; }
     if (d.a <= 0 && d.w <= 0) {
       if (d.g > GRAV * 0.42 && !d.blocked && this.touched && !d.gripped) { d.w = 1.2; emit({ t: 'doorOpen' }); } else { d.a = 0; d.w = 0; return; }
     }

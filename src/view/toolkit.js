@@ -53,18 +53,37 @@ const bands = new Map();
 export function band(noun, spec, N = 40) {
   const key = noun + JSON.stringify(spec) + N; if (bands.has(key)) return bands.get(key);
   const sh = cargoShape(noun), g = sh.geo, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, inv = sh.bones[spec.bones?.[0] ?? 0].clone().invert(), ok = new Set(spec.bones || [0]);
-  const n = V(...(spec.n || [0, 1, 0])).normalize(), o = V(...spec.at), ex = Math.abs(n.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0).addScaledVector(n, -n.y).normalize(); ex.addScaledVector(n, -ex.dot(n)).normalize(); const ey = V().crossVectors(n, ex), pts = [], v = V(), far = spec.far ?? 9;
+  const n = V(...(spec.n || [0, 1, 0])).normalize(), o = V(...spec.at), ex = Math.abs(n.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0).addScaledVector(n, -n.y).normalize(); ex.addScaledVector(n, -ex.dot(n)).normalize(); const ey = V().crossVectors(n, ex), pts = [], v = V(), far = spec.far ?? 9, hw = spec.hw ?? 0.03;
   // 겉면을 평면으로 잘라 단면을 얻는다 (넓은 판은 가운데에 정점이 없으니 모서리마다 자른다)
   for (const geo of [g, ...(sh.doors || [])]) { const Q = geo.attributes.position, I = geo.index.array, D = new Float32Array(Q.count), X = new Float32Array(Q.count), Y = new Float32Array(Q.count), K = new Uint8Array(Q.count);
     for (let i = 0; i < Q.count; i++) { if (geo === g && SI) { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const x = SW.getComponent(i, k); if (x > w) { w = x; b = SI.getComponent(i, k); } } if (!ok.has(b)) continue; } K[i] = 1; v.fromBufferAttribute(Q, i).applyMatrix4(inv).sub(o); D[i] = v.dot(n); X[i] = v.dot(ex); Y[i] = v.dot(ey); }
-    for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3]; if (!K[a] || !K[b] || (D[a] < 0) === (D[b] < 0)) continue; const u = D[a] / (D[a] - D[b]), x = X[a] + (X[b] - X[a]) * u, y = Y[a] + (Y[b] - Y[a]) * u; if (Math.hypot(x, y) <= far) pts.push([x, y]); } }
+    for (const h of [-hw, -hw / 2, 0, hw / 2, hw]) for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3]; if (!K[a] || !K[b] || (D[a] < h) === (D[b] < h)) continue; const u = (D[a] - h) / (D[a] - D[b]), x = X[a] + (X[b] - X[a]) * u, y = Y[a] + (Y[b] - Y[a]) * u; if (Math.hypot(x, y) <= far) pts.push([x, y]); } }
   if (pts.length < 6) { const r = spec.r || 0.3; for (let i = 0; i < 24; i++) pts.push([Math.cos(i / 24 * 6.2832) * r, Math.sin(i / 24 * 6.2832) * r]); }
   pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), half = (L) => { const h = []; for (const p of L) { while (h.length > 1 && cr(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; }, H = [...half(pts), ...half(pts.reverse())];
   // 둘레를 고르게 다시 나누고 바깥으로 gap만큼 띄운다
   const len = H.map((p, i) => { const q = H[(i + 1) % H.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }), tot = len.reduce((a, b) => a + b, 0), R = []; let i = 0, acc = 0; for (let k = 0; k < N; k++) { const s = k / N * tot; while (acc + len[i] < s) { acc += len[i]; i = (i + 1) % H.length; } const t = (s - acc) / (len[i] || 1), p = H[i], q = H[(i + 1) % H.length]; R.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+  { const done = new Set(); H.forEach((p, i) => { const a = H[(i + H.length - 1) % H.length], b = H[(i + 1) % H.length], t = Math.abs(Math.atan2(cr(a, p, b), (p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1]))); if (t < 0.3) return; let bi = 0, bd = 1e9; R.forEach((q, j) => { const d = done.has(j) ? 9 : Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; bi = j; } }); done.add(bi); R[bi] = [p[0], p[1]]; }); } // 각진 모서리는 그대로 짚고 돈다
   const gap = spec.gap ?? 0.02, out = { p: [], n: [], N, len: tot, axis: n, c: o }; for (let k = 0; k < N; k++) { const a = R[(k + N - 1) % N], b = R[(k + 1) % N], dx = b[1] - a[1], dy = -(b[0] - a[0]), l = Math.hypot(dx, dy) || 1, nx = dx / l, ny = dy / l, x = R[k][0] + nx * gap, y = R[k][1] + ny * gap; out.p.push(V().copy(o).addScaledVector(ex, x).addScaledVector(ey, y)); out.n.push(V().addScaledVector(ex, nx).addScaledVector(ey, ny)); }
   bands.set(key, out); return out;
 }
+
+// 눈에 보이는 겉면에서 가장 가까운 자리 (부위 기준 좌표). 눈알은 피한다
+const skins = new Map(), _e1 = V(), _e2 = V(), _ap = V();
+function skin(noun, b) {
+  const key = noun + b; if (skins.has(key)) return skins.get(key); const sh = cargoShape(noun), g = sh.geo, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, I = g.index.array, Q = g.attributes.position, inv = sh.bones[b].clone().invert(), P = new Float32Array(Q.count * 3), ok = new Uint8Array(Q.count), v = V(), T3 = [];
+  const E = sh.eyes.filter((e) => e.bone === b && !e.dot).map((e) => { e.geo.computeBoundingSphere(); return { p: V(...e.at), r: e.geo.boundingSphere.radius + 0.13 }; });
+  for (let i = 0; i < Q.count; i++) { if (SI) { let k = 0, w = -1; for (let j = 0; j < 4; j++) { const x = SW.getComponent(i, j); if (x > w) { w = x; k = SI.getComponent(i, j); } } if (k !== b) continue; } v.fromBufferAttribute(Q, i).applyMatrix4(inv); if (E.some((e) => e.p.distanceTo(v) < e.r)) continue; ok[i] = 1; v.toArray(P, i * 3); }
+  for (let t = 0; t < I.length; t += 3) if (ok[I[t]] && ok[I[t + 1]] && ok[I[t + 2]]) T3.push(I[t], I[t + 1], I[t + 2]);
+  const out = { P, T3 }; skins.set(key, out); return out;
+}
+export function surf(noun, b, p) { // → { p, n, d }
+  const { P, T3 } = skin(noun, b), A = V(), B = V(), C = V(), q = V(); let bd = 1e9, bt = -1; const best = V();
+  const near = (t) => { A.fromArray(P, T3[t] * 3); B.fromArray(P, T3[t + 1] * 3); C.fromArray(P, T3[t + 2] * 3); };
+  for (let t = 0; t < T3.length; t += 3) { const i = T3[t] * 3, dx = P[i] - p.x, dy = P[i + 1] - p.y, dz = P[i + 2] - p.z, r = Math.sqrt(bd) + 0.35; if (dx * dx + dy * dy + dz * dz > r * r) continue; near(t); tri.set(A, B, C); tri.closestPointToPoint(p, q); const d = q.distanceToSquared(p); if (d < bd) { bd = d; bt = t; best.copy(q); } }
+  if (bt < 0) return null; const n = V(); for (let t = 0; t < T3.length; t += 3) { const i = T3[t] * 3, dx = P[i] - best.x, dy = P[i + 1] - best.y, dz = P[i + 2] - best.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 0.0225) continue; near(t); _e1.subVectors(B, A); _e2.subVectors(C, A); n.add(_ap.crossVectors(_e1, _e2).multiplyScalar(1 - d2 / 0.0225)); } // 컵이 덮는 넓이의 평균 방향
+  return { p: best, n: n.normalize(), d: Math.sqrt(bd) };
+}
+const tri = new T.Triangle();
 
 // ── 물건 겉면: 천과 밧줄이 파고들지 않게 밀어낸다 ───────────────
 // 물리에는 없지만 천이 걸려야 하는 장식
