@@ -83,7 +83,7 @@ class App {
   // 함께 들기 한 줄. 영차가 손에 익을 때까지만, 그 뒤로는 자리가 틀렸을 때만 알려 준다
   liftHint(g, tch) {
     if (g.phase !== 'carry') { this.sideT = 0; return ''; } const T = g.tt, me = g.players[0], n = this.rec.yo || 0, held = g.players.filter((p) => p.grips).length; this.sideT = held === 2 && T.bias > 0.6 ? (this.sideT || 0) + this.fdt : 0;
-    if (this.sideT > 0.7) return '한쪽에 몰렸어요. 맞은편을 들어요'; if (T.pull > 0.5 && held === 1) return me.grips ? '혼자서는 못 끌어요. 짝을 기다려요' : '같이 들어야 움직여요'; if (n >= 6 || held < 2 || this.tipNow) return ''; if (T.down) return '누웠어요! 영차로 일으켜 세워요'; return !T.call && T.m >= YO.ripe && T.m < 0.75 ? (n < 2 ? '노래지면 “영—”, 짝이 “차!”' : '참을수록 반듯하게 서요') : '';
+    if (this.sideT > 0.7) return '한쪽에 몰렸어요. 발자국 자리로 가서 들어요'; { const s = this.world.spot; if (held === 1 && s?.on && s.who >= 0) return g.solo ? '발자국 자리에서 맞은편을 들어요' : `${this.nick()[s.who]}, 발자국 자리에서 맞은편을 들어요`; } if (T.pull > 0.5 && held === 1) return me.grips ? '혼자서는 못 끌어요. 짝을 기다려요' : '같이 들어야 움직여요'; if (n >= 6 || held < 2 || this.tipNow) return ''; if (T.down) return '누웠어요! 영차로 일으켜 세워요'; return !T.call && T.m >= YO.ripe && T.m < 0.75 ? (n < 2 ? '노래지면 “영—”, 짝이 “차!”' : '참을수록 반듯하게 서요') : '';
   }
   // 이 사람이 점프할 때 누르는 것
   jumpKey(i) { const inp = this.input; if (inp.touch.on) return '점프'; const pads = inp.pads().filter(Boolean).length; if (this.game.solo ? inp.last === 'pad' : pads > 1 || (pads === 1 && i === 1)) return 'A'; return i ? '마침표 .' : '스페이스'; }
@@ -106,7 +106,7 @@ class App {
     if (this.beat > 0) this.beat -= rdt; else this.acc = Math.min(this.acc + rdt * this.slow, 0.1); /* 잡는 순간 딱 한 박자 멈춘다 */ let n = 0;
     while (this.acc >= DT && n++ < 6) { this.acc -= DT; g.step(this.controls()); this.events(); this.world.tick(DT); if (this.game !== g) return; }
     if (this.scene === 'title') this.titleTick(rdt);
-    this.world.render(this.acc / DT, rdt, rdt * this.slow, this.water); this.hud(); this.snd.update(rdt, g, this.world, this.slow); if (this.scene === 'play') this.hints(); inp.end();
+    this.world.learned = (this.rec.yo || 0) >= 8; this.world.quiet = this.scene !== 'play'; this.world.render(this.acc / DT, rdt, rdt * this.slow, this.water); this.hud(); this.snd.update(rdt, g, this.world, this.slow); if (this.scene === 'play') this.hints(); inp.end();
   }
   controls() { const g = this.game; if (this.bots) return this.bots.map((b) => b.think()); const solo = !!this.buddy || !!this.input.join, raw = this.input.read(solo), d = this.world.rig.dir, cut = g.phase === 'ready' || g.phase === 'spin' || g.phase === 'reveal'; const fx = cut ? 0 : d.x, fz = cut ? -1 : d.z; for (const o of raw) { let l = Math.hypot(o.x, o.z); if (l > 1) { o.x /= l; o.z /= l; } const x = -fz * o.x - fx * o.z, z = fx * o.x - fz * o.z; o.x = x; o.z = z; } if (this.input.any(['Backspace'])) for (const o of raw) o.giveup = true;
     if (this.buddy) { const id = g.phase === 'receipt' ? null : this.input.other(); this.joinT = id ? this.joinT + DT : 0; if (id && this.joinT > 0.12) this.tip(`친구가 왔나요? 꾹 누르고 있으면 신입 자리를 이어받아요`, 0.4); if (this.joinT > JOIN) this.joined(id); else raw.push(this.buddy.think()); }

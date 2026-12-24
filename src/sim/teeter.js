@@ -28,7 +28,7 @@ export function stepTeeter(game, dt) {
   T.both = both; T.loneT = both ? 0 : T.loneT + dt; const go = both && H.every((p) => p.wish > 0.2); if (go) T.pairS = Math.max(T.pairS, s); /* 둘 다 제 발로 걸을 때만 앞으로 나아간 것으로 친다 */ { const k = both || (n > 1 && b < 1) ? Math.min(0.6, 0.32 / (ul || 1)) : 0; T.sx = ux * k; T.sz = uz * k; } /* 둘이 들면 짐이 둘 사이로 모인다 */
   // 1) 걸을수록 조금씩 기운다. 기울수록 더 빨리 기운다
   const m0 = Math.hypot(T.x, T.z), hold = T.steady > 0 ? 0 : T.call ? 0.35 : 1, drag = game.dragging && n > 1 ? 0.62 : 1; let dx = Math.sin(T.wa), dz = Math.cos(T.wa); if (m0 > 0.03) { const k = Math.min(1, m0 * 5); dx = dx * (1 - k) + T.x / m0 * k; dz = dz * (1 - k) + T.z / m0 * k; }
-  T.since += dt * Math.min(1, walk); const stray = 1 + 0.9 * clamp((T.since - 5) / 6, 0, 1); // 영차로 발을 맞춘 지 오래되면 걸음이 점점 엇갈린다
+  T.since += dt * Math.min(1, walk); const stray = 1 + 0.9 * clamp((T.since - 5) / 6, 0, 1) + Math.min(6, 0.16 * Math.max(0, T.since - 11)); // 영차로 발을 맞춘 지 오래되면 걸음이 점점 엇갈린다. 끝내 안 맞추면 몇 걸음도 못 간다
   { let vy = 0; for (const p of H) vy += Math.abs(p.vel.y) / n; T.rough += (Math.min(1.2, vy / 1.1) - T.rough) * Math.min(1, dt * 1.6); } // 계단, 비탈, 출렁이는 다리: 발밑이 오르내릴수록 빨리 기운다
   const grow = L.tip * drag * hold * stray * (0.72 + 1.15 * T.rough) * (0.1 + 0.9 * walk) * (0.55 + 0.9 * m0) * dt; T.x += dx * grow; T.z += dz * grow;
   // 2) 받치지 않은 쪽으로 넘어간다
@@ -97,7 +97,7 @@ function refresh(p, cg, k) {
 }
 
 function topple(game, H, c) {
-  const T = game.tt, cg = game.cargo, ux = T.x / T.m, uz = T.z / T.m, lone = !T.both, miss = T.miss && game.time - T.miss.t < 2.6 ? T.miss.p : null; T.topples++;
+  const T = game.tt, cg = game.cargo, ux = T.x / T.m, uz = T.z / T.m, lone = !T.both, miss = T.miss && game.time - T.miss.t < 2.6 ? T.miss.p : null; T.topples++; T.since += 5; // 한번 쏟으면 발이 더 엇갈린다. 영차로 다시 맞춰야 한다
   const gone = lone && H.length === 1 ? game.players.find((p) => p !== H[0]) : null; // 혼자 두고 간 짝이 범인이다
   for (const p of H) { game.release(p, 'tip', gone ? { p: gone.idx, why: 'left' } : miss !== null ? { p: miss, why: 'yo' } : null); p.grabCd = 0.75; const dx = p.pos.x - c.x, dz = p.pos.z - c.z, d = Math.hypot(dx, dz) || 1; if (cg.lift > 0 || cg.adj === 'bouncy') p.body.applyImpulse({ x: dx / d * 1.1 * P.mass, y: 0, z: dz / d * 1.1 * P.mass }, true); else p.knock(dx / d * 2.1, 1.3, dz / d * 2.1, game, 0.5); } // 쏟아지는 물건에 떠밀려 엉덩방아를 찧는다
   if (cg.adj === 'bouncy') { for (const p of H) p.grabCd = 0.4; const f = V(ux - _at.tx * 1.15, 0, uz - _at.tz * 1.15).normalize(); fling(game, f.x, f.z, Math.min(3.2, 1.7 + 0.4 * T.topples)); } // 쟁반에서는 왔던 길 쪽으로 통 튀어 나간다. 떨어지는 자리에서 다시 받을 수 있다
