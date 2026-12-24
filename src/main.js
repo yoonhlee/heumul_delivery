@@ -63,7 +63,7 @@ class App {
   events() {
     const g = this.game, ui = this.ui, play = this.scene === 'play';
     for (const e of g.drain()) {
-      this.world.event(e, (n, o) => play && this.snd.play(n, o)); if (this.scene === 'title') { if (e.t === 'reveal') { /* 조용히 */ } continue; }
+      this.world.event(e, (n, o) => play && this.snd.play(n, o)); if (this.scene === 'title') { if (e.t === 'yo' && !e.lone) ui.bubble(e.p, '영—', YO.win, 'yo'); if (e.t === 'cha') { ui.bubble(e.q, '영', 0.5, 'cha'); ui.bubble(e.p, '차!', 0.75, 'cha big'); } continue; }
       this.snd.event(e, g);
       if (e.t === 'reveal') { ui.clearStamp(); const c = e.combo, d = c.rare ? 620 : 60; [c.adv, c.adj, c.noun].forEach((w, i) => ui.after(d + i * 230, () => { ui.stampWord(i, w.ko, c.rare); this.world.rig.shake(0.3); this.snd.play('stamp', { i, rare: c.rare }); })); ui.after(d + 520, () => this.snd.announce(c)); ui.after(1700 + (c.rare ? 260 : 0), () => { ui.stampOut(); this.nameC = c; }); ui.say(''); }
       if (e.t === 'go') { this.goT = 0; this.grabbed = this.tipDone = false; this.tipHold = 0; this.tipNow = ''; } if (e.t === 'grab' || e.t === 'hook') this.grabbed = true;
@@ -113,7 +113,7 @@ class App {
     return raw; }
   // 패드와 휴대폰이 부르르 떤다
   buzz(k, ms) { if (this.input.last === 'pad') for (const p of this.input.pads()) p.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: k, weakMagnitude: k * 0.7 })?.catch?.(() => {}); else if (this.input.touch.on) navigator.vibrate?.(ms * 0.5); }
-  hud() { const g = this.game, ui = this.ui, w = this.world, a = this._a ||= {}; if (this.scene !== 'play') { ui.setHp(100, false); ui.tagEls.forEach((t) => ui.place(t, 0, 0, false)); return; }
+  hud() { const g = this.game, ui = this.ui, w = this.world, a = this._a ||= {}; if (this.scene !== 'play') { ui.setHp(100, false); ui.tagEls.forEach((t) => ui.place(t, 0, 0, false)); { const U = Math.min(w.stage.h, w.stage.w * (w.stage.w / w.stage.h <= 0.75 ? 1.75 : 1.35)) / 100, L = []; for (const p of this.game.players) if (this.scene === 'title' && w.char(p.idx)) { w.project(w.char(p.idx).headPos(this.acc / DT, new T.Vector3()), a); if (a.on) L.push([p.idx, a.x, a.y - 1.2 * U]); } ui.placeBubbles(L, [-999, 0], U); } return; }
     const cg = w.cargo, on = !!cg && g.phase === 'carry'; if (cg) { const p = cg.prev[0].p.clone().lerp(cg.cur[0].p, this.acc / DT); p.y += { giraffe: 2.4, cake: 2.35, sloth: 2.35, fridge: 2.55, fish: 1.6, glass: 2.45 }[cg.id]; w.project(p, a); const m = w.stage.h * 0.115; a.y = Math.max(a.y, m); this.hpAt = [a.x, a.y]; } ui.setHp(g.hp, on); if (this.nameC && w.stage.cam.position.z < 6.4) { ui.setName(this.nameC); this.nameC = null; ui.after(2600, () => ui.name.classList.add('sm')); } /* 창고 안에서는 큰 간판이 이름을 보여 주니, 간판이 화면 밖으로 나갈 때 이름표를 띄운다 */
     let lift = 0; const U1 = Math.min(w.stage.h, w.stage.w * (w.stage.w / w.stage.h <= 0.75 ? 1.75 : 1.35)) / 100, H = this.hpAt;
     const party = g.phase === 'ending' && g.result?.ok, TG = []; g.players.forEach((p) => { const el = ui.tagEls[p.idx], show = p.state !== 'gone' && (g.phase === 'carry' || g.phase === 'ready' || party); if (show) { w.project(w.char(p.idx).headPos(this.acc / DT, new T.Vector3()), a); if (a.on) TG.push({ el, x: a.x, y: a.y }); else ui.place(el, 0, 0, false); } else ui.place(el, 0, 0, false); });
@@ -125,7 +125,7 @@ class App {
   titleTick(dt) {
     const g = this.game, w = this.world, V = T.Vector3, t = g.lv.title; this.titleT += dt; const c = g.cargo && g.phase === 'carry' ? w.lastCargo : null, tall = innerWidth < innerHeight; if (c) (this.tcam ??= new V()).copy(c);
     if (g.phase !== 'carry' || this.titleT > 60 || (c && (t.done ? t.done(c) : c.x > t.end))) this.titleEnd += dt; if (this.titleEnd > (g.phase === 'carry' ? 0 : 1.6)) return this.titleNext();
-    const x0 = t.x0 - (tall ? 2.8 : 0), x = Math.min(t.x1, Math.max(x0, this.tcam ? this.tcam.x : x0)), k = tall ? 0 : 1, y = t.y + (t.rise || 0) * Math.max(0, x - t.x0), f = t.far || 0; if (t.view) { const v = t.view(this.tcam, k, tall); w.cine = { P: new V(...v.P), A: new V(...v.A), F: v.F }; } else w.cine = { P: new V(x - 1.2 * k + 0.6, y + 1.8 + (tall ? 1.6 : 0), t.z + (tall ? 12.5 : 8.3) + f), A: new V(x - 1.95 * k, y + 1.55 - (tall ? 1.5 : 0), t.z), F: tall ? 58 : 42 };
+    const x0 = t.x0 - (tall ? 2.8 : 0), x = Math.min(t.x1, Math.max(x0, this.tcam ? this.tcam.x : x0)), k = tall ? 0 : 1, y = t.y + (t.rise || 0) * Math.max(0, x - t.x0), f = t.far || 0; if (t.view) { const v = t.view(this.tcam, k, tall); w.cine = { P: new V(...v.P), A: new V(...v.A), F: v.F }; } else w.cine = { P: new V(x - 1.2 * k + 0.6, y + 1.8 + (tall ? 1.6 : 0), t.z + (tall ? 12.5 : 8.3) + f), A: new V(x - 1.95 * k, y + 1.55 - (tall ? 1.5 : 0), t.z), F: tall ? 58 : 42 }; { /* 키 큰 물건은 머리끝까지 담기게 조금 물러난다 */ const hi = w.cargo?.id === 'giraffe' ? 1 : 0; this.tBack = this.titleT < 0.1 ? hi : (this.tBack ?? hi) + (hi - (this.tBack ?? hi)) * Math.min(1, dt * 2); const b = this.tBack; if (!t.view && !tall) { w.cine.P.z += 3.1 * b; w.cine.P.y += 0.5 * b; w.cine.A.y += 0.75 * b; w.cine.P.x -= 0.5 * b; w.cine.A.x -= 0.75 * b; } }
   }
   loop(t) { requestAnimationFrame((x) => this.loop(x)); const d = Math.min(0.1, (t - (this.lt ?? t)) / 1000); this.lt = t; this.frame(d); this.perf(d); }
   // 느린 기기면 먼저 젤리 굴절·구석 그늘을 끄고 털을 솎은 다음, 그래도 느리면 해상도를 조금씩 낮춘다
