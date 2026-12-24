@@ -244,6 +244,7 @@ export class Player {
     } else if (tray) { fy -= (cg.trayF || 0) / n; lim.up = lim.down = 0; }
     // 둥둥 뜨는 물건은 긴 채 끝에서 풍선처럼 머리 위에 떠 있다. 앞에 낮은 문틀이 있으면 미리 채를 낮춘다
     let high = 0; if (T?.id === 'net') { if (!((this._dk = (this._dk ?? 0) + 1) % 5)) T.room = headroom(this, cg, feet); T.high = (T.high ?? 0) + clamp((T.room ?? 0) - (T.high ?? 0), -3.2 * dt, 0.9 * dt); high = T.high; }
+    if (tt.both && !tray && !(cg.lift > 0) && this.grips[0].owner.part === cg.root && cg.standY) { const [a, b] = this.grips; _q2.setFromAxisAngle(UP, this.holdYaw).multiply(this.relQ); const ya = _a.copy(a.local).applyQuaternion(_q2).y, yb = _a.copy(b.local).applyQuaternion(_q2).y, k = clamp((_a.set(0, 1, 0).applyQuaternion(_q2).y - 0.6) / 0.35, 0, 1), want = clamp(cg.standY + (ya + yb) / 2 + 0.3, 1.0, 1.72); this.liftH += clamp(want - this.liftH, -1.2 * dt, 1.4 * dt) * k; } // 물건이 일어서면 발이 끌리지 않을 만큼 손을 올린다. 두 사람이 똑같이 '똑바로 선 모양'을 기준으로 삼는다
     for (const gr of this.grips) {
       const p = cg.toWorld(gr.owner, gr.local, gr.world); c.addScaledVector(p, 0.5); if (gr.off > 0) continue; // 빨판이 떨어진 손
       const e = this.liftK * this.liftK * (3 - 2 * this.liftK);
@@ -267,21 +268,27 @@ export class Player {
     this.load = clamp(-fy / dt / P.cap, 0, 1.2);
     // 손목 힘: 혼자면 물건을 거의 수평으로, 둘이면 살짝만
     const part = this.grips[0].owner.part, cen = cg.center(_a), arm = Math.hypot(cen.x - c.x, cen.z - c.z);
-    if (over < 1.02 && !this.groundCargo) {
+    const up = tt.both && tt.hopT < 0.8 ? 1 : 0; // “차!” 하는 순간에는 누운 물건도 벌떡 일으켜 세운다
+    if ((over < 1.02 || tt.both) && !this.groundCargo) {
       const b = part.body, r = b.rotation(), w = b.angvel();
       const root = cg.root.body.rotation();
       _q.setFromAxisAngle(UP, this.holdYaw).multiply(this.relQ); // 목표
+      let lay = 0; if (tt.both) { _h.set(0, 1, 0).applyQuaternion(_q); const a = Math.acos(clamp(_h.y, -1, 1)); lay = Math.min(1, a / 1.2); if (a > 0.03) { const l = Math.hypot(_h.x, _h.z), ax = l > 1e-3 ? -_h.z / l : _f.x, az = l > 1e-3 ? _h.x / l : _f.z; _q.premultiply(_q2.setFromAxisAngle(_h.set(ax, 0, az), Math.min(a, (up ? 4.5 : over > 1.02 ? 0 : 0.3) * dt))); this.relQ.copy(_q2.setFromAxisAngle(UP, -this.holdYaw).multiply(_q)); } } // 둘이 들면 조금씩, 영차에는 한 번에 똑바로 세운다
       { const m = Math.hypot(sl.x, sl.z); if (m > 1e-3) { _h.set(sl.z / m, 0, -sl.x / m); _q.premultiply(_q2.setFromAxisAngle(_h, Math.min(0.5, m * 0.95))); } } // 출렁이면 기운다
       { const m = Math.hypot(tt.ox, tt.oz); if (m > 1e-3 && TL) { _h.set(tt.oz / m, 0, -tt.ox / m); _q.premultiply(_q2.setFromAxisAngle(_h, TL * m)); } }
       if (this.heave > 0) { _h.set(-this.wishZ, 0, this.wishX).normalize(); _q.premultiply(_q2.setFromAxisAngle(_h, 0.32 * this.heave)).premultiply(_q2.setFromAxisAngle(UP, 0.35 * this.heave * this.heaveSide)); } // 앞쪽을 들어 올리며 비튼다
       const cur = new Quaternion(r.x, r.y, r.z, r.w); const er = cur.multiply(_q.invert());
       let { x, y, z } = er; if (er.w < 0) { x = -x; y = -y; z = -z; } x *= 2; y *= 2; z *= 2;
-      const pullF = cg.lift > 0 && !cg.tied ? cg.liftForce(n) : 0; const maxT = Math.max(cg.mass * cg.gScale * GRAV, pullF) * (T?.id === 'tray' ? (n === 1 ? 0.8 : 0.55 + 0.6 * tt.m) : n === 1 ? 0.2 : 0.16 + 0.5 * tt.m) * (1 + this.heave) + 12; /* 쟁반은 바닥이 있어서 물건이 눕지 않는다 */
-      const I = Math.max(cg.mass * 0.55, Math.min(pullF * 0.027, part.I.x * 3.4)) / n, W = n === 1 ? 9 : 6;
+      const pullF = cg.lift > 0 && !cg.tied ? cg.liftForce(n) : 0; const maxT = Math.max(cg.mass * cg.gScale * GRAV, pullF) * (T?.id === 'tray' ? (n === 1 ? 0.8 : 0.55 + 0.6 * tt.m) : n === 1 ? 0.2 : 0.16 + 0.5 * tt.m + 0.8 * up + 0.4 * lay) * (1 + this.heave) + 12; /* 쟁반은 바닥이 있어서 물건이 눕지 않는다 */
+      const I = Math.max(cg.mass * 0.55, Math.min(pullF * 0.027, part.I.x * 3.4)) / n, W = n === 1 || up ? 9 : 6;
       let tx = -(W * W * x + 1.6 * W * w.x) * I, ty = -(W * W * y * 0.5 + 1.2 * W * w.y) * I, tz = -(W * W * z + 1.6 * W * w.z) * I;
       const tl = Math.hypot(tx, ty, tz); if (tl > maxT) { const s = maxT / tl; tx *= s; ty *= s; tz *= s; }
       const lim2 = part.I.x * 60; const tl2 = Math.hypot(tx, ty, tz); if (tl2 > lim2 && part !== cg.root) { const s = lim2 / tl2; tx *= s; ty *= s; tz *= s; }
       b.applyTorqueImpulse({ x: tx * dt, y: ty * dt, z: tz * dt }, true);
+      if (tt.both && part !== cg.root) { // 목이나 다리를 잡았어도 몸통이 바로 서게 거든다
+        const B = cg.root.body, v = B.angvel(), m = Math.hypot(tt.ox, tt.oz), sn = m > 1e-3 ? Math.sin(TL * m) / m : 0, gx = tt.ox * sn, gz = tt.oz * sn, gy = Math.sqrt(Math.max(0, 1 - gx * gx - gz * gz)); _h.set(0, 1, 0).applyQuaternion(_q2.set(root.x, root.y, root.z, root.w)); const tip = Math.acos(clamp(_h.x * gx + _h.y * gy + _h.z * gz, -1, 1)); _h.cross(_a.set(gx, gy, gz)); const l = _h.length(); if (l > 1e-3) _h.multiplyScalar(tip / l); else _h.set(tip, 0, 0);
+        const K = W * W * I, C = 1.6 * W * I; let x = K * _h.x - C * v.x, z = K * _h.z - C * v.z; const M = Math.hypot(x, z), top = cg.mass * cg.gScale * GRAV * (0.14 + 0.3 * Math.min(1, tip) + 0.7 * up); if (M > top) { x *= top / M; z *= top / M; } B.applyTorqueImpulse({ x: x * dt, y: 0, z: z * dt }, true);
+      }
     }
     // 팔 늘어남과 미끄러짐
     const fr = this.gripQ, slippery = cg.adj === 'slippery';

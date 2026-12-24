@@ -21,7 +21,7 @@ const TOOL_HINT = {
 };
 const NEWBIE = '신입', JOIN = 0.9; // 혼자 할 때 둘째 자리에 앉는 짝의 이름, 친구가 이어받을 때 누르고 있을 시간
 // 신입이 하는 말
-const SAY = { here: '여기 잡을게요!', alone: '혼자선 못 들어요!', tilt: '기울어요!', gate: '잠깐만요!' };
+const SAY = { here: '여기 잡을게요!', alone: '혼자선 못 들어요!', tilt: '기울어요!', oops: '앗, 네!', gate: '잠깐만요!' };
 const isTouch = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches;
 
 class App {

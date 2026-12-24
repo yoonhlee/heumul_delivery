@@ -142,5 +142,5 @@ export default {
   water: (x) => (x > 21 && x < 36 ? 0 : null), killY: 0.2,
   rails: [[-4.32, -5.2, -4.32, -0.2, 12, 12], [-4.05, -14.5, -4.05, -5.5, 8.4, 12], [-4.05, -18.8, -4.05, -14.5, 8.4, 8.4]],
   hazards: (g) => { const n = g.diff.id, G = { ...L.gate, open: [4.6, 3.5, 3.0, 2.8][n], shut: [1.4, 1.7, 1.7, 1.7][n], hit: [3.4, 4.4, 6.4, 8.5][n], y: L.alley2.y, z0: L.alley2.z0, z1: L.alley2.z1 }; g.gate = new Gate(g, G); g.bridge = new Bridge(g, { ...L.bridge, missing: L.bridge.missing[n], wind: [0.12, 0.34, 0.62, 1.0][n] }); return [g.gate, g.bridge]; },
-  bot: { lane: (g, p) => (g.dragging && p.pos.z < -0.8 && p.pos.z > -15 ? 3.05 : null), center: (g, p) => !g.dragging || p.pos.z < -15, pull: [57, 79], slow: [61.5, 79] },
+  bot: { lane: (g, p) => (g.dragging && p.pos.z < -0.8 && p.pos.z > -15 && g.cargo.root.body.translation().z < -1.9 ? 3.05 : null), center: (g, p) => !g.dragging || p.pos.z < -15, pull: [57, 79], slow: [61.5, 79] },
 };

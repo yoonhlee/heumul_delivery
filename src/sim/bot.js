@@ -110,7 +110,7 @@ export class Bot {
   // 영—차! 기울면 부르고, 짝이 부르면 사람처럼 조금 늦게 받는다
   _yo(p, other, out) {
     const T = this.g.tt, now = this.g.time; if (this.o.mute || !other.grips || p.lastJumpPress) return;
-    if (T.call && T.call.p !== p.idx) { if (this.ansT !== T.call.t) { this.ansT = T.call.t; this.ans = this.o.slow ? 0.24 + 0.52 * this.rnd() : this.o.rookie ? 0.24 + 0.24 * this.rnd() : 0.2 + 0.26 * this.rnd(); } if (now - T.call.t > this.ans) out.jump = true; }
+    if (T.call && T.call.p !== p.idx) { if (this.ansT !== T.call.t) { this.ansT = T.call.t; this.flub = !!this.o.rookie && !this.flub && T.yos > 2 && T.m < 0.66 && this.rnd() < 0.17; /* 신입은 가끔 멍하니 있다 놓친다. 처음 몇 번과 위험할 때는 안 그러고, 연달아 그러지도 않는다 */ if (this.flub) this.oops = now + 0.75; this.ans = this.flub ? 9 : this.o.slow ? 0.24 + 0.52 * this.rnd() : this.o.rookie ? 0.24 + 0.24 * this.rnd() : 0.2 + 0.26 * this.rnd(); } if (now - T.call.t > this.ans) out.jump = true; }
     else if (!T.call && T.m > this.call && now > (this.nextYo ?? 0)) { out.jump = true; this.nextYo = now + 1; this.call = this.o.slow ? 0.5 + 0.55 * this.rnd() : this.o.rookie ? 0.64 + 0.14 * this.rnd() : 0.48 + 0.14 * this.rnd(); }
   }
 
