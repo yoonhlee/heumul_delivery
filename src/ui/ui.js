@@ -42,6 +42,7 @@ export class UI {
   setTags(names) { this.tags.innerHTML = names.map((n, i) => `<div class="tag out p${i}" data-i="${i}" style="opacity:0">${esc(n)}</div>`).join(''); this.tagEls = [...this.tags.children]; }
   // 머리 위 말풍선: 영— / 차!
   bubble(i, text, sec, cls = '') { const b = this.bubs[i]; if (!b) return; if (/say/.test(cls) && b.t > 0.2 && !/say/.test(b.cls)) return; b.fresh = !(b.t > 0); b.t = sec; b.cls = cls; b.el.className = 'bub'; void b.el.offsetWidth; b.el.textContent = text; b.el.style.setProperty('--sec', sec + 's'); b.el.className = `bub on ${cls}`; b.w = b.el.offsetWidth / 2; b.h = b.el.offsetHeight; }
+  unbubble(k) { for (const b of this.bubs) if (b.t > 0 && b.cls === k) { b.t = 0; b.el.classList.remove('on'); } }
   // 말풍선은 물건과 눈금을 가리지 않게 바깥쪽으로 비켜 서고, 꼬리만 머리를 가리킨다. L: [[몇째, x, y], …], H: 눈금 자리(가운데 아래), U: 글자 단위
   placeBubbles(L, H, U) {
     const B = L.map(([i, x, y]) => ({ b: this.bubs[i], x, y, x0: x })).filter((o) => o.b?.t > 0), gap = 0.8 * U; for (const o of B) { const { b } = o, near = o.y - b.h < H[1] + gap && o.y > H[1] - 3 * U - gap, w = b.w + 7.6 * U + gap; /* 왼쪽 끝에는 구슬 접시가 더 튀어나와 있다 */ if (near && Math.abs(o.x - H[0]) < w) { b.side = o.x - H[0] > (b.side > 0 ? -2 : 2) * U ? 1 : -1; o.x = H[0] + b.side * (w + (b.side < 0 ? 2.6 * U : 0)); } else b.side = 0; }

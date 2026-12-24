@@ -260,7 +260,7 @@ export class Game {
     const over = dv - tough, top = 52 * cap + (cg.adj === 'fragile' ? 9 * cg.s : 0);
     let dmg = 0; if (over > 0 && !safe) dmg = Math.min(17 * cg.frag * (held ? 0.62 : 1) * Math.pow(over, 1.12) * this.diff.dmg, top);
     if (held && cg.adj === 'fragile') dmg = this._cushion(dmg / 0.62, pos); // 뽁뽁이가 대신 터진다
-    if (this.tt.spill && !held && dir?.y > 0.4) { dmg = Math.max(dmg, this.tt.spill.d); this.tt.spill = null; } // 기울어 쏟아진 물건은 낮은 데서 떨어져도 크게 다친다
+    if (this.tt.spill && !held && dir?.y > 0.4) { const d = this.tt.spill.d; dmg = Math.min(Math.max(dmg, d), d * 2); this.tt.spill = null; } // 기울어 쏟아진 물건은 낮은 데서 떨어져도 크게 다친다
     this.emit({ t: 'hit', v: dv, pos, dir, dmg });
     if (dmg > 0.8) this._damage(dmg, pos, dir);
   }

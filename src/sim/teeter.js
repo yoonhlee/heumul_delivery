@@ -78,8 +78,8 @@ function topple(game, H, c) {
   const gone = lone && H.length === 1 ? game.players.find((p) => p !== H[0]) : null; // 혼자 두고 간 짝이 범인이다
   for (const p of H) { game.release(p, 'tip', gone ? { p: gone.idx, why: 'left' } : miss !== null ? { p: miss, why: 'yo' } : null); p.grabCd = 0.75; }
   if (cg.adj === 'bouncy') { for (const p of H) p.grabCd = 0.4; fling(game, ux, uz, Math.min(3.2, 1.6 + 0.4 * T.topples)); } // 쟁반에서는 기운 쪽으로 통 튀어 나간다. 떨어지는 자리에서 다시 받을 수 있다
-  else { const push = cg.lift > 0 ? 0.5 : 1.25; for (const b of cg.parts) b.body.applyImpulse({ x: ux * push * b.m, y: (cg.lift > 0 ? 0 : 0.5) * b.m, z: uz * push * b.m }, true);
-  const I = cg.root.I; cg.root.body.applyTorqueImpulse({ x: uz * I.x * 1.7, y: 0, z: -ux * I.z * 1.7 }, true); }
+  else { const push = cg.lift > 0 ? 0.5 : 1.25; for (const b of cg.parts) b.body.applyImpulse({ x: ux * push * b.m, y: (cg.lift > 0 ? 0 : 1.0) * b.m, z: uz * push * b.m }, true);
+  const I = cg.root.I; cg.root.body.applyTorqueImpulse({ x: uz * I.x * 3.1, y: 0, z: -ux * I.z * 3.1 }, true); } // 살짝 떴다가 기운 쪽으로 데굴 넘어간다
   if (cg.lift > 0) { const n = Math.min(4, T.topples - 1); cg.freeT = -0.9 + 0.3 * n; for (const b of cg.parts) b.body.applyImpulse({ x: 0, y: (0.5 + 0.5 * n) * Math.min(1.4, 0.5 + cg.lift * 0.5) * b.m, z: 0 }, true); } // 뜨는 물건은 잠깐 머뭇거린다. 그 틈에 다시 덮친다. 달아나는 맛을 들일수록 머뭇거림이 줄고 더 높이 솟는다
   T.x = T.z = T.m = 0; T.call = T.miss = null; T.loneN = 0; T.spill = { t: game.time, d: cg.lift > 0 ? 0 : cg.law.spill }; game.emit({ t: 'topple', lone, pos: c.clone(), dir: { x: ux, z: uz } });
 }
