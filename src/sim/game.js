@@ -4,6 +4,7 @@ import { GR } from './groups.js';
 import { CargoBody, GRAV } from './cargoBody.js';
 import { Player, P } from './player.js';
 import { findCulprit, GRADE } from './culprit.js';
+import { TOOL, freshTool, stepCast, stepSlosh } from './tools.js';
 import { drawCombo, makeCombo } from './words.js';
 import { mulberry32 } from './rng.js';
 import { V, Quaternion, clamp, wrapPi, quatToRotVec } from './mathx.js';
@@ -67,7 +68,7 @@ export class Game {
     if (!retry && this.round > 0) this.puller = (this.puller + 1) % this.players.length;
     this.round++;
     this.players.forEach((p, i) => {
-      this.grips = null; p.grips = null; p.slips = 0; p.holdTime = 0; p.maxSection = 0;
+      this.grips = null; p.grips = null; p.tool = null; p.slips = 0; p.holdTime = 0; p.maxSection = 0;
       const sp = retry ? { x: i ? -2.4 : 2.4, y: 12, z: 7, yaw: Math.PI + (i ? -0.6 : 0.6) } : SPAWN[this.players.length === 1 ? 0 : i === this.puller ? 0 : 1];
       p.teleport(sp); p.col.setFriction(0);
     });
@@ -86,10 +87,13 @@ export class Game {
     this._spawnCargo();
   }
 
+  // 형용사가 정해지면 그에 맞는 도구가 손에 들어온다
+  _equip() { if (!TOOL[this.combo?.adj.id]) return; for (const p of this.players) p.tool = freshTool(this.combo.adj.id); this.emit({ t: 'equip', tool: TOOL[this.combo.adj.id].id }); }
+
   _spawnCargo() {
-    this._clearCargo();
+    this._clearCargo(); if (this.players[0].tool?.adj !== this.combo.adj.id) this._equip();
     this.cargo = new CargoBody(this.R, this.world, this.combo, V(DROP.x, DROP.y + 5.2, DROP.z), FACE[this.combo.noun.id] ?? 0, this.players.length === 1 ? 0.5 : 1);
-    this.cargo.active = false;
+    this.cargo.active = false; if (this.cargo.lift) this.cargo.anchor = { x: DROP.x, y: DROP.y, z: DROP.z, len: 0.34 };
   }
   // 첫 화면 시범용: 뽑기를 건너뛰고 다리 앞에서 바로 시작한다
   stage(combo) {
@@ -97,9 +101,9 @@ export class Game {
     this.startRound(); this.combo = combo; this._reveal(); const cg = this.cargo, t0 = cg.root.body.translation();
     for (const p of cg.parts) { const t = p.body.translation(); p.body.setTranslation({ x: x + t.x - t0.x, y: t.y - t0.y + y, z: z + t.z - t0.z }, true); }
     this.players.forEach((p, i) => { const k = i ? -1.7 : 1.7, yaw = Math.atan2(at.tx, at.tz); p.teleport({ x: x + at.tx * k, y: fy + 0.1, z: z + at.tz * k + (i ? 0.2 : -0.2), yaw: i ? yaw : yaw + Math.PI }); });
-    this.phase = 'carry'; this.phaseT = 0; this.runTime = 0; cg.active = true; cg.standY = 1; this.emit({ t: 'go' });
+    if (cg.anchor) Object.assign(cg.anchor, { x, y: fy, z }); this.phase = 'carry'; this.phaseT = 0; this.runTime = 0; cg.active = true; cg.standY = 1; this.emit({ t: 'go' });
   }
-  _clearCargo() { if (this.cargo) { this.cargo.removeFrom(this.world); this.cargo = null; } for (const p of this.players) p.grips = null; this.holders = 0; }
+  _clearCargo() { if (this.cargo) { this.cargo.removeFrom(this.world); this.cargo = null; } for (const p of this.players) { p.grips = null; if (p.tool) { if (p.tool.reel) p.col.setCollisionGroups(GR.player); p.tool.cast = p.tool.reel = null; } } this.holders = 0; }
 
   removePlayer(i) { // 중간에 나가면 남은 사람 기준으로
     if (this.players.length < 2) return;
@@ -110,7 +114,7 @@ export class Game {
   // ── 손 ───────────────────────────────────
   release(p, why) {
     if (!p.grips) return false;
-    p.grips = null; p.grabCd = why === 'slip' ? 0.55 : 0.16; p.stretchT = 0; p.wet = 0; p.lastSlip = this.time;
+    const T = p.tool?.id; p.grips = null; p.grabCd = why === 'slip' ? { net: 0.12, lasso: 0.3 }[T] ?? 0.55 : 0.16; p.stretchT = 0; p.wet = 0; p.lastSlip = this.time; if (p.tool) { if (p.tool.reel) p.col.setCollisionGroups(GR.player); p.tool.reel = p.tool.cast = null; p.tool.lower = 0; } // 채는 놓치자마자 다시 휘두를 수 있다
     this.holders = this.players.filter((q) => q.grips).length;
     if (why !== 'leave' && why !== 'end' && this.phase === 'carry') { this.slips.push({ t: this.time, p: p.idx, why }); p.slips++; }
     this.emit({ t: 'release', p: p.idx, why, stretch: p.stretch, pos: p.gripCenter.clone() });
@@ -140,7 +144,8 @@ export class Game {
       const eff = cg.mass * cg.gScale * GRAV, cap = P.cap * Math.max(1, this.holders), over = eff / cap;
       this.dragging = over > 1.02;
       for (const p of this.players) {
-        let k = 1; if (p.grips) { k = 0.9 - 0.34 * clamp(over, 0, 1); if (over > 1) k = clamp(0.52 - (over - 1) * 0.14, 0.37, 0.52); }
+        let k = 1; if (p.grips && !p.tool?.reel) { k = 0.9 - 0.34 * clamp(over, 0, 1); if (over > 1) k = clamp(0.52 - (over - 1) * 0.14, 0.37, 0.52); if (cg.adj === 'heavy') k = over > 1 ? clamp(0.5 - (over - 1) * 0.15, 0.33, 0.5) : 0.94 - 0.44 * Math.pow(over, 0.7); }
+        if (p.tool?.id === 'strap' && p.grips) k *= p.tool.sta <= 0 ? 0.5 : 1 - 0.18 * clamp(1 - p.tool.sta * 2.5, 0, 1); // 지치면 후들후들
         p.speedK += (k - p.speedK) * 0.2;
       }
       const f = cg.friction * (this.holders && this.dragging ? 0.22 : this.holders ? 0.7 : 1);
@@ -152,13 +157,20 @@ export class Game {
       for (const p of this.players) p.update(dt, this);
       if (cg) {
         for (const p of this.players) {
-          if (p.input.grab && !p.grips && !frozen && (this.phase === 'carry' || (this.phase === 'reveal' && this.phaseT > 0.9))) { if (p.tryGrab(this)) { this.holders++; cg.tied = false; cg.touched = true; } }
-          else if (!p.input.grab && p.grips) this.release(p, 'release');
+          const can = !frozen && (this.phase === 'carry' || (this.phase === 'reveal' && this.phaseT > 0.9)), T = p.tool, had = !!p.grips;
+          if (T?.cast) { if (can) stepCast(p, dt, this); else T.cast = null; }
+          if (p.input.grab && !p.grips && can) { p.tryGrab(this); if (T) T.lower = 0; }
+          else if (!p.input.grab && p.grips) { // 장갑을 끼고 가만히 서서 놓으면 살포시 내려놓는다
+            if (T?.id === 'gloves' && this.phase === 'carry' && p.grounded && !p.groundCargo && !this.dragging && p.wish < 0.3 && this.holders === 1) { if (!T.lower) { T.lower = 0.55; this.emit({ t: 'setDown', p: p.idx }); } T.lower -= dt; if (T.lower <= 0) this.release(p, 'release'); } else this.release(p, 'release');
+          } else if (T && p.input.grab) T.lower = 0;
+          if (p.grips && !had) { this.holders++; if (cg.tied) { cg.tied = false; cg.anchor = null; this.emit({ t: 'untie', pos: cg.center(V()) }); } cg.touched = true; }
+          if (T && !p.grips) { T.sta = Math.min(1, T.sta + 0.4 * dt); T.bub = Math.min(1, T.bub + 0.3 * dt); T.squat = Math.max(0, T.squat - 4 * dt); }
         }
         for (const p of this.players) if (p.grips) p.applyGrips(dt, this);
         for (const d of cg.doors) d.gripped = this.players.some((p) => p.grips?.some((q) => q.owner.door === d));
+        if (cg.adj === 'bouncy') stepSlosh(this, dt);
         cg.substep(dt, this.holders, (e) => this.emit(e));
-        if (cg.flopKick) { cg.flopKick = 0; for (const p of this.players) if (p.grips) p.loose += 0.2 * cg.s * Math.min(1, Math.hypot(p.vel.x - p.groundVel.x, p.vel.z - p.groundVel.z) / 2); }
+        if (cg.flopKick) { cg.flopKick = 0; for (const p of this.players) if (p.grips) { p.loose += cg.law.loosen * Math.min(1, Math.hypot(p.vel.x - p.groundVel.x, p.vel.z - p.groundVel.z) / 2); const y = cg.law.yank / this.holders; if (p.grounded) p.body.applyImpulse({ x: cg.flopDir.x * y * P.mass, y: 0, z: cg.flopDir.z * y * P.mass }, true); } } // 튀는 쪽으로 사람도 휙 끌려간다
       }
       this.subT = s * dt; for (const h of this.hazards) h.step(dt, this);
       const v0 = cg ? cg.parts.map((q) => q.body.linvel()) : null;
@@ -231,18 +243,24 @@ export class Game {
     if (at) pos.set(at.x, at.y, at.z); if (pos.distanceTo(cg.center(_b)) > 5) pos.copy(_b);
     // 출렁: 부딪히면 튕겨 나간다
     if (cg.adj === 'bouncy' && dv > 1.6 && dir && this.phase === 'carry' && cg.touched) {
-      const v = cg.root.body.linvel(), out = v.x * dir.x + v.y * dir.y + v.z * dir.z, want = Math.min(cg.bounceV, dv * (0.75 + cg.s * 0.42)) * cg.bounceLeft * (this.holders ? 0.55 : 1);
+      const v = cg.root.body.linvel(), out = v.x * dir.x + v.y * dir.y + v.z * dir.z, want = Math.min(cg.bounceV, dv * cg.law.bounceK) * cg.bounceLeft * (this.holders ? 0.55 : 1);
       if (want > out) for (const p of cg.parts) p.body.applyImpulse({ x: dir.x * (want - out) * p.m, y: dir.y * (want - out) * p.m, z: dir.z * (want - out) * p.m }, true);
       cg.bounceLeft = Math.max(0.12, cg.bounceLeft * (0.52 + cg.s * 0.1)); this.emit({ t: 'bounce', v: want, pos, dir });
     }
     const safe = this.phase !== 'carry' || !cg.active || !cg.touched; // 아무도 손대기 전에는 금이 안 간다
-    let tough = cg.tough; if (cg.calm > 0) tough += cg.flopV + 1.1; if (cg.adj === 'bouncy') tough += 0.5;
+    let tough = cg.tough; if (cg.calm > 0) tough += (cg.flopV ?? 1.4) + 1.1; if (cg.adj === 'bouncy') tough += 0.5;
     // 손에 들려 있으면 말랑한 팔이 충격을 받아 준다. 놓쳐서 떨어뜨리면 그대로 다 맞는다.
     const held = this.holders > 0; if (held) tough += 0.75;
     const over = dv - tough, top = 52 + (cg.adj === 'fragile' ? 9 * cg.s : 0);
     let dmg = 0; if (over > 0 && !safe) dmg = Math.min(17 * cg.frag * (held ? 0.62 : 1) * Math.pow(over, 1.12) * this.diff.dmg, top);
+    if (held && cg.adj === 'fragile') dmg = this._cushion(dmg / 0.62, pos); // 뽁뽁이가 대신 터진다
     this.emit({ t: 'hit', v: dv, pos, dir, dmg });
     if (dmg > 0.8) this._damage(dmg, pos, dir);
+  }
+  popBubbles(p, amt) { const T = p.tool, was = T.bub; T.bub = Math.max(0, T.bub - amt); const n = Math.round(was * 40) - Math.round(T.bub * 40); if (n > 0) this.emit({ t: 'bubble', p: p.idx, n, left: T.bub, pos: p.gripCenter?.clone() }); if (was > 0 && T.bub <= 0) this.emit({ t: 'bubbleOut', p: p.idx }); }
+  _cushion(d, pos) { // 장갑이 남아 있으면 충격의 대부분을 받아 낸다
+    const H = this.players.filter((p) => p.grips), CAP = 42; let left = d; void pos;
+    for (const p of H) { const take = Math.min(d * 0.78 / H.length, p.tool.bub * CAP); left -= take; this.popBubbles(p, Math.max(take, 0.6) / CAP); } return left;
   }
   _damage(d, pos, dir) {
     const was = this.hp; this.hp = Math.max(0, this.hp - d);
@@ -271,7 +289,7 @@ export class Game {
   _cheer() {
     const on = !!this.result?.ok && (this.phase === 'ending' || this.phase === 'receipt'); if (!on) { for (const p of this.players) p.cheer = 0; return; }
     const [fx, fz] = this.lv.face, yawF = Math.atan2(-fx, -fz); const cg = this.cargo; if (cg) { // 물건도 발판 위에 똑바로 서서 얼굴을 내민다
-      cg.active = false; cg.tied = true; const b = cg.root.body, p = b.translation(), r = b.rotation(), v = b.linvel(), w = b.angvel(), k = Math.min(1, this.phaseT * 3), sp = (x, m) => clamp(x * 9, -m, m);
+      cg.active = false; cg.tied = true; cg.anchor = null; const b = cg.root.body, p = b.translation(), r = b.rotation(), v = b.linvel(), w = b.angvel(), k = Math.min(1, this.phaseT * 3), sp = (x, m) => clamp(x * 9, -m, m);
       const ty = this.pad.y + (cg.standY ?? 1) + 0.05 + 0.5 * Math.sin(Math.min(1, this.phaseT / 0.55) * Math.PI);
       _q.setFromAxisAngle(UPV, yawF + ({ cake: 0, glass: 0, fridge: 0.35 }[this.combo.noun.id] ?? 0.55)).multiply(_q2.set(r.x, r.y, r.z, r.w).invert()); quatToRotVec(_q, _b); if (_b.length() > 0.9) _b.setLength(0.9);
       b.setLinvel({ x: v.x + (sp(this.pad.x + 0.1 * fx - p.x, 4) - v.x) * k * 0.5, y: v.y + (sp(ty - p.y, 5) - v.y) * k * 0.5, z: v.z + (sp(this.pad.z + 0.1 * fz - p.z, 4) - v.z) * k * 0.5 }, true); b.setAngvel({ x: w.x + (_b.x * 9 - w.x) * k * 0.5, y: w.y + (_b.y * 9 - w.y) * k * 0.5, z: w.z + (_b.z * 9 - w.z) * k * 0.5 }, true);
@@ -336,7 +354,7 @@ export class Game {
       if (!cg.touched && cg.adj === 'bouncy') for (const p of cg.parts) { const v = p.body.linvel(); if (v.y > 0) p.body.setLinvel({ x: v.x * 0.97, y: v.y * 0.94, z: v.z * 0.97 }, true); }
       if (this.holders) { this.floatT = 0; cg.bounceLeft = Math.min(1, cg.bounceLeft + DT * 0.6); }
       // 승천
-      if (cg.lift > 0 && !this.holders && !cg.tied) { this.floatT += DT; if (c.y > pr.y + 6.2 || (this.floatT > 5 && c.y > pr.y + 4)) return this._fail('ascend'); }
+      if (cg.lift > 0 && !this.holders && !cg.tied) { this.floatT += DT; const h = cg.lowY() - pr.y; cg.over = clamp((h - 5.2) / 1.5, 0, 1); /* 채가 닿는 높이를 넘어서면 훌쩍 */ if (h > 7.2) return this._fail('ascend'); } else cg.over = 0;
       // 추락
       if (c.y < pr.y - 1.7 || this.offroad) { this.offroad = false; if (this.rescues > 0) return this._rescue(); return this._fail('fall'); }
       if (this.rescueT > 0) this._float(cg);
