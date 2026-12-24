@@ -1,4 +1,5 @@
 // 한 판의 흐름과 물리 세계. 화면과 소리는 전혀 모른다 (node에서도 그대로 돈다).
+import { laws } from './laws.js';
 import { levelOf, DIFFS } from './level.js';
 import { GR } from './groups.js';
 import { CargoBody, GRAV } from './cargoBody.js';
@@ -88,7 +89,7 @@ export class Game {
   }
 
   // 형용사가 정해지면 그에 맞는 도구가 손에 들어온다
-  _equip() { if (!TOOL[this.combo?.adj.id]) return; for (const p of this.players) p.tool = freshTool(this.combo.adj.id); this.emit({ t: 'equip', tool: TOOL[this.combo.adj.id].id }); }
+  _equip() { if (!TOOL[this.combo?.adj.id]) return; const F = laws(this.combo).feel; for (const p of this.players) { p.tool = freshTool(this.combo.adj.id); if (p.tool.id === 'net') p.tool.tele = 0.95 * F; } this.emit({ t: 'equip', tool: TOOL[this.combo.adj.id].id }); }
 
   _spawnCargo() {
     this._clearCargo(); if (this.players[0].tool?.adj !== this.combo.adj.id) this._equip();

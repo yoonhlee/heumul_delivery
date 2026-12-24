@@ -4,6 +4,7 @@ import { propMaterial, mk } from './materials.js';
 import { Geo } from './geo.js';
 import { V, clamp, sst, mix, basisQ, dynGeo, writeTube, writeRibbon, RIB, band, Hull, Rope, Bag, bagGeo, writeBag, curveAt } from './toolkit.js';
 import { CARGO } from '../sim/cargo.js';
+import { laws } from '../sim/laws.js';
 import { cargoShape } from './cargoShapes.js';
 import { Hat } from './hats.js';
 
@@ -11,9 +12,10 @@ export const ACCENT = ['#ff4b3e', '#1f9bff', '#ffb800', '#7c4dff'];
 const UP = V(0, 1, 0), ONE = V(1, 1, 1), _a = V(), _b = V(), _c = V(), _d = V(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _m = new T.Matrix4(), PI2 = Math.PI * 2;
 const lerpA = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= PI2; while (d < -Math.PI) d += PI2; return a + d * k; };
 
+const ease = (o, k, v, a) => { o[k] += (v - o[k]) * a; };
 // ── 공통 뼈대 ───────────────────────────
 class Tool {
-  constructor(scene, idx, combo) { this.scene = scene; this.idx = idx; this.noun = combo.noun.id; this.combo = combo; this.k01 = clamp((combo.s - 0.5) / 2, 0, 1); this.g = new T.Group(); scene.add(this.g); this.casters = []; this.pose = { lean: 0, squat: 0 }; this.h = [{ p: V(), k: 1, press: 0 }, { p: V(), k: 1, press: 0 }]; this.rig = []; this.pop = 0; this.accent = ACCENT[idx]; this.hull = new Hull(this.noun); this.t = 0; }
+  constructor(scene, idx, combo) { this.scene = scene; this.idx = idx; this.noun = combo.noun.id; this.combo = combo; this.k01 = clamp((combo.s - 0.5) / 2, 0, 1); this.g = new T.Group(); scene.add(this.g); this.casters = []; this.pose = { lean: 0, squat: 0, roll: 0, up: 0, tip: 0, step: 0 }; this.feel = laws(combo).feel; this.ph0 = idx * 2.1; this.jerk = 0; this.jerkV = 0; this.h = [{ p: V(), k: 1, press: 0 }, { p: V(), k: 1, press: 0 }]; this.rig = []; this.pop = 0; this.accent = ACCENT[idx]; this.hull = new Hull(this.noun); this.t = 0; }
   mat(o) { return propMaterial({ def: { METAL: 1, NEARF: '1.3', ...(o?.def || {}) }, ...(o || {}), ...(o?.def ? { def: { METAL: 1, NEARF: '1.3', ...o.def } } : {}) }); }
   solid(o) { return (this._mat ||= this.mat()); }
   add(geo, mat, o = {}) { const m = new T.Mesh(geo, mat || this.solid()); if (!geo.attributes.uv) geo.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2)); m.frustumCulled = false; m.renderOrder = o.order ?? 2.5; /* 투시 윤곽(2) 다음, 젤리 몸(3) 앞 */ if (o.depth) m.userData.depthMat = o.depth; this.g.add(m); if (o.cast !== false) this.casters.push(m); return m; }
@@ -31,7 +33,7 @@ const partPose = (cg, i, p, q) => { const b = cg.parts[i].body, t = b.translatio
 // ── 왕 잠자리채 ──────────────────────────
 // 자루가 물건 위쪽을 통째로 삼킨다. 테는 탄성 강선이라 물건 모양을 따라 벌어진다. 대는 안테나처럼 늘고 준다.
 const NET_SPOT = {
-  giraffe: [{ part: 3, at: [0, 0.66, 0.16], n: [0, 1, 0], r: [0.36, 0.50], e: 2.2 }, { part: 0, at: [0, 0.6, 0], n: [0, -1, 0], r: [0.56, 0.80], e: 2.6 }],
+  giraffe: [{ part: 3, at: [0, 0.66, 0.16], n: [0, 1, 0], r: [0.36, 0.50], e: 2.2, min: 0.12 }, { part: 0, at: [0, 0.6, 0], n: [0, -1, 0], r: [0.56, 0.80], e: 2.6 }, { part: 0, at: [0, 1.50, -0.28], n: [0, 0, -1], r: [0.54, 0.56], e: 2.1, mate: true }],
   cake: [{ part: 0, at: [0, 0.96, 0], n: [0, 1, 0], r: [0.82, 0.82], e: 2 }],
   sloth: [{ part: 0, at: [0, 1.38, 0.06], n: [0, 1, 0], r: [0.58, 0.58], e: 2 }],
   fridge: [{ part: 0, at: [0, 1.72, 0.0], n: [0, 1, 0], r: [0.86, 0.58], e: 5 }],
@@ -53,7 +55,7 @@ class Net extends Tool {
     add(() => 0.215, 0.027, this.accent, 0.45); add(() => 0.25, 0.027, this.accent, 0.45); add(() => 0.252, 0.0215, A, -0.24); add(() => 0.5, 0.0215, A, -0.24); add(() => 0.502, 0.028, Y, 0.4); add(() => 0.56, 0.028, Y, 0.4); add(() => 0.562, 0.0175, A, -0.2);
     const m1 = (L) => 0.57 + Math.max(0, L - 0.64) * 0.5; add((L) => m1(L) - 0.004, 0.0175, A, -0.2); add((L) => m1(L), 0.0235, Y, 0.4); add((L) => m1(L) + 0.05, 0.0235, Y, 0.4); add((L) => m1(L) + 0.052, 0.0135, A, -0.18); for (let i = 1; i < 6; i++) add((L) => mix(m1(L) + 0.06, L - 0.06, i / 6), 0.0135, A, -0.18); add((L) => L - 0.055, 0.0135, A, -0.18); add((L) => L - 0.05, 0.021, G, 0.5); add((L) => L + 0.012, 0.021, G, 0.5); add((L) => L + 0.014, 0.0005, G, 0.5);
     const pg = dynGeo(rows.length, 9, A, 0.4), C = pg.attributes.color.array, M = pg.attributes.mid.array, col = new T.Color(); rows.forEach((r, j) => { col.set(r.c); for (let i = 0; i <= 9; i++) { C.set([col.r, col.g, col.b], (j * 10 + i) * 3); M[j * 10 + i] = r.m; } }); this.pole = this.add(pg);
-    this.bag = new Bag(24, 11); this.bag.depth = clamp(1.05 + (big.r[0] + big.r[1]) * 0.42, 1.25, 1.75);
+    this.bag = new Bag(24, 11); this.bag.depth = this.noun === "giraffe" ? 1.02 : clamp(1.05 + (big.r[0] + big.r[1]) * 0.42, 1.25, 1.75);
     const nm = this.mat({ transparent: true, double: true, def: { NET: '30.0' } }); nm.depthWrite = false; this.cloth = this.add(bagGeo(this.bag), nm, { order: 24, depth: netDepth() });
   }
   hoopAt(H, u, o) { return sup(u * PI2, H.rx, H.rz, H.e, o).applyQuaternion(H.q).add(H.p); }
@@ -66,7 +68,7 @@ class Net extends Tool {
     const idle = { p: rear.clone().addScaledVector(dI, 0.86 + this.idle.r[1]), n: nI, d: dI, rx: this.idle.r[0], rz: this.idle.r[1], e: 2 }; let T1 = idle, rate = 13, sq = this.spot;
     let S = null; if (sq && cg) { S = this.spotPose(cg, sq); }
     if (c && S) { // 휘두르기: 어깨 너머에서 머리 위로 넘겨 물건 위로 덮친다
-      const u = clamp(c.t / t.hit, 0, 1), e = u * u * (3 - 2 * u), over = S.p.clone().addScaledVector(S.n, 0.5 * (1 - 0) + 0.12), dT = over.clone().sub(rear), LT = Math.min(dT.length(), 3.9); dT.normalize(); const lI = 0.86 + this.idle.r[1], top = V().copy(UP).multiplyScalar(0.9).addScaledVector(fw, 0.25).normalize(), d = dI.clone().lerp(top, Math.min(1, e * 2)).lerp(dT, clamp(e * 2 - 1, 0, 1)).normalize();
+      const u = clamp(c.t / t.hit, 0, 1), e = u * u * (3 - 2 * u), over = S.p.clone().addScaledVector(S.n, 0.5 * (1 - 0) + 0.12), dT = over.clone().sub(rear), LT = Math.min(dT.length(), 3.9 + 0.95 * this.feel); dT.normalize(); const lI = 0.86 + this.idle.r[1], top = V().copy(UP).multiplyScalar(0.9).addScaledVector(fw, 0.25).normalize(), d = dI.clone().lerp(top, Math.min(1, e * 2)).lerp(dT, clamp(e * 2 - 1, 0, 1)).normalize();
       let P = rear.clone().addScaledVector(d, mix(lI, LT, e)), n = nI.clone().lerp(S.n, e).normalize(); if (c.done) { const v = clamp((c.t - t.hit) / (t.dur - t.hit), 0, 1); P = rear.clone().addScaledVector(fw, 1.5 - v * 0.3).addScaledVector(UP, mix(LT * 0.3, -0.25, Math.min(1, v * 1.6))); n = UP.clone().lerp(fw, -0.4).normalize(); }
       T1 = { p: P, n, rx: mix(idle.rx, S.rx * 1.04, e), rz: mix(idle.rz, S.rz * 1.04, e), e: mix(2, S.e, e) }; rate = c.done ? 20 : 60;
     }
@@ -79,16 +81,20 @@ class Net extends Tool {
     const l = _b.copy(R).sub(H.p).applyQuaternion(_q.copy(H.q).invert()), th = Math.atan2(Math.sign(l.z) * Math.pow(Math.abs(l.z) / H.rz, H.e / 2), Math.sign(l.x) * Math.pow(Math.abs(l.x) / H.rx, H.e / 2)); this.sock = first ? th : lerpA(this.sock, th, 0.4);
     sup(this.sock, H.rx, H.rz, H.e, this.S).applyQuaternion(H.q).add(H.p); for (let i = 0; i < HOOPN; i++) this.hoopAt(H, i / HOOPN, this.ring[i]);
     // 당기는 만큼 대가 낚싯대처럼 휜다
-    const pull = held ? clamp(0.25 + p.stretch * 0.9 + (cg.lift || 0) * 0.12, 0, 1) : 0, L = R.distanceTo(this.S), sag = (this.sag = mix(this.sag || 0, pull * 0.12 * L + (c ? -0.10 * L * Math.sin(clamp(c.t / t.dur, 0, 1) * Math.PI) : 0), 0.3)); this.B.copy(R).lerp(this.S, 0.55).addScaledVector(UP, -sag * 0.8);
+    const F = this.feel, pull = held ? clamp(0.10 + 1.5 * F + p.stretch * 0.6 + 0.5 * this.pose.up, 0, 2.1) : 0, L = R.distanceTo(this.S), sag = (this.sag = mix(this.sag || 0, pull * 0.12 * L + (c ? -0.10 * L * Math.sin(clamp(c.t / t.dur, 0, 1) * Math.PI) : 0), 0.3)); this.B.copy(R).lerp(this.S, 0.55).addScaledVector(UP, -sag * 0.8);
     this.L = L; this.at(0, this.h[1].p); const fh = this.h[0]; if (held || c) this.at(clamp(L * 0.55, 0.22, 0.52), fh.p); this.h[1].k = 1; fh.k = 1; this.two = held || !!c;
     // 자루
     const per = this.per = PI2 * Math.sqrt((H.rx * H.rx + H.rz * H.rz) / 2) * (H.e > 3 ? 1.09 : 1), ax = _c.set(0, 1, 0).applyQuaternion(H.q).clone(); const push = held || (c && c.t > t.hit * 0.6) || (cg && cg.touched);
-    this.bag.tick(dt, (u, o) => this.hoopAt(H, u, o), ax, per, { hull: push && cg ? this.hull : null, guide: held ? 0.30 * (1 - sst(0.1, 0.45, this.heldT = (this.heldT || 0) + dt)) : (this.heldT = 0), pad: 0.05 + (this.noun === 'cake' ? 0.03 : 0), g: held ? 6 : 8, floor: f.feet + 0.04, wind: { x: 0, z: 0 }, body: c || held ? { p: W(0, 0, 0.36), n: f.fwd, top: f.feet + 1.62 } : null });
+    if (held && this.heldT > 0.45 && sq) { // 자루가 벗겨져 빈 채로 늘어지면 다시 푹 씌운다
+      const B = this.bag, m = _a.set(0, 0, 0); for (let i = 0; i < B.c; i++) m.addScaledVector(B.p[(B.r - 1) * B.c + i], 1 / B.c); if (m.sub(H.p).dot(ax) < (sq.min ?? 0.08)) this.heldT = 0; }
+    this.bag.tick(dt, (u, o) => this.hoopAt(H, u, o), ax, per, { side: held ? { p: H.p, n: ax } : null, hull: push && cg ? this.hull : null, guide: held ? 0.30 * (1 - sst(0.1, 0.45, this.heldT = (this.heldT || 0) + dt)) : (this.heldT = 0), pad: 0.05 + (this.noun === 'cake' ? 0.03 : 0), g: held ? 6 : 8, floor: f.feet + 0.04, wind: { x: 0, z: 0 }, body: c || held ? { p: W(0, 0, 0.36), n: f.fwd, top: f.feet + 1.62 } : null });
     if (first) { this.Sp.copy(this.S); this.Rp.copy(this.R); this.Bp.copy(this.B); this.ring.forEach((r, i) => this.ringP[i].copy(r)); }
-    this.pose.lean = held ? -0.05 - 0.10 * pull : 0; return [this.two ? this.h[0] : null, this.h[1]];
+    // 물건이 위로 끄는 만큼 몸이 따라 뜬다: 살짝이면 발이 붙어 있고, 셀수록 까치발, 미친 듯이면 껑충껑충 끌려 올라간다
+    { const o = this.pose, tow = held ? clamp((F - 0.42) / 0.58, 0, 1) : 0, room = held ? clamp((t.high ?? 0) / 0.35, 0.25, 1) : 0; this.hp = held ? (this.hp ?? this.ph0) + dt * (4.6 + 1.4 * tow) : this.ph0; const hop = Math.pow(Math.max(0, Math.sin(this.hp)), 0.8), a = Math.min(1, dt * 14); ease(o, 'up', (0.05 * clamp((F - 0.15) * 3, 0, 1) * (held ? 1 : 0) + 0.58 * tow * hop) * room, a); ease(o, 'tip', held ? clamp((F - 0.12) * 1.9, 0, 1) : 0, a); ease(o, 'roll', held ? 0.13 * F * Math.sin(this.hp * 0.5) : 0, a); ease(o, 'lean', held ? -0.04 - 0.16 * F : 0, a); }
+    return [this.two ? this.h[0] : null, this.h[1]];
   }
   at(s, o) { const L = this.L, u = s / L, R = this.R, B = this.B, S = this.S, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return o.set(R.x * a + B.x * b + S.x * c, R.y * a + B.y * b + S.y * c, R.z * a + B.z * b + S.z * c); }
-  pick(cg, W, g, p) { if (!cg) return; const L = NET_SPOT[this.noun], from = W(-0.2, 1.0, 0.2); let best = null, bd = 1e9; for (const s of L) { const P = this.spotPose(cg, s), d = P.p.distanceTo(from) - (s === L[0] ? 2.6 : 0); if (d < bd) { bd = d; best = s; } } this.spot = best; this.second = g.players.some((q) => q !== p && q.grips); }
+  pick(cg, W, g, p) { if (!cg) return; const L = NET_SPOT[this.noun], from = W(-0.2, 1.0, 0.2); let best = null, bd = 1e9; this.second = g.players.some((q) => q !== p && q.grips); const M = L.find((s) => s.mate); if (M && this.mate?.spot && this.mate.spot !== M) { this.spot = M; this.second = false; return; } for (const s of L) { if (s.mate) continue; const P = this.spotPose(cg, s), d = P.p.distanceTo(from) - (s === L[0] ? 2.6 : 0); if (d < bd) { bd = d; best = s; } } this.spot = best; }
   spotPose(cg, s) { const p = V(), q = new T.Quaternion(); partPose(cg, s.part, p, q); const n = V(...s.n).applyQuaternion(q), k = this.second ? 1 : 0; return { p: V(...s.at).addScaledVector(V(...s.n), -0.12 * k).applyQuaternion(q).add(p), n, x: V(0, 0, 1).applyQuaternion(Math.abs(s.n[2]) > 0.5 ? _q.copy(q).multiply(_q2.setFromAxisAngle(V(1, 0, 0), Math.PI / 2)) : q), rx: s.r[0] + 0.05 * k, rz: s.r[1] + 0.05 * k, e: s.e }; }
   render(al, cv) {
     super.render(al); const P = this.vr ||= this.ring.map(() => V()); this.ring.forEach((r, i) => P[i].lerpVectors(this.ringP[i], r, al)); writeTube(this.hoop.geometry, P, 0.0145, { closed: true, cols: 9, up: _d.set(0, 1, 0).applyQuaternion(this.H.q) }); const nn = _d.clone(); this.hemP ||= P.map(() => V()); P.forEach((q, i) => this.hemP[i].copy(q).addScaledVector(nn, 0.012)); writeTube(this.hem.geometry, this.hemP, 0.024, { closed: true, cols: 9, up: nn });
@@ -139,7 +145,7 @@ class Lasso extends Tool {
     ax = _c.copy(RH).sub(hon); const dist = ax.length(); if (dist > 1e-4) ax.multiplyScalar(1 / dist); this.knot.set(hon.clone().addScaledVector(ax, 0.02), basisQ(ax, UP, new T.Quaternion()));
     const M = this.main; if (M.fresh) M.lay(hon, RH); M.pin.set(0, hon.clone().addScaledVector(ax, 0.05)); M.pin.set(M.n - 1, RH); const want = held ? dist * (1.03 + 0.5 * clamp((cg.slackT || 0) * 6, 0, 1)) : c ? dist * 1.12 : Math.max(0.25, dist * mix(1.25, 1.04, this.tw)); M.len += (want - M.len) * 0.5; M.tick(dt, { hull: held ? this.hull : null, floor: f.feet + 0.03, g: 12 });
     const Q = this.tail; if (Q.fresh) Q.lay(RH, LH); Q.pin.set(0, RH); Q.pin.set(Q.n - 1, LH.clone().add(V(0, 0.02, 0))); Q.len = Math.max(0.62, RH.distanceTo(LH) * 1.35); Q.tick(dt, { g: 14, floor: f.feet + 0.03 });
-    this.coil.set(LH, basisQ(UP, f.right, _q)); this.hand(0, LH); this.hand(1, RH); this.pose.lean = held ? -0.10 - 0.12 * clamp(p.stretch, 0, 1) : 0; return this.h;
+    this.coil.set(LH, basisQ(UP, f.right, _q)); this.hand(0, LH); this.hand(1, RH); { const F = this.feel, o = this.pose, sl = held ? cg.slackT || 0 : 0; if (sl > (this.sl0 || 0) + 0.02) this.jerkV += 5.5 * (0.15 + F); this.sl0 = sl; this.jerkV += (-this.jerk * 190 - this.jerkV * 13) * dt; this.jerk += this.jerkV * dt; const j = clamp(this.jerk, -0.3, 0.6), a = Math.min(1, dt * 16), sh = held ? Math.sin(this.t * 31) * 0.012 * F : 0; ease(o, 'lean', held ? -0.05 - 0.30 * F - 0.08 * clamp(p.stretch, 0, 1) + j * 1.5 + sh : 0, a); ease(o, 'squat', held ? 0.03 + 0.10 * F : 0, a); ease(o, 'up', held ? Math.max(0, j) * 0.55 : 0, a); ease(o, 'roll', held ? 0.07 * F * Math.sin(this.t * 4.3 + this.ph0) : 0, a); } return this.h;
   }
   event(e) { if (e.t === 'release') { this.back = true; } }
   render(al, cv) {
@@ -171,7 +177,7 @@ class Plunger extends Tool {
       S.v += ((sq - S.sq) * 900 - S.v * 17) * dt; S.sq = clamp(S.sq + S.v * dt, -0.55, 0.8);
       const a = held ? 1 : 1 - Math.exp(-16 * dt); if (S.fresh) { S.P.copy(P); S.axis.copy(ax); S.fresh = false; } S.P.lerp(P, a); S.axis.lerp(ax, held ? 0.35 : a).normalize(); const q = basisQ(S.axis, UP.clone().addScaledVector(f.fwd, 0.2), new T.Quaternion()), qc = held && !(gr.off > 0) ? basisQ(S.n, S.axis.clone().addScaledVector(UP, 0.3), new T.Quaternion()).slerp(q, 0.35) : q;
       const lift = 0.128 * (1 + S.sq * 0.8) - 0.128; this.cup[i].set(S.P, qc); this.stick[i].set(S.P.clone().addScaledVector(S.axis, lift), q); this.hand(i, _a.copy(S.P).addScaledVector(S.axis, 0.485 + lift));
-    } this.pose.lean = held ? -0.12 * clamp(p.stretch, 0, 1) : 0; return this.h;
+    } { const F = this.feel, o = this.pose, a = Math.min(1, dt * 12), wk = Math.min(1, p.wish || 0); ease(o, 'lean', held ? 0.02 - 0.27 * F - 0.08 * clamp(p.stretch, 0, 1) + 0.035 * F * Math.sin(this.t * 11.3 + this.ph0) : 0, a); ease(o, 'roll', held ? F * (0.05 * Math.sin(this.t * 6.1 + this.ph0) + 0.12 * wk * Math.sin(p.stepPhase * Math.PI)) : 0, a); ease(o, 'squat', held ? 0.13 * F : 0, a); } return this.h;
   }
   render(al, cv) { super.render(al); this.cup.forEach((c, i) => { const q = mix(this.sqP[i], this.st[i].sq, al); c.m.scale.set((1 - q * 0.22) * 1.28, 1 + q * 0.8, (1 - q * 0.22) * 1.28); }); if (cv && this.st[0].on) for (const r of [...this.cup, ...this.stick]) cv.squish(r.m.position); }
 }
@@ -196,7 +202,7 @@ class Strap extends Tool {
   tick(p, dt, g, ch, f) {
     const { W } = f, t = p.tool, cg = g.cargo && g.cargo.parts.length ? g.cargo : null, held = !!p.grips && !!cg; this.t += dt; this.step(); this.k = held ? Math.min(1, this.k + dt / 0.18) : 0; const back = held && t.back, load = held ? clamp(cg.mass * 18 / (62 * 18), 0, 2) : 0, mv = Math.min(1, p.wish || 0) * (held ? 1 : 0), sq = t?.squat || 0;
     // 등지고 끌 때는 앞으로 확 숙이고, 마주 보고 들 때는 뒤로 버틴다
-    const tremble = held && t.sta < 0.25 ? Math.sin(this.t * 43) * 0.02 * (1 - t.sta * 4) : 0, L = held ? (back ? mix(0.10, 0.52, mv) * (1 - sq) : mix(-0.06, -0.26, mv * clamp(load, 0, 1)) * (1 - sq)) : 0; this.pose.lean += (L - this.pose.lean) * Math.min(1, dt * 7); this.pose.squat += ((held ? 0.05 * load : 0) + sq * 0.24 - this.pose.squat) * Math.min(1, dt * 9); this.pose.lean += tremble;
+    const F = this.feel, tremble = held && t.sta < 0.25 + 0.2 * F ? Math.sin(this.t * 43) * 0.02 * (1 - t.sta / (0.25 + 0.2 * F)) : 0, L = held ? (back ? mix(0.04 + 0.14 * F, 0.20 + 0.50 * F, mv) : mix(-0.02 - 0.10 * F, -0.08 - 0.34 * F, mv)) * (1 - sq) : 0; this.pose.lean += (L - this.pose.lean) * Math.min(1, dt * 7); ease(this.pose, 'roll', held ? 0.17 * F * mv * Math.sin(p.stepPhase * Math.PI) : 0, Math.min(1, dt * 12)); /* 뒤뚱뒤뚱 */ this.pose.squat += ((held ? 0.02 + 0.13 * F : 0) + sq * 0.22 - this.pose.squat) * Math.min(1, dt * 9); this.pose.lean += tremble;
     const pp = V(), pq = new T.Quaternion(); if (cg) partPose(cg, 0, pp, pq); this.pp = pp; this.pq = pq; this.held = held; const b0 = this.belts[0].b;
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, S = this.str[i]; S.P.forEach((q, j) => S.Q[j].copy(q)); S.S0[0].copy(S.S[0]); const top = f.B(1, s * 0.175, 1.135, back ? -0.03 : 0.05), hand = back ? W(s * 0.17, 0.80, 0.27) : null;
@@ -245,7 +251,7 @@ class Tray extends Tool {
     // 손: 쟁반 테두리를 아래에서 받친다
     let T0 = this.P, Tq = this.Q, S0 = s; if (held && !under) { const o = this.mate; if (o?.under) { T0 = o.P; Tq = o.Q; S0 = 1; } }
     if (held || wait || p.input.grab) for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1, l = _a.copy(W(sd * 0.27, 0.6, 0.35)).sub(T0).applyQuaternion(_q.copy(Tq).invert()), th = Math.atan2(l.z / rz, l.x / rx); sup(th, rx - 0.05, rz - 0.05, e, _b).multiplyScalar(S0); _b.y = -0.055; this.hand(i, _b.applyQuaternion(Tq).add(T0), 0.6); }
-    else { this.hand(1, _b.copy(this.P).addScaledVector(f.right, -0.10).addScaledVector(UP, -0.10), 0.8); } this.pose.lean = held ? -0.12 : 0;
+    else { this.hand(1, _b.copy(this.P).addScaledVector(f.right, -0.10).addScaledVector(UP, -0.10), 0.8); } { const F = this.feel, o = this.pose, a = Math.min(1, dt * 11), S = held ? cg.slosh : null, sx = S ? S.x * f.right.x + S.z * f.right.z : 0, sz = S ? S.x * f.fwd.x + S.z * f.fwd.z : 0; ease(o, 'roll', held ? clamp(sx * 1.5, -0.42, 0.42) + 0.10 * F * Math.sin(this.t * 3.1 + this.ph0) : 0, a); ease(o, 'lean', held ? -0.06 - 0.06 * F - clamp(sz * 0.9, -0.25, 0.30) : 0, a); ease(o, 'squat', held ? clamp(0.03 + 0.10 * F - (S.y || 0) * 0.8, 0, 0.26) : wait ? 0.10 : 0, a); }
     return [held || wait || p.input.grab ? this.h[0] : null, this.h[1]];
   }
   render(al, cv) { super.render(al); void cv; }
@@ -260,7 +266,7 @@ class Gloves extends Tool {
     this.mit = [0, 1].map(() => this.part(mit(), film, { order: 5 })); this.tape = [0, 1].map(() => this.part(tape())); const bg = new T.SphereGeometry(1, 10, 6, 0, PI2, 0, Math.PI / 2), n = bg.attributes.position.count; bg.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(n * 3).fill(0.92), 3)); bg.setAttribute('mid', new T.Float32BufferAttribute(new Float32Array(n).fill(0.10), 1)); bg.setAttribute('icol', new T.InstancedBufferAttribute(new Float32Array(BUB.length * 2 * 3).fill(1), 3));
     const im = this.mat({ inst: true, transparent: true, def: { FILM: 1 } }); im.depthWrite = true; this.bub = new T.InstancedMesh(bg, im, BUB.length * 2); this.bub.frustumCulled = false; this.bub.renderOrder = 6; this.g.add(this.bub); this.flat = new Float32Array(BUB.length * 2); this.ord = [...this.flat.keys()].sort((a, b) => ((a * 7919) % 101) - ((b * 7919) % 101)); this.r = [0, 1].map(() => new T.Matrix4());
   }
-  tick(p, dt) { this.t += dt; this.step(); const left = p.tool?.bub ?? 1, N = this.ord.length, pop = Math.round((1 - left) * N); for (let i = 0; i < N; i++) { const j = this.ord[i], w = i < pop ? 1 : 0; this.flat[j] += (w - this.flat[j]) * (w ? 0.6 : 0.12); } this.pose.lean = 0; return null; }
+  tick(p, dt) { this.t += dt; this.step(); const left = p.tool?.bub ?? 1, N = this.ord.length, pop = Math.round((1 - left) * N); for (let i = 0; i < N; i++) { const j = this.ord[i], w = i < pop ? 1 : 0; this.flat[j] += (w - this.flat[j]) * (w ? 0.6 : 0.12); } { const F = this.feel, o = this.pose, a = Math.min(1, dt * 12), held = !!p.grips; ease(o, 'tip', held ? 0.10 + 0.9 * F : 0, a); ease(o, 'step', held ? 0.02 + 0.17 * F : 0, a); ease(o, 'squat', held ? 0.02 + 0.09 * F : 0, a); ease(o, 'lean', held ? -0.02 - 0.09 * F : 0, a); ease(o, 'roll', held ? 0.10 * F * Math.min(1, p.wish || 0) * Math.sin(p.stepPhase * Math.PI) + 0.010 * F * Math.sin(this.t * 37) : 0, a); } return null; }
   // 팔이 다 정해진 다음 손끝에 씌운다
   after(ch) { ch.arms.forEach((a, i) => { const n = a.n, e = n[n.length - 1], d = _a.copy(e).sub(n[n.length - 2]).normalize(), q = basisQ(d, UP, new T.Quaternion()), P = V().copy(e).addScaledVector(d, -0.055); this.mit[i].set(P, q); this.tape[i].set(P, q); }); }
   render(al) { super.render(al); let k = 0; const M = _m, up = V(), q = new T.Quaternion(), P = V(); for (let h = 0; h < 2; h++) { const m = this.mit[h].m; for (const [th, ph] of BUB) { const f = this.flat[k], s = Math.sin(th), n = up.set(s * Math.cos(ph), Math.cos(th), s * Math.sin(ph)); P.set(n.x * 0.149, n.y * 0.164, n.z * 0.149).applyQuaternion(m.quaternion).add(m.position); q.setFromUnitVectors(UP, n).premultiply(m.quaternion); const r = 0.0275 * (1 + 0.12 * f); this.bub.setMatrixAt(k, M.compose(P, q, _b.set(r, r * mix(0.85, 0.10, f), r))); k++; } } this.bub.instanceMatrix.needsUpdate = true; }

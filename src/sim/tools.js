@@ -28,7 +28,7 @@ export function aimAt(p, game) {
   }
   return best;
 }
-export const castReach = (t, a) => t.reach + t.up * a.up;
+export const castReach = (t, a) => t.reach + (t.up + (t.tele || 0)) * a.up; // tele: 세게 뜨는 물건용 채는 대가 더 길게 뽑힌다
 // 지금 던지거나 휘두르면 닿는지 (봇과 손짓 안내가 쓴다)
 export function inReach(p, game, slack = 0) { const t = p.tool; if (!t?.reach || !game.cargo) return false; const a = aimAt(p, game); return !!a && a.d < castReach(t, a) - slack; }
 

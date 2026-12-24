@@ -249,7 +249,7 @@ export class Player {
       _vt.copy(this.vel); _vt.y *= 0.5; if (tray) { _t.y = p.y; const v = gr.owner.part.body.linvel(); _vt.y = v.y; }
       cg.pullPoint(gr.owner.part, p, _t, _vt, sh, 12.5, 0.95, lim, dt, _j);
       fx -= _j.x; fy -= _j.y; fz -= _j.z; gr.f = _j.length() / dt;
-      _a.copy(this.pos); _a.y += 0.22; far = Math.max(far, _a.distanceTo(p));
+      _a.copy(this.pos); _a.y += 0.22 + Math.max(0, high - 0.35); far = Math.max(far, _a.distanceTo(p));
     }
     if (this.heave > 0 && !this.groundCargo) {
       const m = cg.mass * cg.gScale / n * this.heave * dt, ux = this.wishX, uz = this.wishZ, sd = this.heaveSide;
@@ -325,7 +325,7 @@ export class Player {
 
 // 물건 위쪽과 가는 길 머리 위에 남은 여유 (0 ~ 0.6m)
 function headroom(p, cg, feet) {
-  const c = cg.center(V()), l = Math.hypot(p.vel.x, p.vel.z), ux = l > 0.4 ? p.vel.x / l : Math.sin(p.holdYaw), uz = l > 0.4 ? p.vel.z / l : Math.cos(p.holdYaw), e = cg.extent({ x: ux, y: 0, z: uz }, c), top = cg.highY() - (p.tool.high ?? 0); let m = 0.6;
+  const c = cg.center(V()), l = Math.hypot(p.vel.x, p.vel.z), ux = l > 0.4 ? p.vel.x / l : Math.sin(p.holdYaw), uz = l > 0.4 ? p.vel.z / l : Math.cos(p.holdYaw), e = cg.extent({ x: ux, y: 0, z: uz }, c), top = cg.highY() - (p.tool.high ?? 0); let m = 0.04 + 1.5 * cg.law.feel; /* 세게 뜰수록 높이 떠 있다 */
   for (const f of [-e, 0, e, e + 0.7, e + 1.4, e + 2.1]) for (const s of [-0.45, 0.45]) { const h = p.world.castRay(new p.R.Ray({ x: c.x + ux * f - uz * s, y: feet + 1.35, z: c.z + uz * f + ux * s }, { x: 0, y: 1, z: 0 }), 5, true, undefined, GR.groundRayHold, undefined, p.body); if (h) m = Math.min(m, feet + 1.35 + h.timeOfImpact - 0.22 - top); }
   return Math.max(0, m);
 }

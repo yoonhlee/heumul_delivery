@@ -6,6 +6,7 @@ import { jellyMaterial, ghostMaterial } from './materials.js';
 export const COLORS = ['#ff4b3e', '#1f9bff', '#ffb800', '#7c4dff'];
 const BONES = { hip: 0, chest: 1, head: 2, legL: 3, footL: 4, legR: 5, footR: 6 }, PARENT = [-1, 0, 1, 0, 3, 0, 5];
 const REST = [[0, 0.46, 0], [0, 0.72, 0], [0, 1.06, 0.01], [0.15, 0.44, 0], [0.155, 0.075, 0.03], [-0.15, 0.44, 0], [-0.155, 0.075, 0.03]];
+const NOPOSE = { lean: 0, squat: 0, roll: 0, up: 0, tip: 0, step: 0 };
 export const SHOULDER = [0.31, 0.93, 0.02], ARM = 0.72, NODES = 9;
 
 let bodyGeo = null, armGeo = null;
@@ -70,9 +71,9 @@ export class CharacterView {
     const feetY = p.pos.y - 0.9, down = p.state === 'down', gone = p.state === 'gone', vx = p.vel.x, vz = p.vel.z, hv = Math.hypot(vx - p.groundVel.x, vz - p.groundVel.z);
     // 몸 기울기 틀
     const tilt = _q.copy(p.tilt).clone(), base = V(p.pos.x, feetY, p.pos.z), cen = V(p.pos.x, p.pos.y, p.pos.z);
-    const yq = new T.Quaternion().setFromAxisAngle(UP, p.yaw), body = tilt.clone().multiply(yq), tool = this.tool && p.tool ? this.tool : null, on = tool && !down && !gone, cl = Math.cos(on ? tool.pose.lean : 0), sl = Math.sin(on ? tool.pose.lean : 0), sqt = on ? tool.pose.squat : 0;
+    const yq = new T.Quaternion().setFromAxisAngle(UP, p.yaw), body = tilt.clone().multiply(yq), tool = this.tool && p.tool ? this.tool : null, on = tool && !down && !gone, ps = on ? tool.pose : NOPOSE, cl = Math.cos(ps.lean), sl = Math.sin(ps.lean), cr = Math.cos(ps.roll), sr = Math.sin(ps.roll), sqt = ps.squat, upv = ps.up;
     // 도구 때문에 숙이거나 쪼그리면 발을 축으로 온몸이 기운다
-    const W = (x, y, z) => { y -= sqt * clamp((y - 0.1) / 0.36, 0, 1); return V(x, y * cl - z * sl - 0.9, y * sl + z * cl).applyQuaternion(body).add(cen); };
+    const W = (x, y, z) => { y -= sqt * clamp((y - 0.1) / 0.36, 0, 1); const Y = y * cl - z * sl; return V(x * cr - Y * sr, x * sr + Y * cr - 0.9 + upv, y * sl + z * cl).applyQuaternion(body).add(cen); };
     // 출렁이는 윗몸: 스프링에 매달린 점 두 개가 늦게 따라온다
     const cT = W(0, 1.0, 0.0), hT = W(0, 1.46, 0.02);
     if (fresh) { s.chest.copy(cT); s.head.copy(hT); s.chestV.set(0, 0, 0); s.headV.set(0, 0, 0); s.yaw = s.hyaw = p.yaw; s.feet.forEach((f, i) => { f.copy(W(i ? -0.16 : 0.16, 0.075, 0.03)); s.from[i].copy(f); s.swing[i] = 1; }); }
@@ -81,23 +82,25 @@ export class CharacterView {
     sp(s.chest, s.chestV, cT, 17, 0.3, pv); const lean = _v3.subVectors(s.chest, cT); if (lean.length() > 0.3) s.chest.copy(cT).add(lean.setLength(0.3));
     const hT2 = hT.clone().addScaledVector(_v3.subVectors(s.chest, cT), 1.25); sp(s.head, s.headV, hT2, 12.5, 0.2, pv); const hl = _v3.subVectors(s.head, hT2); if (hl.length() > 0.42) { s.head.copy(hT2).add(hl.setLength(0.42)); s.headV.multiplyScalar(0.8); }
     // 납작하게 눌려도 순서는 지킨다: 골반 < 가슴 < 머리. 거꾸로 되면 목이 뒤집힌다
-    const upB = V(0, cl, sl).applyQuaternion(body), keep = (x, v, from, m) => { const d = _v.subVectors(x, from).dot(upB); if (d < m) { x.addScaledVector(upB, m - d); const w = v.dot(upB) - pv.dot(upB); if (w < 0) v.addScaledVector(upB, -w * 0.9); } };
+    const upB = V(-cl * sr, cl * cr, sl).applyQuaternion(body), keep = (x, v, from, m) => { const d = _v.subVectors(x, from).dot(upB); if (d < m) { x.addScaledVector(upB, m - d); const w = v.dot(upB) - pv.dot(upB); if (w < 0) v.addScaledVector(upB, -w * 0.9); } };
     keep(s.chest, s.chestV, cT, -0.16); keep(s.head, s.headV, hT, -0.22);
+    // 나르는 물건의 다리나 모서리가 얼굴·가슴을 뚫지 않게: 젤리라서 비켜 휜다
+    if (on && p.grips && game?.cargo?.parts.length) { const H = tool.hull; if (tool.hullT !== this.t) { H.pose(game.cargo); tool.hullT = this.t; } for (const [x, t0, r0, m] of [[s.head, hT, 0.31, 0.46], [s.chest, cT, 0.27, 0.30]]) { _v3.copy(x); if (H.push(_v3, r0)) { _v3.sub(x); _v3.y *= 0.35; x.addScaledVector(_v3, 0.55); const d = _v2.subVectors(x, t0), l = d.length(); if (l > m) x.copy(t0).addScaledVector(d, m / l); } } }
     // 머리는 한 박자 늦게 돈다
     const dy = wrapPi(p.yaw - s.hyaw); s.hyawV += (dy * 95 - s.hyawV * 7.5) * dt; s.hyaw = wrapPi(s.hyaw + s.hyawV * dt); if (Math.abs(wrapPi(s.hyaw - p.yaw)) > 1.25) s.hyaw = p.yaw + Math.sign(wrapPi(s.hyaw - p.yaw)) * 1.25;
     // 위아래 찌부
     s.sqV += (-s.sq * 260 - s.sqV * 11) * dt; s.sq = clamp(s.sq + s.sqV * dt, -0.42, 0.35);
     const load = p.load * 0.06, bob = p.grounded && hv > 0.4 ? Math.abs(Math.sin(p.stepPhase * Math.PI)) * 0.045 - 0.02 : Math.sin(this.t * 2.1 + this.idx) * 0.006, hy = clamp(s.sq * 0.4 + bob - load, -0.2, 0.14);
     // 발: 디딘 발은 땅에 박혀 있고, 내딛는 발만 앞으로 간다
-    const right = V(1, 0, 0).applyQuaternion(body), fwd = V(0, 0, 1).applyQuaternion(body), free = !p.grounded || down || gone;
+    const right = V(1, 0, 0).applyQuaternion(body), fwd = V(0, 0, 1).applyQuaternion(body), free = !p.grounded || down || gone || upv > 0.09, tip = clamp(ps.tip, 0, 1);
     for (let i = 0; i < 2; i++) {
       const side = i ? -1 : 1, f = s.feet[i];
-      if (free) { const k = down || gone ? 1 : 0.5, sw = Math.sin(this.t * (gone ? 17 : 11) + i * Math.PI) * 0.16 * k; const t = W(side * (0.17 + (down ? 0.06 : 0)), 0.09 + (p.grounded ? 0 : -0.05), 0.02 + sw); f.lerp(t, fresh ? 1 : 0.38); s.swing[i] = 1; s.from[i].copy(f); continue; }
+      if (free) { const k = down || gone ? 1 : 0.5, sw = Math.sin(this.t * (gone ? 17 : 11) + i * Math.PI) * 0.16 * k; const t = W(side * (0.17 + (down ? 0.06 : 0)), 0.09 + (p.grounded && upv < 0.09 ? 0 : -0.05), 0.02 + sw); f.lerp(t, fresh ? 1 : 0.38); s.swing[i] = 1; s.from[i].copy(f); continue; }
       const home = V(p.pos.x, 0, p.pos.z).addScaledVector(right, side * 0.165).addScaledVector(fwd, 0.03), moving = hv > 0.35, stepping = moving && (Math.floor(p.stepPhase) & 1) === i;
       if (stepping && s.last !== Math.floor(p.stepPhase) * 2 + i) { s.last = Math.floor(p.stepPhase) * 2 + i; s.from[i].copy(f); s.swing[i] = 0; }
       if (s.swing[i] < 1) {
         const fr = moving ? clamp((p.stepPhase % 1) * 1.12, 0, 1) : Math.min(1, s.swing[i] + dt * 6); s.swing[i] = Math.max(s.swing[i], fr); if (!stepping && moving) s.swing[i] = 1; const u = s.swing[i], e = u * u * (3 - 2 * u); const st = 0.46 / Math.max(hv, 0.6) * Math.min(1, hv / 1.4); const tx = home.x + (vx) * st * 0.52, tz = home.z + (vz) * st * 0.52;
-        const gy = this.groundAt(tx, tz, feetY) ?? feetY; f.x = s.from[i].x + (tx - s.from[i].x) * e; f.z = s.from[i].z + (tz - s.from[i].z) * e; f.y = s.from[i].y + (gy + 0.075 - s.from[i].y) * e + Math.sin(u * Math.PI) * 0.17;
+        const gy = this.groundAt(tx, tz, feetY) ?? feetY; f.x = s.from[i].x + (tx - s.from[i].x) * e; f.z = s.from[i].z + (tz - s.from[i].z) * e; f.y = s.from[i].y + (gy + 0.075 - s.from[i].y) * e + Math.sin(u * Math.PI) * (0.17 + ps.step);
       } else {
         const d = Math.hypot(f.x - home.x, f.z - home.z); if (!moving && d > 0.1) { s.from[i].copy(f); s.swing[i] = s.swing[1 - i] < 1 ? 1 : 0; } if (d > 0.62) { f.x = home.x; f.z = home.z; } const gy = this.groundAt(f.x, f.z, feetY) ?? feetY; f.y += (gy + 0.075 - f.y) * 0.5; f.x += p.groundVel.x * dt; f.z += p.groundVel.z * dt;
       }
@@ -107,7 +110,7 @@ export class CharacterView {
     const hip = W(0, 0.46 + hy, 0); c[0].p.copy(hip); c[0].q.copy(fr(hip, s.chest.clone().lerp(cT, 0.55), fwd)); const sx = 1 - s.sq * 0.45 + load * 0.5; c[0].s.set(sx, 1 + s.sq * 0.5, sx);
     const chB = hip.clone().add(V(0, 0.26 * (1 + s.sq * 0.55), 0).applyQuaternion(c[0].q)); c[1].p.copy(chB); const hfwd = V(Math.sin(s.hyaw), 0, Math.cos(s.hyaw)).applyQuaternion(tilt); c[1].q.copy(fr(chB, s.chest.clone().lerp(s.head, 0.35), fwd.clone().lerp(hfwd, 0.35))); c[1].s.set(1 - s.sq * 0.35, 1 + s.sq * 0.6, 1 - s.sq * 0.35);
     const hdB = chB.clone().add(V(0, 0.34 * (1 + s.sq * 0.65), 0.01).applyQuaternion(c[1].q)); const hd = s.head.clone(), hu = _v.subVectors(hd, hdB).dot(upB); if (hu < 0.17) hd.addScaledVector(upB, 0.17 - hu); c[2].p.copy(hdB); c[2].q.copy(fr(hdB, hd, hfwd)); const hs = 1 + clamp(_v.subVectors(hd, hdB).length() - 0.4, -0.22, 0.12) * 0.6; c[2].s.set(1 - s.sq * 0.2, hs + s.sq * 0.3, 1 - s.sq * 0.2);
-    for (let i = 0; i < 2; i++) { const B = 3 + i * 2, side = i ? -1 : 1, top = V(side * 0.15, -0.02, 0).multiply(c[0].s).applyQuaternion(c[0].q).add(hip), ft = s.feet[i]; const d = _v.subVectors(top, ft).length(); c[B].p.copy(top); c[B].q.copy(fr(ft, top, fwd)); const k = d / 0.365; c[B].s.set(1 / Math.sqrt(Math.max(0.5, k)), k, 1 / Math.sqrt(Math.max(0.5, k))); c[B + 1].p.copy(ft); const lift = s.swing[i] < 1 ? Math.sin(s.swing[i] * Math.PI) : 0; c[B + 1].q.copy(free ? body : new T.Quaternion().setFromAxisAngle(UP, p.yaw)).multiply(_q2.setFromAxisAngle(_v.set(1, 0, 0), lift * 0.5)); c[B + 1].s.set(1, 1 - (free ? 0 : 0.0), 1); }
+    for (let i = 0; i < 2; i++) { const B = 3 + i * 2, side = i ? -1 : 1, top = V(side * 0.15, -0.02, 0).multiply(c[0].s).applyQuaternion(c[0].q).add(hip), ft = s.feet[i]; const d = _v.subVectors(top, ft).length(); c[B].p.copy(top); c[B].q.copy(fr(ft, top, fwd)); const k = d / 0.365; c[B].s.set(1 / Math.sqrt(Math.max(0.5, k)), k, 1 / Math.sqrt(Math.max(0.5, k))); c[B + 1].p.copy(ft); if (!free) c[B + 1].p.y += 0.05 * tip; const lift = (s.swing[i] < 1 ? Math.sin(s.swing[i] * Math.PI) : 0) + (free ? 0.6 * clamp(upv * 6, 0, 1) : 1.1 * tip); c[B + 1].q.copy(free ? body : new T.Quaternion().setFromAxisAngle(UP, p.yaw)).multiply(_q2.setFromAxisAngle(_v.set(1, 0, 0), lift * 0.5)); c[B + 1].s.set(1, 1 - (free ? 0 : 0.0), 1); }
     // 팔
     const holding = !!p.grips, reach = !holding && (p.input.grab || p.leverHold) && !down && !gone;
     const TH = tool ? tool.tick(p, dt, game, this, { W, fwd, right, bq: body, feet: feetY, q: (i) => c[i].q, B: (i, x, y, z) => V(x - REST[i][0], y - REST[i][1], z - REST[i][2]).multiply(c[i].s).applyQuaternion(c[i].q).add(c[i].p) }) : null;

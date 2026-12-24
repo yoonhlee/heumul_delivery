@@ -170,7 +170,7 @@ export class CargoBody {
     if (this.adj === 'floaty') {
       if (nHeld || this.tied) this.freeT = 0; else this.freeT += dt;
       // 놓치면 잠깐 머뭇거리다 제 속도로 오른다. 채가 닿지 않을 만큼 올라가면 훌쩍 가 버린다
-      const vT = this.lift * (0.3 + 0.7 * clamp(this.freeT / 1.1, 0, 1)) + this.over * 3, reel = this.reeling > 0; this.reeling = Math.max(0, (this.reeling || 0) - dt); this.holdK = nHeld && !reel ? Math.min(1, (this.holdK || 0) + dt * 5) : 0; const hold = nHeld ? this.liftForce(nHeld) * this.holdK : 0;
+      const vT = this.lift * (0.3 + 0.7 * clamp(this.freeT / 1.25, 0, 1)) + this.over * 3, reel = this.reeling > 0; this.reeling = Math.max(0, (this.reeling || 0) - dt); this.holdK = nHeld && !reel ? Math.min(1, (this.holdK || 0) + dt * 5) : 0; const hold = nHeld ? this.liftForce(nHeld) * this.holdK : 0;
       // 팔이나 꼬리를 잡힌 채 몸통이 머리 위로 떠오르면 풍선처럼 그 높이에 머문다 (손이 빠지지 않게)
       const ease = nHeld && this.limbs.length ? 1 - 1.3 * clamp((this.root.body.worldCom().y - (this.handY ?? 1e9) - 0.35) / 0.6, 0, 1) : 1;
       const A = this.anchor, rt = this.root.body.translation(), tether = this.tied && A && rt.y < A.y + A.len + 0.7;

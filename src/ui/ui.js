@@ -42,7 +42,7 @@ export class UI {
   setTags(names, solo) { this.tags.innerHTML = names.map((n, i) => `<div class="tag out p${i}" style="opacity:0">${esc(n)}</div>`).join(''); this.tagEls = [...this.tags.children]; this.solo = solo; }
   place(el, x, y, on) { el.style.opacity = on ? '' : 0; if (on) el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }
   setHp(hp, on) { this.hp.classList.toggle('on', on); const k = Math.max(0, hp / 100); this.lag += (k - this.lag) * 0.08; if (this.lag < k) this.lag = k; this.hpB.style.transform = `scaleX(${k})`; this.hpI.style.transform = `scaleX(${this.lag})`; this.hp.classList.toggle('mid', hp < 70 && hp >= 35); this.hp.classList.toggle('low', hp < 35); }
-  setName(c) { if (c) this.name.textContent = c.name; this.name.classList.toggle('on', !!c); this.name.classList.remove('sm'); if (c) this.name.classList.toggle('rare', !!c?.rare); }
+  setName(c) { if (c) { const w = c.adv.ko; this.name.innerHTML = c.name.startsWith(w) ? `<b class="ad a${Math.min(4, Math.round((c.s - 0.5) * 2.4))}">${esc(w)}</b>${esc(c.name.slice(w.length))}` : esc(c.name); } this.name.classList.toggle('on', !!c); this.name.classList.remove('sm'); if (c) this.name.classList.toggle('rare', !!c?.rare); }
   clearStamp() { this.stamp.classList.remove('out2', 'rare'); this.words.forEach((w) => { w.className = 'out'; w.textContent = ''; }); }
   stampWord(i, text, rare) { this.stamp.classList.toggle('rare', !!rare); const w = this.words[i]; w.textContent = text; void w.offsetWidth; w.classList.add('on'); }
   stampOut() { this.stamp.classList.add('out2'); }

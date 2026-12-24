@@ -31,5 +31,8 @@ export function laws(combo) {
       L.frag = noun.frag * (1 + 0.72 * s); L.tough = noun.tough - 0.22 * s * load(0.25); L.press = (0.5 + 0.4 * s) * load(0.35);
       break;
   }
+  // 체감 세기 0…1: 배달원의 자세·높이·흔들림이 모두 이 하나를 본다. 부사가 크게 정하고, 무게는 형용사마다 도와주거나(짐이 되는 것) 덜어 낸다(가벼울수록 잘 뜨고 튀는 것)
+  const light = Math.min(1, inert(0.6) / 1.83), hefty = Math.min(1, Math.pow(r / 2.8, 0.5)), w = adj.id === 'floaty' || adj.id === 'bouncy' ? light : hefty;
+  L.feel = k * (0.56 + 0.38 * w) + 0.06 + (w === hefty ? 0.12 : 0.03) * w; L.feel = Math.min(1, L.feel);
   return L;
 }

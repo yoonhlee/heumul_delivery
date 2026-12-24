@@ -17,6 +17,11 @@ button:focus-visible,input:focus-visible{outline:calc(var(--u)*.45) solid var(--
 #name{position:absolute;top:calc(var(--u)*2.6);left:50%;transform:translateX(-50%);font-size:calc(var(--u)*4.9);white-space:nowrap;line-height:1;letter-spacing:.01em;opacity:0;transition:opacity .25s,transform .45s cubic-bezier(.3,1.3,.5,1);transform-origin:50% 0;text-align:center}
 #name.sm{transform:translate(-50%,calc(var(--u)*-1.5)) scale(.6)}
 #name.on{opacity:1}
+/* 부사는 세기만큼 크고 뜨겁다: 살짝은 속삭이고, 미친 듯이는 부들부들 떤다 */
+#name .ad{font-weight:inherit;display:inline-block;transform-origin:60% 78%}
+#name .a0{font-size:.74em;color:#5f7d86}#name .a1{font-size:.88em;color:#7a6a3c}#name .a2{color:#c65a10}#name .a3{font-size:1.14em;line-height:.8;color:#d93a1c}#name .a4{font-size:1.3em;line-height:.7;color:#e3170f;animation:mad .13s steps(2) infinite}
+@keyframes mad{0%{transform:rotate(-2.2deg) translate(-.02em,.01em)}50%{transform:rotate(1.8deg) translate(.025em,-.015em)}100%{transform:rotate(-1deg) translate(-.01em,.02em)}}
+@media (prefers-reduced-motion:reduce){#name .a4{animation:none}}
 #name{color:var(--ink);background:var(--cream);border:.085em solid var(--ink);border-radius:.32em;padding:.2em .62em .16em;box-shadow:0 .1em 0 var(--ink)}
 #name.rare{color:#4a2600;background:linear-gradient(180deg,#fff0a8,#ffc931 46%,#f0a516);box-shadow:0 .1em 0 var(--ink),0 0 1.1em rgba(255,200,60,.85)}
 #hp{position:absolute;left:0;top:0;width:calc(var(--u)*15);height:calc(var(--u)*2.3);border-radius:99px;background:var(--ink);padding:calc(var(--u)*.38);opacity:0;transition:opacity .2s;will-change:transform}
