@@ -166,6 +166,7 @@ export class CargoBody {
     }
     // 둥둥
     if (this.adj === 'floaty') {
+      if (this.gust && (nHeld || (this.gust.t -= dt) <= 0)) this.gust = null;
       if (nHeld || this.tied) this.freeT = 0; else this.freeT += dt;
       // 놓치면 잠깐 머뭇거리다 제 속도로 오른다. 채가 닿지 않을 만큼 올라가면 훌쩍 가 버린다
       const vT = this.lift * (0.3 + 0.7 * clamp(this.freeT / 1.25, 0, 1)) + this.over * 3, reel = this.reeling > 0; this.reeling = Math.max(0, (this.reeling || 0) - dt); this.holdK = nHeld && !reel ? Math.min(1, (this.holdK || 0) + dt * 5) : 0; const hold = nHeld ? this.liftForce(nHeld) * this.holdK : 0;
@@ -177,7 +178,7 @@ export class CargoBody {
         if (tether) { ay = clamp((A.y + A.len - rt.y) * 26 - pv.y * 5.5, -20, 40); ax = (A.x - rt.x) * 5 - pv.x * 1.6; az = (A.z - rt.z) * 5 - pv.z * 1.6; } // 추에 묶인 풍선
         else if (this.tied) ay = clamp((-3.4 - pv.y) * 6, -14, 30); // 추에 끌려 둥실둥실 내려온다
         else if (nHeld) ay = hold * ease / this.mass - pv.y * 1.1;
-        else { ay = clamp((vT - pv.y) * 2.6, -6, 9); ax = -pv.x * 0.7; az = -pv.z * 0.7; }
+        else { ay = clamp((vT - pv.y) * 2.6, -6, 9); ax = -pv.x * 0.7; az = -pv.z * 0.7; if (this.gust) { ax = (this.gust.x - pv.x) * 3; az = (this.gust.z - pv.z) * 3; } }
         p.body.applyImpulse({ x: ax * p.m * dt, y: ay * p.m * dt, z: az * p.m * dt }, true);
       }
       // 띄우는 힘이 머리 쪽에 걸린 풍선처럼 천천히 똑바로 서려고 한다

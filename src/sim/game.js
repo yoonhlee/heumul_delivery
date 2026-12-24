@@ -6,7 +6,7 @@ import { CargoBody, GRAV } from './cargoBody.js';
 import { Player, P } from './player.js';
 import { findCulprit, GRADE } from './culprit.js';
 import { TOOL, freshTool, stepCast, stepSlosh } from './tools.js';
-import { newTeeter, stepTeeter, yo } from './teeter.js';
+import { newTeeter, stepTeeter, hold, yo } from './teeter.js';
 import { drawCombo, makeCombo } from './words.js';
 import { mulberry32 } from './rng.js';
 import { V, Quaternion, clamp, wrapPi, quatToRotVec } from './mathx.js';
@@ -165,7 +165,7 @@ export class Game {
         stepTeeter(this, dt); for (const p of this.players) if (p.grips) p.applyGrips(dt, this);
         for (const d of cg.doors) d.gripped = this.players.some((p) => p.grips?.some((q) => q.owner.door === d));
         cg.bound = cg.slackT > 0 ? false : this.players.some((p) => p.grips && (p.tool?.id === 'strap' || (p.tool?.id === 'lasso' && !p.tool.reel))); if (cg.adj === 'bouncy') stepSlosh(this, dt); // 띠나 밧줄로 묶이면 문이 못 열린다
-        cg.substep(dt, this.holders, (e) => this.emit(e));
+        cg.substep(dt, this.holders, (e) => this.emit(e)); hold(this, dt);
         if (cg.flopKick) { cg.flopKick = 0; for (const p of this.players) if (p.grips) { p.loose += cg.law.loosen * Math.min(1, Math.hypot(p.vel.x - p.groundVel.x, p.vel.z - p.groundVel.z) / 2); const y = cg.law.yank / this.holders; if (p.grounded) p.body.applyImpulse({ x: cg.flopDir.x * y * P.mass, y: 0, z: cg.flopDir.z * y * P.mass }, true); } } // 튀는 쪽으로 사람도 휙 끌려간다
       }
       this.subT = s * dt; for (const h of this.hazards) h.step(dt, this);

@@ -13,6 +13,8 @@ export const CREW = {
   lone: (g, o) => [new Bot(g, 0, { ...o, lone: true }), { think: () => NONE }], // 짝은 자리에 없다
   idle: (g, o) => { const b = new Bot(g, 1, { ...o, mute: true }); return [new Bot(g, 0, { ...o, lone: true }), { think: () => { const i = b.think(); return g.players[1].grips ? { ...NONE, grab: true } : i; } }]; }, // 잡고만 있는 짝
   mute: (g, o) => [new Bot(g, 0, o), new Bot(g, 1, { ...o, mute: true })], // 따라 걷지만 영차에 대답을 안 하는 짝
+  // 화면을 안 보고 정해진 박자로 점프만 누르는 사람과 신입. 보고 하는 사람보다 확실히 못해야 한다
+  ...Object.fromEntries([1.2, 2, 3, 4].map((per) => ['blind' + per, (g, o) => { const a = new Bot(g, 0, o); a._yo = (p, h, out) => { if (h.grips && !p.lastJumpPress && g.time > (a.nx ?? 0)) { out.jump = true; a.nx = g.time + per; } }; return [a, new Buddy(g, 1, o)]; }])),
   shove: (g, o) => { const a = new Bot(g, 0, { ...o, lone: true }); return [{ think: () => { const i = a.think(), c = g.cargo?.root.body.worldCom(), p = g.players[0]; if (g.phase !== 'carry' || !c) return i; const at = g.lv.at(p.s, {}), bx = c.x - at.tx * 1.1, bz = c.z - at.tz * 1.1, back = (c.x - p.pos.x) * at.tx + (c.z - p.pos.z) * at.tz > 0.35, dx = back ? c.x - p.pos.x : bx - p.pos.x, dz = back ? c.z - p.pos.z : bz - p.pos.z, d = Math.hypot(dx, dz) || 1; return { ...NONE, x: dx / d, z: dz / d }; } }, { think: () => NONE }]; }, // 잡지 않고 몸으로 민다
   newbie: (g, o) => [{ think: () => { const p = g.players[0], q = g.phase === 'ready' ? new Bot(g, 0, o).think() : NONE; void p; return q; } }, new Buddy(g, 1, o)], // 사람은 레버만 당기고 신입만 남는다
 };
