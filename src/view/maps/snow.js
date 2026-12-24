@@ -21,7 +21,7 @@ const outside = (x, z, r) => { const dx = Math.max(r[0] - x, 0, x - r[1]), dz = 
 const lip = (d) => (d <= 0 ? 0 : d < 0.22 ? 0.22 - Math.sqrt(0.0484 - d * d) : 0.22 + (d - 0.22) * 5.5);
 const iceY = (z) => L.ice.y0 + (L.ice.y1 - L.ice.y0) * (z - L.ice.z0) / (L.ice.z1 - L.ice.z0);
 const FLOORS = [
-  { r: [L.top.x0, L.top.x1, L.top.z0, -0.1], y: () => 12 }, { r: [L.basin.x0, L.basin.x1, L.basin.z0, L.basin.z1], y: () => 7.8 },
+  { r: [L.top.x0, L.top.x1, L.top.z0, -0.32], y: () => 12 }, { r: [L.basin.x0, L.basin.x1, L.basin.z0, L.basin.z1], y: () => 7.8 },
   { r: [L.road.x0 - 0.1, L.road.x1, Z - L.road.hw, Z + L.road.hw], y: (x) => mix(7.8, 8.6, clamp((x - 5.5) / 16, 0, 1)), alongX: 1 }, { r: [L.ridge.x0, L.ridge.x1 + 0.2, Z - L.ridge.hw, Z + L.ridge.hw], y: () => 8.6, alongX: 1 },
 ];
 const ICE_R = [L.ice.x0, L.ice.x1, L.ice.z0, L.ice.z1];
