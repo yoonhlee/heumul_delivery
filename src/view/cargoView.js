@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three.module.js';
 import { cargoShape } from './cargoShapes.js';
 import { cargoMaterial, glassMaterial, NSEED } from './materials.js';
+import { CARGO } from '../sim/cargo.js';
 
 const V = (...a) => new T.Vector3(...a), _v = V(), _q = new T.Quaternion(), _m = new T.Matrix4(), _m2 = new T.Matrix4(), ONE = V(1, 1, 1);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -23,7 +24,7 @@ export class CargoView {
     if (sh.fur) { const N = stage.furN ?? 16; sh.fur.instanceCount = N; this.furMat = cargoMaterial({ inner: sh.inner, kind: sh.kind, fur: N, furF: sh.furF, u: this.u, msaa: stage.o?.msaa > 0 }); this.fur = new T.SkinnedMesh(sh.fur, this.furMat); this.fur.bindMode = 'detached'; this.fur.bind(this.mesh.skeleton, new T.Matrix4()); this.fur.matrixAutoUpdate = false; this.fur.frustumCulled = false; this.group.add(this.fur); }
     this.mesh.frustumCulled = false; this.mesh.userData.depthMat = mat.userData.depth; this.group.add(this.mesh); this.casters = [this.mesh]; if (sh.glass) this.mesh.renderOrder = 20;
     this.doors = (sh.doors || []).map((g) => { const m = new T.Mesh(g, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; m.userData.depthMat = mat.userData.depth; this.group.add(m); this.casters.push(m); return m; });
-    this.eyeMat = cargoMaterial({ eye: true }); this.eyeMat.userData.u.uDef = this.u.uDef; this.eyeMat.uniforms.uDef = this.u.uDef; this.eyeMat.uniforms.uDefO = this.u.uDefO; this.eyeMat.uniforms.uOff = this.u.uOff;
+    this.eyeMat = cargoMaterial({ eye: true }); this.eyeMat.userData.u.uDef = this.u.uDef; this.eyeMat.uniforms.uDef = this.u.uDef; this.eyeMat.uniforms.uDefO = this.u.uDefO; this.eyeMat.uniforms.uOff = this.u.uOff; this.eyeMat.uniforms.uBend = this.u.uBend;
     this.eyes = sh.eyes.map((e) => { const m = new T.Mesh(e.geo, this.eyeMat); m.matrixAutoUpdate = false; m.frustumCulled = false; m.userData.e = e; this.group.add(m); return m; });
     const k = clamp((combo.s - 0.5) / 2, 0, 1), a = combo.adj.id, u = this.u; this.k = k;
     if (a === 'slippery') u.uWet.value = 0.55 + 0.45 * k; if (a === 'floaty') u.uPuff.value = 0.5 + 0.7 * k; if (a === 'heavy') u.uIron.value = 0.4 + 0.6 * k; if (a === 'fragile') u.uFrag.value = 0.55 + 0.45 * k; if (a === 'bouncy') u.uJel.value = 0.4 + 0.45 * k;
@@ -35,7 +36,7 @@ export class CargoView {
   setHp(hp, pos) { this.crackT = crackOf(hp); if (pos) { this.u.uFlashP.value.copy(pos); this.flash = 1; } }
   tick(body, dt) {
     body.parts.forEach((p, i) => { const a = this.prev[i], b = this.cur[i], t = p.body.translation(), r = p.body.rotation(); if (this.fresh) { a.p.set(t.x, t.y, t.z); a.q.set(r.x, r.y, r.z, r.w); } else { a.p.copy(b.p); a.q.copy(b.q); } b.p.set(t.x, t.y, t.z); b.q.set(r.x, r.y, r.z, r.w); });
-    this.pa = this.ca; this.ca = body.doors.map((d) => d.side * d.a); if (this.fresh) this.pa = this.ca; this.fresh = false; this.psq = this.sq; this.sq = body.squash; this.pjig = this.jig;
+    this.pa = this.ca; this.ca = body.doors.map((d) => d.side * d.a); if (this.fresh) this.pa = this.ca; this.fresh = false; this.psq = this.sq; this.sq = body.squash; this.pjig = this.jig; { const S = body.slosh; this.pb = this.cb || [0, 0]; const H = CARGO[this.id].height, k = 1.15 / (H * H); this.cb = this.combo.adj.id === 'bouncy' ? [S.x * k, S.z * k] : [0, 0]; }
     const bouncy = this.combo.adj.id === 'bouncy', w = bouncy ? 15 - 3 * this.k : 27, z = bouncy ? 0.09 : 0.24; this.jigV += (-w * w * this.jig - 2 * z * w * this.jigV) * dt; this.jig = clamp(this.jig + this.jigV * dt, -0.3, 0.3); this.rip *= bouncy ? 0.975 : 0.9;
     this.crack += (this.crackT - this.crack) * 0.35; this.flash *= 0.9; this.t = (this.t || 0) + dt;
   }
@@ -46,8 +47,10 @@ export class CargoView {
     for (const m of this.eyes) { const e = m.userData.e; m.matrix.copy(M[e.bone]).multiply(_m.compose(_v.set(...e.at), _q.identity(), e.s ? V(...e.s) : ONE)); m.matrixWorldNeedsUpdate = true; }
     // 찌부/출렁: 월드에서 바닥을 기준으로 누르고 부피만큼 옆으로 퍼진다
     const sq = this.psq + (this.sq - this.psq) * al, jg = this.pjig + (this.jig - this.pjig) * al, u = this.u; const up = _v.set(0, 1, 0).applyQuaternion(_q.copy(this.prev[0].q).slerp(this.cur[0].q, al)); const s1 = 1 - 0.2 * sq; const D = u.uDef.value.identity().elements; const ap = (n, s) => { const t = 1 / Math.sqrt(s), k = s - t, A = [t + k * n.x * n.x, k * n.x * n.y, k * n.x * n.z, k * n.y * n.x, t + k * n.y * n.y, k * n.y * n.z, k * n.z * n.x, k * n.z * n.y, t + k * n.z * n.z]; const B = D.slice(); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) D[c * 3 + r] = A[r] * B[c * 3] + A[3 + r] * B[c * 3 + 1] + A[6 + r] * B[c * 3 + 2]; }; ap(up, s1); ap(this.jd, 1 + clamp(jg, -0.28, 0.28));
-    u.uDefO.value.setFromMatrixPosition(M[0]); u.uCrack.value = this.crack; u.uFlash.value = this.flash; u.uRip.value = this.rip * (this.combo.adj.id === 'bouncy' ? 1 : 0.15); u.uRipT.value = this.t || 0;
+    if (this.cb) u.uBend.value.set(this.pb[0] + (this.cb[0] - this.pb[0]) * al, this.pb[1] + (this.cb[1] - this.pb[1]) * al); u.uDefO.value.setFromMatrixPosition(M[0]); u.uCrack.value = this.crack; u.uFlash.value = this.flash; u.uRip.value = this.rip * (this.combo.adj.id === 'bouncy' ? 1 : 0.15); u.uRipT.value = this.t || 0;
   }
+  // 물건에 감긴 끈도 물건이 찌부러지는 대로 따라간다
+  squish(p) { const u = this.u, o = u.uDefO.value, b = u.uBend.value, h = Math.max(0, p.y - o.y); p.sub(o).applyMatrix3(u.uDef.value).add(o); p.x += b.x * h * h; p.z += b.y * h * h; return p; }
   topY() { return this.cur.length ? this.cur.reduce((m, c) => Math.max(m, c.p.y), -1e9) : 0; }
   dispose() { this.scene.remove(this.group); this.mesh.skeleton?.dispose(); this.mat.userData.depth?.dispose(); this.mat.dispose(); this.furMat?.dispose(); this.eyeMat.dispose(); }
 

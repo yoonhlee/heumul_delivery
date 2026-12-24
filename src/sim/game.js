@@ -317,7 +317,7 @@ export class Game {
       const d = Math.hypot(p.pos.x - LEVER.x, p.pos.z - LEVER.z); p.nearLever = d < 2.5;
       if (p.nearLever && p.input.grab && t > 0.25) { p.leverHold = true; this.pullLever(this.forced); }
     } else if (this.phase === 'spin') {
-      for (let i = 0; i < 3; i++) if (this._reel === i && t >= 1.15 + i * 0.75) { this._reel++; this.emit({ t: 'reel', i, combo: this.combo }); }
+      for (let i = 0; i < 3; i++) if (this._reel === i && t >= 1.15 + i * 0.75) { this._reel++; if (i === 1) this._equip(); this.emit({ t: 'reel', i, combo: this.combo }); }
       if (t > 0.6) for (const p of this.players) p.leverHold = false;
       if (t >= 2.95) this._reveal();
     } else if (this.phase === 'reveal') {

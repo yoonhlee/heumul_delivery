@@ -81,7 +81,7 @@ export const RIM = 0.42; // 이만큼 쏠리면 쟁반 밖으로 튀어 오른�
 export function stepSlosh(game, dt) {
   const cg = game.cargo, S = cg.slosh, L = cg.law, H = game.players.filter((p) => p.grips); let ax = 0, az = 0;
   if (H.length && game.phase === 'carry') { for (const p of H) { p._sx = (p._sx ?? p.vel.x) + (p.vel.x - (p._sx ?? p.vel.x)) * Math.min(1, dt * 16); p._sz = (p._sz ?? p.vel.z) + (p.vel.z - (p._sz ?? p.vel.z)) * Math.min(1, dt * 16); ax += (p.vel.x - p._sx) * 16 / H.length; az += (p.vel.z - p._sz) * 16 / H.length; } } else for (const p of game.players) p._sx = p._sz = undefined;
-  const w = L.slW, c = 2 * L.slZ * w, a = Math.hypot(ax, az), lim = a > 30 ? 30 / a : 1, G = L.slG * (H.length > 1 ? 0.85 : 1) * (cg.slK = H.length ? Math.min(1, (cg.slK ?? 0) + dt * 0.9) : 0.2); // 막 받은 직후에는 두 손으로 다독인다
+  const w = L.slW, c = 2 * L.slZ * w, a = Math.hypot(ax, az), lim = a > 30 ? 30 / a : 1, G = L.slG * (H.length > 1 ? 0.85 : 1) * (cg.slK = H.length ? Math.min(1, (cg.slK ?? 0) + dt * 0.7) : 0.2); // 막 받은 직후에는 두 손으로 다독인다
   S.vx += (-w * w * S.x - c * S.vx - ax * lim * G) * dt; S.vz += (-w * w * S.z - c * S.vz - az * lim * G) * dt; S.x += S.vx * dt; S.z += S.vz * dt;
   S.vy += (-w * w * 2.2 * S.y - c * 1.4 * S.vy) * dt; S.y += S.vy * dt; // 걸음마다 위아래로도 통통
   const m = Math.hypot(S.x, S.z); game.tip = m / RIM;
@@ -94,11 +94,11 @@ export function stepSlosh(game, dt) {
 }
 // 튀어 오른 물건 밑에 쟁반을 대서 받는다
 export function scoop(p, game) {
-  const cg = game.cargo, c = cg.center(_a), v = cg.root.body.linvel(); if (v.y > 0.6) return false;
+  const cg = game.cargo, c = cg.center(_a), v = cg.root.body.linvel(); if (v.y > (cg.tossT > 0 ? -0.7 : 0.6)) return false; // 정점을 지나 떨어질 때 받는다
   _f.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)); const feet = p.pos.y - (P.half + P.r + P.ride), low = cg.lowY(), ext = cg.extent(_f), dx = c.x - p.pos.x - _f.x * 0.7, dz = c.z - p.pos.z - _f.z * 0.7;
   if (Math.hypot(dx, dz) > 0.75 + ext || low > feet + 1.25 || low < feet - 0.4) return false;
   if (Math.hypot(c.x - p.pos.x, c.z - p.pos.z) > 0.3) p.yaw = Math.atan2(c.x - p.pos.x, c.z - p.pos.z);
   const air = low > feet + 0.12; if (!p.clutch(game, 1.1)) return false;
   for (const b of cg.parts) { const q = b.body.linvel(); b.body.setLinvel({ x: q.x * 0.5, y: Math.max(q.y * 0.25, -1), z: q.z * 0.5 }, true); }
-  if (air) { cg.slosh.vy = -1.2; game.emit({ t: 'trayCatch', p: p.idx, pos: cg.center(V()) }); } cg.tossT = 0; cg.calm = 0.35; return true;
+  if (air) { const S = cg.slosh; S.x *= 0.22; S.z *= 0.22; S.vx = S.vz = 0; S.vy = -1.2; /* 가운데로 앉힌다 */ game.emit({ t: 'trayCatch', p: p.idx, pos: cg.center(V()) }); } cg.tossT = 0; cg.calm = 0.35; return true;
 }

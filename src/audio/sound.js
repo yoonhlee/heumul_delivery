@@ -1,7 +1,7 @@
 // 소리 담당. 파일은 전부 assets/sound/이름.mp3 이고, 같은 이름으로 덮어쓰면 그대로 바뀐다.
 // (예: 진짜 비명을 녹음하면 scream0.mp3 = 1번 사람, scream1.mp3 = 2번 사람)
-const one = ['jump', 'land', 'grab', 'splat', 'stretch', 'pop', 'slap', 'hit_porc', 'hit_soft', 'hit_metal', 'hit_wet', 'hit_glass', 'crack', 'shatter', 'boing', 'flop', 'flopwind', 'creak', 'doorslam', 'gatewarn', 'gateslam', 'splash', 'lever', 'reeltick', 'lightsout', 'gold', 'print', 'tear', 'seal', 'doorbell', 'fanfare', 'dooropen', 'respawn', 'ui', 'bonk', 'birds', 'sea', 'music', 'music_snow', 'music_neon', 'music_canyon', 'amb_snow', 'amb_neon', 'amb_canyon', 'hawk', 'gustwarn', 'gust', 'snowball', 'scooter', 'horn', 'whoosh', 'swinghit', 'stompwarn', 'stomp', 'sandwarn', 'sand', 'crackle', 'crumble', 'stoneback', 'spun', 'bell', 'ride', 'clunk', 'flat', 'unflat', 'rescue'];
-const many = { step: 4, shard: 4, reel: 3, stamp: 3, pad: 3, gasp: 2, scream: 2, oof: 2, strain: 2, yay: 2 };
+const one = ['equip', 'swish', 'netcatch', 'whirl', 'cinch', 'cupon', 'cupoff', 'plop', 'setdown', 'toss', 'trayding', 'untie', 'jump', 'land', 'grab', 'splat', 'stretch', 'pop', 'slap', 'hit_porc', 'hit_soft', 'hit_metal', 'hit_wet', 'hit_glass', 'crack', 'shatter', 'boing', 'flop', 'flopwind', 'creak', 'doorslam', 'gatewarn', 'gateslam', 'splash', 'lever', 'reeltick', 'lightsout', 'gold', 'print', 'tear', 'seal', 'doorbell', 'fanfare', 'dooropen', 'respawn', 'ui', 'bonk', 'birds', 'sea', 'music', 'music_snow', 'music_neon', 'music_canyon', 'amb_snow', 'amb_neon', 'amb_canyon', 'hawk', 'gustwarn', 'gust', 'snowball', 'scooter', 'horn', 'whoosh', 'swinghit', 'stompwarn', 'stomp', 'sandwarn', 'sand', 'crackle', 'crumble', 'stoneback', 'spun', 'bell', 'ride', 'clunk', 'flat', 'unflat', 'rescue'];
+const many = { bub: 3, strap: 2, pant: 2, step: 4, shard: 4, reel: 3, stamp: 3, pad: 3, gasp: 2, scream: 2, oof: 2, strain: 2, yay: 2 };
 const words = ['slightly', 'quite', 'vigorously', 'very', 'crazy', 'fragile', 'slippery', 'flopping', 'floaty', 'heavy', 'bouncy', 'giraffe', 'cake', 'sloth', 'fridge', 'fish', 'glass'];
 export const SOUND_NAMES = [...one, ...Object.entries(many).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + i)), ...words.map((w) => 'say_' + w)];
 const BASE = new URL('../../assets/sound/', import.meta.url).href;
@@ -11,6 +11,8 @@ const LOOP = { stretch: [0.08, 1.0], sea: [0.12, 20], music: [0.25, 60], music_s
 const PLACE = { hill: ['music', 1, 'sea', 1, 'birds'], snow: ['music_snow', 0.86, 'amb_snow', 0.75, null], neon: ['music_neon', 0.8, 'amb_neon', 0.5, null], canyon: ['music_canyon', 0.86, 'amb_canyon', 0.72, 'hawk'] };
 const HIT = { giraffe: 'hit_porc', sloth: 'hit_porc', cake: 'hit_soft', fridge: 'hit_metal', fish: 'hit_wet', glass: 'hit_glass' };
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), R = (a, b) => a + (b - a) * Math.random(), any = (k) => k + ((Math.random() * many[k]) | 0);
+
+const heft = (g) => cl((g.cargo?.law?.r || 1) ** -0.22, 0.72, 1.3);
 
 export class Sound {
   constructor(place) { this.muted = false; this.raw = new Map(); this.buf = new Map(); this.ctx = null; this.slow = 1; this.mode = null; this.tick = 0; this.last = {}; this.duckV = 1; this.sayT = 0; this.log = null; this.birdT = 6; this.pos = { x: 0, y: 0, z: 0 }; this.place = PLACE[place] ? place : 'hill'; this.load(); }
@@ -91,6 +93,21 @@ export class Sound {
       case 'splash': S.shot('splash', { g: 1 }); S.shot('birds', { g: 0.8, d: 2.1, v: true }); break;
       case 'success': S.scene('success'); S.shot('pad2', { g: 0.7 }); S.shot('dooropen', { g: 0.8, d: 0.05 }); S.shot('doorbell', { g: 0.75, d: 0.12 }); g.players.forEach((q, i) => S.shot('yay' + (q.idx % 2), { g: 0.5, d: 0.45 + i * 0.06, v: true })); S.shot('fanfare', { g: 0.8, d: 0.72 });  break;
       case 'receipt': S.scene('receipt'); break;
+      // 배달 도구. 무거운 물건일수록 낮게 울린다
+      case 'equip': S.shot('equip', { g: 0.55, d: 0.16 }); break;
+      case 'cast': S.shot(e.tool === 'net' ? 'swish' : 'whirl', { g: e.tool === 'net' ? 0.6 * a.k : 0.7 * a.k, r: e.tool === 'net' ? R(0.94, 1.06) : 1.25, p: a.p }); break;
+      case 'castMiss': if (e.tool === 'lasso') S.shot('slap', { g: 0.32 * a.k, r: 0.7, d: 0.1, p: a.p }); break;
+      case 'hook': S.shot(e.tool === 'net' ? 'netcatch' : 'cinch', { g: 0.85 * a.k, r: heft(g) * R(0.96, 1.04), p: a.p }); break;
+      case 'untie': S.shot('untie', { g: 0.7 * a.k, r: heft(g), p: a.p }); break;
+      case 'cupOff': S.shot('cupoff', { g: 0.8 * a.k, r: (e.side > 0 ? 1 : 1.16) * R(0.95, 1.06), p: a.p }); break;
+      case 'cupOn': S.shot('cupon', { g: 0.6 * a.k, r: (e.side > 0 ? 1 : 1.12) * R(0.95, 1.05), p: a.p }); break;
+      case 'spent': S.last['vo' + e.p] = -9; vo('pant', e.p, { g: 0.7 }); break;
+      case 'plop': S.shot('plop', { g: 0.75 * a.k, p: a.p }); break;
+      case 'setDown': S.shot('setdown', { g: 0.7 * a.k, r: heft(g), p: a.p }); break;
+      case 'toss': S.shot('toss', { g: 0.75 * a.k, r: heft(g) * R(0.95, 1.05), p: a.p }); break;
+      case 'trayCatch': S.shot('trayding', { g: 0.7 * a.k, r: heft(g) * R(0.96, 1.04), p: a.p }); break;
+      case 'bubble': { const n = Math.min(7, e.n || 1); for (let i = 0; i < n; i++) S.shot(any('bub'), { g: 0.5 * a.k * R(0.6, 1), r: R(0.88, 1.2), d: i * R(0.018, 0.05), p: a.p }); break; }
+      case 'bubbleOut': S.shot('pop', { g: 0.5 * a.k, r: 0.8, p: a.p }); break;
       // 새 맵의 장애물: 멀리 있는 것은 들리지 않게, 다가갈수록 크게
       case 'windWarn': S.shot('gustwarn', { g: 0.75 * S.hz(g, 'wind') }); break;
       case 'windOn': S.shot('gust', { g: 0.85 * S.hz(g, 'wind'), r: 2.6 / Math.max(1.6, (e.dur || 2) + 0.7) }); break;
@@ -129,6 +146,9 @@ export class Sound {
     this.clock = (this.clock || 0) + dt; this.slow = slow; this.cam = world?.stage?.cam || this.cam; const c = this.ctx; this.sayT -= dt;
     // 릴 도는 소리: 뒤로 갈수록 느려진다
     if (this.spin) { this.spinT -= dt; if (this.spinT <= 0) { const k = cl((game.phaseT || 0) / 2.6); this.spinT = 0.045 + 0.075 * k * k; this.shot('reeltick', { g: 0.3, r: R(0.94, 1.06) * (1 - 0.15 * k) }); } }
+    if (game.phase === 'carry' && this.mode === 'carry') for (const c of world?.chars || []) { const tl = c.tool, p = game.players.find((q) => q.idx === c.idx); if (!tl || !p) continue; const a = this.at(p.pos);
+      if (tl.spinning > 0.3) { const n = Math.floor(tl.spinA / 6.2832); if (n !== c._wn) { c._wn = n; this.shot('whirl', { g: 0.34 * a.k * tl.spinning, r: 0.92 + 0.3 * tl.spinning, p: a.p }); } }
+      if (p.tool?.id === 'strap' && p.grips) { const f = Math.floor(p.stepPhase); if (f !== c._sf) { c._sf = f; if (p.wish > 0.2 && this.gate('sc' + c.idx, 0.42)) this.shot('strap' + (f & 1), { g: 0.34 * a.k, r: heft(game) * R(0.92, 1.08), p: a.p }); } if (p.tool.sta < 0.3 && this.gate('pn' + c.idx, 1.5)) this.shot('pant' + (c.idx % 2), { g: 0.4, r: R(0.95, 1.06), v: true }); } }
     let st = 0; if (game.phase === 'carry' && this.mode !== 'title') for (const p of game.players) { if (p.grips) st = Math.max(st, p.stretch); const w = p.grips && p.stretch > 0.72; if (w && !p._str && this.gate('st' + p.idx, 2.2)) this.shot('strain' + (p.idx % 2), { g: 0.42, r: R(0.95, 1.08), v: true }); p._str = w; }
     if (game.phase === 'carry' && this.mode === 'carry') { this.birdT -= dt; if (this.birdT < 0) { this.birdT = R(11, 24); const n = PLACE[this.place][4]; if (n) this.shot(n, { g: R(0.1, 0.2), r: R(0.9, 1.1), p: R(-0.7, 0.7) }); } }
     if (!c || c.state !== 'running') return; const t = c.currentTime, inside = game.phase === 'ready' || game.phase === 'spin' || game.phase === 'reveal';

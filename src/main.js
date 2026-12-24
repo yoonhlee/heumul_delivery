@@ -12,6 +12,11 @@ import { Sound } from './audio/sound.js';
 
 const q = new URLSearchParams(location.search), $ = (s) => document.querySelector(s);
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('hm.' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('hm.' + k, JSON.stringify(v)); } catch { /* 저장 못 해도 게임은 된다 */ } } };
+// 도구마다 [잡기 전, 잡은 뒤]
+const TOOL_HINT = {
+  net: ['{K} 꾹 눌러 잠자리채로 덮쳐요', '손을 떼면 하늘로 날아가요'], lasso: ['{K} 꾹 눌러 올가미를 던져요', '팔딱 튈 때는 잠깐 버텨요'], plunger: ['{K} 꾹 눌러 뚫어뻥을 붙여요', '뽁 떨어지면 잠깐 천천히 걸어요'],
+  strap: ['{K} 꾹 눌러 멜빵을 걸어요', '힘이 빠지면 멈춰서 쉬어요'], tray: ['{K} 꾹 눌러 쟁반에 받쳐요', '출렁이면 살살 걸어요'], gloves: ['{K} 꾹 눌러 뽁뽁이 장갑으로 안아요', '알이 다 터지기 전에 배달해요'],
+};
 const isTouch = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches;
 
 class App {
@@ -53,15 +58,23 @@ class App {
       this.world.event(e, (n, o) => play && this.snd.play(n, o)); if (this.scene === 'title') { if (e.t === 'reveal') { /* 조용히 */ } continue; }
       this.snd.event(e, g);
       if (e.t === 'reveal') { ui.clearStamp(); const c = e.combo, d = c.rare ? 620 : 60; [c.adv, c.adj, c.noun].forEach((w, i) => ui.after(d + i * 230, () => { ui.stampWord(i, w.ko, c.rare); this.world.rig.shake(0.3); this.snd.play('stamp', { i, rare: c.rare }); })); ui.after(d + 520, () => this.snd.announce(c)); ui.after(1700 + (c.rare ? 260 : 0), () => { ui.stampOut(); this.nameC = c; }); ui.say(''); }
-      if (e.t === 'go') this.goT = 0; if (e.t === 'grab') this.grabbed = true;
+      if (e.t === 'go') { this.goT = 0; this.grabbed = this.tipDone = false; this.tipHold = 0; this.tipNow = ''; } if (e.t === 'grab' || e.t === 'hook') this.grabbed = true;
+      if (!this.bots) { const n = this.rec.seenTip ||= {}, once = (k, t, m = 2) => { if ((n[k] || 0) < m) { n[k] = (n[k] || 0) + 1; this.tip(t); store.set('rec', this.rec); } }; if (e.t === 'castMiss' && e.tap) once('tap', '꾹 누르고 있어야 걸려요'); if (e.t === 'toss') once('toss', '떨어지는 자리에서 받아요'); if (e.t === 'spent') once('spent', '멈춰 서면 힘이 돌아와요'); if (e.t === 'cupOff') once('cup', '하나 떨어졌어요! 잠깐 천천히'); }
       if (e.t === 'fail') { ui.setHp(g.hp, false); if (e.kind === 'fall' || e.kind === 'ascend') { this.slow = 0.32; this.slowT = 1.0; } if (e.kind === 'break') { this.slow = 0.45; this.slowT = 0.35; } }
       if (e.t === 'success') { ui.setHp(g.hp, false); { const k = `${g.lv.id}/${g.diff.id}`, r = this.rec.m[k] ||= { n: 0, best: 0, s: 0, t: 599 }; r.n++; r.best = Math.max(r.best, g.best); r.s = Math.max(r.s, e.stars ?? g.result?.stars ?? 1); r.t = Math.min(r.t, g.runTime); store.set('rec', this.rec); } this.world.board.set(g.streak, g.best); }
       if (e.t === 'receipt') { this.rec.no++; this.rec.seen = true; store.set('rec', this.rec); this.rcpT = 0; const pad = this.input.last === 'pad', tch = this.input.touch.on; const rnd = Math.random; ui.setName(null); this.nameC = null; ui.receipt(e.result, this.names, this.rec.no, rnd, (k) => this.snd.play(k > 1 ? 'seal' : 'print', { k }), tch ? ['', '', ''] : pad ? ['A', 'Y', 'B'] : ['점프', '잡기', 'Esc']); }
     }
   }
-  hints() { this.touchUI(); const g = this.game, ui = this.ui, tch = this.input.touch.on, pad = this.input.last === 'pad'; let h = ''; if (this.first && g.phase === 'ready' && g.phaseT > 1.2) { const p = g.players[g.puller], k = tch ? '잡기 단추' : pad ? 'X 단추' : p.idx ? '/ 키' : 'F 키'; h = p.nearLever ? `${k}로 레버를 당겨요` : `${g.nPlayers > 1 ? this.names[p.idx] + ', ' : ''}오른쪽 레버로 가요`; } else if (this.first && g.phase === 'carry' && !this.grabbed && g.phaseT > 1.5) h = tch ? '물건에 다가가 잡기를 꾹 눌러요' : '물건에 다가가 잡기 키를 꾹 눌러요'; ui.say(h); ui.giving(g.phase === 'carry' ? (g.giveUp / 2 || (g.players.some((p) => p.input.giveup) ? 0.03 : 0)) : 0, g.players.every((p) => p.input.giveup)); }
+  // 도구마다 딱 한 줄. 손에 익을 때까지(도구마다 두 판)만 보여 준다
+  toolHint(g, tch) {
+    const id = g.players[0]?.tool?.id, H = TOOL_HINT[id]; if (!H) return ''; if (g.phase === 'spin' || g.phase === 'reveal') { this.tipT = 0; return ''; } if (g.phase !== 'carry') return ''; const n = this.rec.tool?.[id] || 0, K = tch ? '잡기를' : '잡기 키를', held = g.players.some((p) => p.grips); if (this.tipNow) { this.tipT -= this.fdt; if (this.tipT > 0) return this.tipNow; this.tipNow = ''; }
+    if (n >= 2) return ''; if (!held && !this.grabbed) return g.phaseT > 0.9 ? H[0].replace('{K}', K) : ''; if (held && !this.tipDone) { this.tipHold = (this.tipHold || 0) + this.fdt; if (this.tipHold > 1.2) { if (this.tipHold > 5.2) { this.tipDone = true; (this.rec.tool ||= {})[id] = n + 1; store.set('rec', this.rec); } return H[1]; } } return '';
+  }
+  tip(t, sec = 2.4) { this.tipNow = t; this.tipT = sec; }
+  hints() { this.touchUI(); const g = this.game, ui = this.ui, tch = this.input.touch.on, pad = this.input.last === 'pad'; let h = ''; if (this.first && g.phase === 'ready' && g.phaseT > 1.2) { const p = g.players[g.puller], k = tch ? '잡기 단추' : pad ? 'X 단추' : p.idx ? '/ 키' : 'F 키'; h = p.nearLever ? `${k}로 레버를 당겨요` : `${g.nPlayers > 1 ? this.names[p.idx] + ', ' : ''}오른쪽 레버로 가요`; } else h = this.toolHint(g, tch); ui.say(h); ui.giving(g.phase === 'carry' ? (g.giveUp / 2 || (g.players.some((p) => p.input.giveup) ? 0.03 : 0)) : 0, g.players.every((p) => p.input.giveup)); }
 
   frame(rdt) {
+    this.fdt = rdt;
     const g = this.game, inp = this.input, ui = this.ui; if (this.loading) { inp.end(); return; } if (this.scene === 'title' && !this.swapping) { const p = inp.padNav(rdt); if (p === 'ok') { const a = document.activeElement; if (a?.closest?.('.nav') && !a.classList.contains('stamp') && !a.classList.contains('heat')) a.click(); else ui.nav(0, 1); } else if (p) ui.nav(...p); } if (inp.hit('Escape')) { if (this.scene === 'play') { if (g.phase === 'receipt') { if (this.rcpT > 0.9) this.toTitle(); } else this.pause(!this.paused); } } if (inp.hit('KeyM')) { this.snd.toggle(); $('#bSnd').classList.toggle('off', this.snd.muted); }
     if (this.paused) { inp.end(); return; }
     this.cornerT = (this.cornerT ?? 0) - rdt; if (this.cornerT < 0) ui.corner.classList.remove('on'); ui.update(rdt); this.water += rdt * (0.35 + 0.65 * this.slow);

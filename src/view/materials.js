@@ -128,7 +128,7 @@ attribute vec3 bind;
 attribute vec4 fur; varying vec3 vOn; varying vec2 vF; // fur = 빗질 방향(xyz), 털 길이(w)
 #endif
 #ifdef WOB
-uniform mat3 uDef; uniform vec3 uDefO, uOff; uniform float uRip, uRipT;
+uniform mat3 uDef; uniform vec3 uDefO, uOff; uniform vec2 uBend; uniform float uRip, uRipT;
 #endif
 #if defined(USE_SKINNING) && defined(DQ)
 // 이중 사원수로 살을 붙인다: 비틀려도 굵기가 줄지 않는다
@@ -162,6 +162,7 @@ void main(){
   vec4 w = modelMatrix * vec4(transformed, 1.0); vec3 n = normalize(mat3(modelMatrix) * objectNormal);
 #ifdef WOB
   vec3 d = w.xyz - uDefO; w.xyz = uDefO + uDef * d; n = normalize(transpose(inverse(uDef)) * n);
+  { float h = max(0.0, w.y - uDefO.y); w.xz += uBend * h * h; n.y -= dot(n.xz, uBend) * 2.0 * h; n = normalize(n); } // 밑동은 쟁반에 붙은 채 위로 갈수록 크게 휘청인다
   if (uRip > 0.001) { float a = sin(position.y * 5.0 - uRipT * 11.0) + 0.7 * sin(position.x * 6.0 + position.z * 5.0 + uRipT * 13.0); w.xyz += n * a * uRip; }
   w.xyz += uOff;
 #endif
@@ -180,7 +181,7 @@ vec3 ambAt(vec3 p, vec3 n){ float ins = insideWh(p); vec3 a = hemi(n) * mix(0.92
 
 // ── 젤리 몸 ─────────────────────────────────────────────
 export function jellyMaterial(color, o = {}) {
-  const uniforms = { uR: { value: o.arm ? 0.085 : 0.31 }, uCol: { value: new T.Color(color) }, uHit: { value: 0 }, uFace: { value: new T.Vector4(0, 0, 0, 1) }, uYaw: { value: 0 }, uDef: { value: new T.Matrix3() }, uDefO: { value: new T.Vector3() }, uOff: { value: new T.Vector3() }, uRip: { value: 0 }, uRipT: { value: 0 } };
+  const uniforms = { uR: { value: o.arm ? 0.085 : 0.31 }, uCol: { value: new T.Color(color) }, uHit: { value: 0 }, uFace: { value: new T.Vector4(0, 0, 0, 1) }, uYaw: { value: 0 }, uDef: { value: new T.Matrix3() }, uDefO: { value: new T.Vector3() }, uOff: { value: new T.Vector3() }, uBend: { value: new T.Vector2() }, uRip: { value: 0 }, uRipT: { value: 0 } };
   const m = mk({ uniforms, defines: o.face ? { FACE: 1, WOB: 1 } : { WOB: 1 }, vertexShader: DYN_V, fragmentShader: COMMON + AMB + /* glsl */`
     varying vec3 vP, vN, vC, vO; varying float vM; uniform vec3 uCol; uniform float uHit, uYaw, uR, uPz, uJrOn; uniform vec4 uFace; uniform sampler2D uJr;
     float seg2(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; return length(pa - ba * sat(dot(pa, ba) / dot(ba, ba))); }
@@ -270,7 +271,7 @@ void paintKind(vec3 q, float m, vec3 N, inout vec3 alb, inout float rough){
 `;
 export function cargoMaterial(o = {}) {
   const uniforms = o.u || {
-    uDef: { value: new T.Matrix3() }, uDefO: { value: new T.Vector3() }, uOff: { value: new T.Vector3() }, uRip: { value: 0 }, uRipT: { value: 0 },
+    uDef: { value: new T.Matrix3() }, uDefO: { value: new T.Vector3() }, uOff: { value: new T.Vector3() }, uBend: { value: new T.Vector2() }, uRip: { value: 0 }, uRipT: { value: 0 },
     uSeed: { value: Array.from({ length: NSEED }, () => new T.Vector3(0, -99, 0)) }, uCrack: { value: 0 }, uGone: { value: new Float32Array(NSEED) },
     uWet: { value: 0 }, uGlow: { value: 0 }, uTint: { value: new T.Color(1, 1, 1) }, uIron: { value: 0 }, uFrag: { value: 0 }, uPuff: { value: 0 }, uJel: { value: 0 }, uFlash: { value: 0 }, uFlashP: { value: new T.Vector3() }, uInner: { value: new T.Color(o.inner || '#f4efe6') },
   };
@@ -328,7 +329,7 @@ export function cargoMaterial(o = {}) {
 
 // 유리: 뒤 장면을 꺾어서 비춘다
 export function glassMaterial(refrTex) {
-  const uniforms = { uRefr: { value: refrTex }, uDef: { value: new T.Matrix3() }, uDefO: { value: new T.Vector3() }, uOff: { value: new T.Vector3() }, uRip: { value: 0 }, uRipT: { value: 0 }, uSeed: { value: Array.from({ length: NSEED }, () => new T.Vector3(0, -99, 0)) }, uCrack: { value: 0 }, uGone: { value: new Float32Array(NSEED) },
+  const uniforms = { uRefr: { value: refrTex }, uDef: { value: new T.Matrix3() }, uDefO: { value: new T.Vector3() }, uOff: { value: new T.Vector3() }, uBend: { value: new T.Vector2() }, uRip: { value: 0 }, uRipT: { value: 0 }, uSeed: { value: Array.from({ length: NSEED }, () => new T.Vector3(0, -99, 0)) }, uCrack: { value: 0 }, uGone: { value: new Float32Array(NSEED) },
     uWet: { value: 0 }, uGlow: { value: 0 }, uTint: { value: new T.Color(1, 1, 1) }, uIron: { value: 0 }, uFrag: { value: 0 }, uPuff: { value: 0 }, uJel: { value: 0 }, uFlash: { value: 0 }, uFlashP: { value: new T.Vector3() } };
   const m = mk({ defines: { WOB: 1, NS: NSEED }, uniforms, side: T.DoubleSide, transparent: true, depthWrite: true, vertexShader: DYN_V, fragmentShader: COMMON + AMB + /* glsl */`
     varying vec3 vP, vN, vC, vO; varying float vM; uniform sampler2D uRefr; uniform vec3 uSeed[NS]; uniform float uGone[NS]; uniform float uCrack, uWet, uGlow, uIron, uFrag, uPuff, uJel, uFlash; uniform vec3 uTint, uFlashP;
@@ -374,6 +375,21 @@ export function propMaterial(o = {}) {
     { float b = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (uFade < b * 0.98 + 0.01) discard; alpha = 1.0; }
 #endif
     vec3 N = normalize(vN), V = normalize(uEye - vP); if (!gl_FrontFacing) N = -N; vec3 alb = vC; float rough = vM, f0 = 0.04, em = 0.0; if (rough > 9.0) { em = rough - 9.0; rough = 0.5; }
+    vec3 F0 = vec3(f0);
+#ifdef METAL
+      if (rough < 0.0) { rough = -rough; F0 = alb; alb *= 0.04; } // 음수 거칠기 = 금속
+#endif
+#ifdef NET
+      { // 그물 천: 실 굵기만큼 가리고, 비스듬히 볼수록 촘촘해 보인다. 멀어서 실이 안 보이면 평균 농도로 흐린다
+        vec2 g = vU * float(NET), w = max(fwidth(g), vec2(1e-4)), d = abs(fract(g) - 0.5), t = vec2(0.13), k = clamp((d - (0.5 - t) + w * 0.5) / w, 0.0, 1.0); k = mix(k, t * 2.0, smoothstep(0.35, 0.9, w)); float cv = 1.0 - (1.0 - k.x) * (1.0 - k.y), nv0 = max(abs(dot(N, V)), 0.16); cv = 1.0 - pow(1.0 - cv * 0.93, 1.0 / nv0); alpha *= cv; if (alpha < 0.01) discard; }
+#endif
+#ifdef WEB
+      { // 나일론 띠: 가장자리 두 줄과 촘촘한 골
+        float e = abs(vU.x - 0.5) * 2.0, aa = fwidth(vU.x) * 2.0 + 1e-4; alb = mix(alb, vec3(0.045, 0.045, 0.05), smoothstep(0.60 - aa, 0.60 + aa, e) * (1.0 - smoothstep(0.80 - aa, 0.80 + aa, e))); float s = vU.y * 95.0, kk = 1.0 - smoothstep(0.25, 0.8, fwidth(s)); alb *= 1.0 - 0.24 * kk * (0.5 + 0.5 * sin(s * 6.2832)); }
+#endif
+#ifdef FILM
+      { float nv0 = abs(dot(N, V)); alpha *= mix(0.92, 0.42, smoothstep(0.1, 0.95, nv0)); }
+#endif
 #ifdef OSNOW
       snowObj(vO, N, V, alb, rough);
 #endif
@@ -395,7 +411,11 @@ export function propMaterial(o = {}) {
         alb *= mix(0.86, (0.42 + 0.66 * sqrt(max(0.0, 1.0 - q * q))) * (0.78 + 0.44 * fb), k); alb *= 0.86 + 0.28 * texture2D(uNoise, vP.xz * 0.35).r; N = normalize(N + t * q * 0.75 * k); }
 #endif
       float nl = sat(dot(N, uSunDir)), nv = max(dot(N, V), 1e-3); float sh = nl > 0.0 ? min(shadowS(vP, N, nl, gl_FragCoord.xy), shadowD(vP, N, nl, gl_FragCoord.xy, 0.02)) : 0.0;
-      vec3 c = alb * (ambAt(vP, N) * ssao() * blobs(vP, N).x + uSunCol * nl * (sh * 0.55 + (1.0 - sh) * step(uJA[0].y - 1.6, vP.y) * jellyLight(vP) * 0.30)) + sunSpec(N, V, max(rough, 0.09), vec3(f0)) * uSunCol * sh; if (rough < 0.6) c += skyRefl(reflect(-V, N), rough) * envBRDF(vec3(f0), rough, nv) * (0.35 + 0.65 * sat(N.y * 0.5 + 0.6));
+      vec3 c = alb * (ambAt(vP, N) * ssao() * blobs(vP, N).x + uSunCol * nl * (sh * 0.55 + (1.0 - sh) * step(uJA[0].y - 1.6, vP.y) * jellyLight(vP) * 0.30)) + sunSpec(N, V, max(rough, 0.09), F0) * uSunCol * sh;
+#ifdef METAL
+      if (F0.r > 0.05) { vec3 R = reflect(-V, N); c += mix(skyRefl(R, rough), ambAt(vP + R, R) * 0.85, insideWh(vP)) * envBRDF(F0, rough, nv) * mix(0.35, 1.0, sat(R.y * 0.6 + 0.6)) * ssao(); c += lampSpec(vP, N, V, max(rough, 0.12), 1.0) * F0; } else
+#endif
+      if (rough < 0.6) c += skyRefl(reflect(-V, N), rough) * envBRDF(F0, rough, nv) * (0.35 + 0.65 * sat(N.y * 0.5 + 0.6));
       gl_FragColor = vec4(fogged(c + lvSpec(vP, N, V, max(rough, 0.2)) + uAdd + alb * (uLit + em * 3.0), vP), alpha); }` });
   m.userData.u = uniforms; return m;
 }

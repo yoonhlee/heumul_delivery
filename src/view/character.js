@@ -54,6 +54,7 @@ export class CharacterView {
     this.face = { blink: 0, squint: 0, gasp: 0, look: [0, 0] }; this.blinkT = 1 + idx; this.fresh = true; this.t = 0; this.shock = 0; this.fl = { k: 0, v: 0, p: 0 };
   }
   get casters() { return [this.mesh, ...this.arms.map((a) => a.mesh)]; }
+  get toolCasters() { return this.tool ? this.tool.casters.filter((m) => m.visible) : []; }
   recoil(k = 1) { for (const a of this.arms) { a.slap = 0.42; a.slapK = k; } }
   gasp(t = 0.8) { this.shock = Math.max(this.shock, t); }
   squashHit(v) { this.st.sqV -= v; }
@@ -62,13 +63,14 @@ export class CharacterView {
   tick(p, dt, game) {
     const s = this.st; this.t += dt; { const f = this.fl, on = p.state === 'flat'; f.p = f.k; if (on) { f.k += (1 - f.k) * 0.5; f.v = 0; } else if (f.k || f.v) { f.v += (-f.k * 420 - f.v * 13) * dt; f.k += f.v * dt; if (Math.abs(f.k) < 0.002 && Math.abs(f.v) < 0.05) f.k = f.v = 0; } f.x = p.pos.x; f.y = p.pos.y - 0.9; f.z = p.pos.z; f.up = on ? 0.3 : (f.up || 0) * 0.8; }
     for (let i = 0; i < REST.length; i++) { this.prev[i].p.copy(this.cur[i].p); this.prev[i].q.copy(this.cur[i].q); this.prev[i].s.copy(this.cur[i].s); }
-    for (const a of this.arms) { a.pp = a.press; a.press += ((p.grips ? 1 : 0) - a.press) * 0.3; a.pThick = a.thick; a.psh.copy(a.sh); for (let i = 0; i < NODES; i++) a.pn[i].copy(a.n[i]); }
+    for (const a of this.arms) { a.pp = a.press; a.press += ((a.pr ?? 0) - a.press) * 0.3; a.pThick = a.thick; a.psh.copy(a.sh); for (let i = 0; i < NODES; i++) a.pn[i].copy(a.n[i]); }
     const fresh = this.fresh || p.teleported; p.teleported = false; this.fresh = false;
     const feetY = p.pos.y - 0.9, down = p.state === 'down', gone = p.state === 'gone', vx = p.vel.x, vz = p.vel.z, hv = Math.hypot(vx - p.groundVel.x, vz - p.groundVel.z);
     // 몸 기울기 틀
     const tilt = _q.copy(p.tilt).clone(), base = V(p.pos.x, feetY, p.pos.z), cen = V(p.pos.x, p.pos.y, p.pos.z);
-    const yq = new T.Quaternion().setFromAxisAngle(UP, p.yaw), body = tilt.clone().multiply(yq);
-    const W = (x, y, z) => V(x, y - 0.9, z).applyQuaternion(body).add(cen);
+    const yq = new T.Quaternion().setFromAxisAngle(UP, p.yaw), body = tilt.clone().multiply(yq), tool = this.tool && p.tool ? this.tool : null, on = tool && !down && !gone, cl = Math.cos(on ? tool.pose.lean : 0), sl = Math.sin(on ? tool.pose.lean : 0), sqt = on ? tool.pose.squat : 0;
+    // 도구 때문에 숙이거나 쪼그리면 발을 축으로 온몸이 기운다
+    const W = (x, y, z) => { y -= sqt * clamp((y - 0.1) / 0.36, 0, 1); return V(x, y * cl - z * sl - 0.9, y * sl + z * cl).applyQuaternion(body).add(cen); };
     // 출렁이는 윗몸: 스프링에 매달린 점 두 개가 늦게 따라온다
     const cT = W(0, 1.0, 0.0), hT = W(0, 1.46, 0.02);
     if (fresh) { s.chest.copy(cT); s.head.copy(hT); s.chestV.set(0, 0, 0); s.headV.set(0, 0, 0); s.yaw = s.hyaw = p.yaw; s.feet.forEach((f, i) => { f.copy(W(i ? -0.16 : 0.16, 0.075, 0.03)); s.from[i].copy(f); s.swing[i] = 1; }); }
@@ -103,14 +105,16 @@ export class CharacterView {
     for (let i = 0; i < 2; i++) { const B = 3 + i * 2, side = i ? -1 : 1, top = V(side * 0.15, -0.02, 0).multiply(c[0].s).applyQuaternion(c[0].q).add(hip), ft = s.feet[i]; const d = _v.subVectors(top, ft).length(); c[B].p.copy(top); c[B].q.copy(fr(ft, top, fwd)); const k = d / 0.365; c[B].s.set(1 / Math.sqrt(Math.max(0.5, k)), k, 1 / Math.sqrt(Math.max(0.5, k))); c[B + 1].p.copy(ft); const lift = s.swing[i] < 1 ? Math.sin(s.swing[i] * Math.PI) : 0; c[B + 1].q.copy(free ? body : new T.Quaternion().setFromAxisAngle(UP, p.yaw)).multiply(_q2.setFromAxisAngle(_v.set(1, 0, 0), lift * 0.5)); c[B + 1].s.set(1, 1 - (free ? 0 : 0.0), 1); }
     // 팔
     const holding = !!p.grips, reach = !holding && (p.input.grab || p.leverHold) && !down && !gone;
+    const TH = tool ? tool.tick(p, dt, game, this, { W, fwd, right, bq: body, feet: feetY, q: (i) => c[i].q, B: (i, x, y, z) => V(x - REST[i][0], y - REST[i][1], z - REST[i][2]).multiply(c[i].s).applyQuaternion(c[i].q).add(c[i].p) }) : null;
     for (const a of this.arms) {
-      const sh = V(a.side * (SHOULDER[0] - 0.12), SHOULDER[1] - 0.72, SHOULDER[2]).applyQuaternion(c[1].q).add(chB); a.sh.copy(sh); if (fresh) a.n.forEach((n, i) => { n.copy(sh).add(V(a.side * 0.05, -i * ARM / (NODES - 1), 0)); a.o[i].copy(n); a.pn[i].copy(n); });
+      const th = on ? TH?.[a.side > 0 ? 0 : 1] : null; const sh = V(a.side * (SHOULDER[0] - 0.12), SHOULDER[1] - 0.72, SHOULDER[2]).applyQuaternion(c[1].q).add(chB); a.sh.copy(sh); if (fresh) a.n.forEach((n, i) => { n.copy(sh).add(V(a.side * 0.05, -i * ARM / (NODES - 1), 0)); a.o[i].copy(n); a.pn[i].copy(n); });
       a.slap = Math.max(0, a.slap - dt); let hand = null, stiff = 0;
-      if (holding) { const g = p.grips.find((g2) => g2.side === a.side) || p.grips[0]; hand = g.world; stiff = 1; }
+      if (th) { hand = th.p; stiff = 1; a.slap = 0; }
+      else if (holding) { const g = p.grips.find((g2) => g2.side === a.side) || p.grips[0]; hand = g.world; stiff = 1; }
       else if (a.slap > 0.16) { hand = V(a.side * 0.1, 0.2, 0.33).applyQuaternion(c[2].q).add(hdB); stiff = 0.42; }
       else if (reach) { const wob = Math.sin(this.t * 9 + a.side) * 0.03; hand = p.leverHold ? V(3.7 + a.side * 0.05, 13.25 - (game?.phase === 'spin' ? 0.55 : 0), 0.95) : W(a.side * 0.2, 0.92 + wob, 0.74); stiff = 0.3; }
       else if (p.cheer && !down && !gone) { const k = Math.sin(this.t * 13 + a.side * 0.6 + this.idx * 1.7); hand = W(a.side * (0.40 + 0.07 * k), 1.80 + 0.05 * Math.cos(this.t * 13), 0.06); stiff = 0.34; }
-      const L = holding ? Math.max(ARM, sh.distanceTo(hand)) : ARM, seg = L / (NODES - 1); a.thick += ((holding ? clamp(Math.pow(ARM / L, 0.62), 0.42, 1) : 1) - a.thick) * 0.35;
+      const L = stiff === 1 ? Math.max(ARM, sh.distanceTo(hand)) : ARM, seg = L / (NODES - 1); a.pr = th ? th.press : holding ? 1 : 0; a.thick += ((stiff === 1 ? clamp(Math.pow(ARM / L, 0.62), 0.42, 1) : 1) - a.thick) * 0.35;
       for (let i = 1; i < NODES; i++) { const n = a.n[i], o = a.o[i], dx = (n.x - o.x) * 0.975, dy2 = (n.y - o.y) * 0.975, dz = (n.z - o.z) * 0.975; o.copy(n); const vm = Math.hypot(dx, dy2, dz), lim = 0.3, k = vm > lim ? lim / vm : 1; n.x += dx * k; n.y += dy2 * k - (holding ? 7 : 15) * dt * dt; n.z += dz * k; }
       a.n[0].copy(sh); if (hand) { const h = a.n[NODES - 1]; if (stiff === 1) h.copy(hand); else { h.lerp(hand, stiff); if (reach || p.cheer) for (let i = 1; i < NODES - 1; i++) a.n[i].lerp(_v.copy(sh).lerp(hand, i / (NODES - 1)), 0.22); } }
       for (let it = 0; it < 9; it++) {
@@ -119,6 +123,7 @@ export class CharacterView {
         if (it % 3 === 2) for (let i = 2; i < NODES; i++) { if (i === NODES - 1 && stiff === 1) continue; const n = a.n[i]; for (const [y, r] of [[0.62, 0.42], [0.95, 0.36], [1.27, 0.36]]) { if (a.slap > 0 && y > 1.2) continue; const q = y < 0.7 ? hip : y < 1 ? chB : hdB; _v.set(0, y - (y < 0.7 ? 0.46 : y < 1 ? 0.72 : 1.06), 0).applyQuaternion(y < 0.7 ? c[0].q : y < 1 ? c[1].q : c[2].q).add(q); const d = n.distanceTo(_v); if (d < r) n.addScaledVector(_v2.subVectors(n, _v).normalize(), (r - d) * 0.8); } const g = feetY + 0.07; if (p.grounded && n.y < g) n.y = g; }
       }
     }
+    tool?.after?.(this);
     if (fresh) { this.prev.forEach((b, i) => { b.p.copy(c[i].p); b.q.copy(c[i].q); b.s.copy(c[i].s); }); for (const a of this.arms) { a.psh.copy(a.sh); a.pn.forEach((n, i) => n.copy(a.n[i])); } }
     // 표정
     const F = this.face; this.blinkT -= dt; if (this.blinkT < 0) this.blinkT = 1.6 + ((this.t * 7.3) % 1) * 3; const bl = this.blinkT < 0.13 ? 1 : 0; F.blink += (bl - F.blink) * 0.6; this.shock = Math.max(0, this.shock - dt);
@@ -154,7 +159,10 @@ export class CharacterView {
     { const ax = _v2.set(a.side, 0, 0).applyQuaternion(_q.copy(this.prev[1].q).slerp(this.cur[1].q, al)), cx = C[0].x - ax.x * 0.19, cy = C[0].y - ax.y * 0.19, cz = C[0].z - ax.z * 0.19; let d = 0; for (let j = 0; j <= SEGS; j++) { if (j) d += C[j].distanceTo(C[j - 1]); const t = clamp((d - 0.10) / 0.17, 0, 1), w = 1 - t * t * (3 - 2 * t); if (w <= 0) break; for (let i = 0; i <= RING; i++) { const q = (j * (RING + 1) + i) * 3; let bx = pos[q] - cx, by = pos[q + 1] - cy, bz = pos[q + 2] - cz; const l = Math.hypot(bx, by, bz) || 1; let nx = nor[q] * (1 - w) + bx / l * w, ny = nor[q + 1] * (1 - w) + by / l * w, nz = nor[q + 2] * (1 - w) + bz / l * w; const m = Math.hypot(nx, ny, nz) || 1; nor[q] = nx / m; nor[q + 1] = ny / m; nor[q + 2] = nz / m; } } }
     a.geo.attributes.position.needsUpdate = true; a.geo.attributes.normal.needsUpdate = true;
   }
+  // 뼈에 붙은 것들(멜빵)이 쓰는 행렬: 쉬는 자세 좌표 → 세상
+  boneMat(i, al, M) { const a = this.prev[i], b = this.cur[i], r = REST[i]; _v.copy(a.p).lerp(b.p, al); _q.copy(a.q).slerp(b.q, al); _v2.copy(a.s).lerp(b.s, al); return M.compose(_v, _q, _v2).multiply(_m2.makeTranslation(-r[0], -r[1], -r[2])); }
+  equip(tool) { this.tool?.dispose(); this.tool = tool; }
   headPos(al, out) { out.copy(this.prev[2].p).lerp(this.cur[2].p, al); out.y += 0.62; return out; }
-  dispose() { this.scene.remove(this.group); this.mesh.skeleton.dispose(); for (const a of this.arms) a.geo.dispose(); for (const m of [this.mat, this.armMat]) { m.userData.depth?.dispose(); m.dispose(); } }
+  dispose() { this.equip(null); this.scene.remove(this.group); this.mesh.skeleton.dispose(); for (const a of this.arms) a.geo.dispose(); for (const m of [this.mat, this.armMat]) { m.userData.depth?.dispose(); m.dispose(); } }
 }
 void _e;
