@@ -144,7 +144,7 @@ export class Game {
       const eff = cg.mass * cg.gScale * GRAV, cap = P.cap * Math.max(1, this.holders), over = eff / cap;
       this.dragging = over > 1.02;
       for (const p of this.players) {
-        let k = 1; if (p.grips && !p.tool?.reel) { k = 0.9 - 0.34 * clamp(over, 0, 1); if (over > 1) k = clamp(0.52 - (over - 1) * 0.14, 0.37, 0.52); if (cg.adj === 'heavy') k = over > 1 ? clamp(0.5 - (over - 1) * 0.15, 0.33, 0.5) : 0.94 - 0.44 * Math.pow(over, 0.7); }
+        let k = 1; if (p.grips && !p.tool?.reel) { k = 0.9 - 0.34 * clamp(over, 0, 1); if (over > 1) k = clamp(0.52 - (over - 1) * 0.14, 0.37, 0.52); if (cg.adj === 'heavy') k = over > 1 ? clamp(0.54 - (over - 1) * 0.1, 0.4, 0.54) : 0.94 - 0.4 * Math.pow(over, 0.7); }
         if (p.tool?.id === 'strap' && p.grips) k *= p.tool.sta <= 0 ? 0.5 : 1 - 0.18 * clamp(1 - p.tool.sta * 2.5, 0, 1); // 지치면 후들후들
         p.speedK += (k - p.speedK) * 0.2;
       }

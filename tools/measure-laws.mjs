@@ -5,12 +5,12 @@ import { Game } from '../src/sim/game.js';
 import { ADVERBS, ADJECTIVES, NOUNS, makeCombo } from '../src/sim/words.js';
 const DT = 1 / 60, NONE = { x: 0, z: 0, jump: false, grab: false };
 // 창고 안에서 물건 하나와 사람 하나를 꺼내 놓는다
-function setup(a, j, n) {
+export function setup(a, j, n) {
   const g = new Game(RAPIER, { players: 1, seed: 1, map: 'hill', diff: 1 }); g.forced = makeCombo(a, j, n); g.combo = g.forced; g.startRound(true);
   for (let i = 0; i < 60 * 4 && g.phase !== 'carry'; i++) g.step([NONE]); g.drain(); return g;
 }
 const run = (g, inp, sec, f) => { for (let i = 0; i < sec * 60; i++) { g.step([typeof inp === 'function' ? inp(i / 60) : inp]); if (f?.(i / 60, g.drain()) === false) return; } };
-const free = (g) => { const p = g.players[0]; p.teleport({ x: -5, y: 12, z: 13, yaw: 0 }); };
+export const free = (g) => { const p = g.players[0]; p.teleport({ x: -5, y: 12, z: 13, yaw: 0 }); };
 // 물건을 쥐게 한다: 옆에 세우고 잡기를 누른다
 function hold(g) { const p = g.players[0], c = g.cargo.root.body.worldCom(); p.teleport({ x: c.x, y: 12, z: c.z + 1.0 + g.cargo.extent({ x: 0, y: 0, z: 1 }), yaw: Math.PI }); for (let i = 0; i < 150 && !(p.grips && !p.tool.reel); i++) g.step([{ ...NONE, grab: true, z: p.grips ? 0 : -0.35 }]); for (let i = 0; i < 40; i++) g.step([{ ...NONE, grab: true }]); g.drain(); return !!p.grips; }
 
@@ -24,8 +24,8 @@ export const MEASURES = {
     '갈팡질팡할 때 버티는 시간(초)': [-1, -1, (a, n) => { const g = setup(a, 'slippery', n); if (!hold(g)) { g.world.free(); return NaN; } let t = 20; run(g, (s) => ({ ...NONE, grab: true, x: Math.floor(s / 0.45) % 2 ? 0.8 : -0.8 }), 20, (s) => { if (!g.players[0].grips) { t = s; return false; } }); g.world.free(); return t; }] },
   heavy: { '몸무게(kg)': [1, 1, (a, n) => { const g = setup(a, 'heavy', n); const m = g.cargo.law.mass; g.world.free(); return m; }],
     '들고 걷는 속도(m/s)': [-1, -1, (a, n) => { const g = setup(a, 'heavy', n); if (!hold(g)) { g.world.free(); return NaN; } const p = g.players[0]; run(g, { ...NONE, grab: true, z: 0.9 }, 1.2); const z0 = p.pos.z; run(g, { ...NONE, grab: true, z: 0.9 }, 1); const v = Math.abs(p.pos.z - z0); g.world.free(); return v; }],
-    '쉬지 않고 버티는 시간(초)': [-1, -1, (a, n) => { const g = setup(a, 'heavy', n), L = g.cargo.mass * 18 / (62 * 18); g.world.free(); return 1 / (0.008 + 0.045 * L); }] },
-  bouncy: { '1.2m에서 떨어뜨리면 튀는 높이(cm)': [1, -1, (a, n) => { const g = setup(a, 'bouncy', n), cg = g.cargo; free(g); cg.touched = true; cg.bounceLeft = 1; for (const p of cg.parts) { const t = p.body.translation(); p.body.setTranslation({ x: t.x, y: t.y + 1.2, z: t.z }, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } const y0 = cg.root.body.worldCom().y - 1.2; let down = false, mx = 0; run(g, NONE, 2, () => { if (!g.cargo) return false; const v = cg.root.body.linvel().y; if (v > 0.5) down = true; if (down) mx = Math.max(mx, cg.root.body.worldCom().y - y0); }); g.world.free(); return mx * 100; }],
+    '쉬지 않고 버티는 시간(초)': [-1, -1, (a, n) => { const g = setup(a, 'heavy', n), L = g.cargo.mass * 18 / (62 * 18); g.world.free(); return 1 / (0.008 + 0.040 * L); }] },
+  bouncy: { '1.2m에서 떨어뜨리면 튀는 높이(cm)': [1, -1, (a, n) => { const g = setup(a, 'bouncy', n), cg = g.cargo; free(g); let calm = 0; run(g, NONE, 6, () => { g.hp = 100; const v = cg.root.body.linvel(); calm = Math.hypot(v.x, v.y, v.z) < 0.08 ? calm + 1 : 0; return calm < 20; }); cg.touched = true; cg.bounceLeft = 1; for (const p of cg.parts) { const t = p.body.translation(); p.body.setTranslation({ x: t.x, y: t.y + 1.2, z: t.z }, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } const y0 = cg.root.body.worldCom().y - 1.2; let down = false, mx = 0; run(g, NONE, 2, () => { g.hp = 100; if (!g.cargo) return false; const v = cg.root.body.linvel().y; if (v > 0.5) down = true; if (down) mx = Math.max(mx, cg.root.body.worldCom().y - y0); }); g.world.free(); return mx * 100; }],
     '출발할 때 쏠리는 정도(%)': [1, 1, (a, n) => { const g = setup(a, 'bouncy', n); if (!hold(g)) { g.world.free(); return NaN; } let mx = 0; run(g, { ...NONE, grab: true, z: 1 }, 1.1, () => { mx = Math.max(mx, g.tip); }); g.world.free(); return mx * 100; }] },
   fragile: { '25cm에서 놓치면 깎이는 체력': [1, 0, (a, n) => { const g = setup(a, 'fragile', n), cg = g.cargo; free(g); cg.touched = true; for (const p of cg.parts) { const t = p.body.translation(); p.body.setTranslation({ x: t.x, y: t.y + 0.25, z: t.z }, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } run(g, NONE, 1.5); const d = 100 - g.hp; g.world.free(); return d; }],
     '100걸음에 터지는 뽁뽁이(%)': [1, 1, (a, n) => { const g = setup(a, 'fragile', n); const v = Math.min(100, 0.65 * g.cargo.law.press * 100); g.world.free(); return v; }] },

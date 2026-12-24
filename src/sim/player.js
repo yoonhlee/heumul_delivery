@@ -156,7 +156,7 @@ export class Player {
       this.jamT = go < 0.3 ? Math.min(1.3, this.jamT + dt) : Math.max(0, this.jamT - dt * (go > 0.8 ? 6 : 1.2));
     } else this.jamT = 0;
     if (this.heaveT > 0) this.heaveT -= dt;
-    else if (this.jamT > 0.9) { this.heaveT = 0.8; this.heaveSide = -this.heaveSide; game.emit({ t: 'heave', p: this.idx, side: this.heaveSide }); }
+    else if (this.jamT > 0.9) { this.heaveT = 0.8; this.heaveSide = -this.heaveSide; game.emit({ t: 'heave', p: this.idx, side: this.heaveSide }); if (game.dragging) for (const q of game.players) if (q !== this && q.grips && q.heaveT <= 0) { q.heaveT = 0.8; q.heaveSide = this.heaveSide; game.emit({ t: 'heave', p: q.idx, side: q.heaveSide }); } /* 하나, 둘, 으쌰! 같이 든다 */ }
     this.heave = this.heaveT > 0.45 ? Math.sin((0.8 - this.heaveT) / 0.35 * Math.PI) : 0;
 
     // 구멍에 끼어 매달렸을 때: 뛸 수 있고, 걸으려 하면 1초 뒤 스스로 버둥거려 나온다
@@ -316,7 +316,7 @@ export class Player {
   _strap(dt, game, over) {
     const T = this.tool, move = this.wish > 0.15; this.still = move || !this.grounded ? 0 : (this.still ?? 0) + dt;
     T.squat = clamp(T.squat + clamp((this.still > 0.2 ? 1 : 0) - T.squat, -4 * dt, 3.2 * dt), 0, 1);
-    if (T.squat > 0.5) T.sta = Math.min(1, T.sta + 0.62 * dt); else if (move) T.sta = Math.max(0, T.sta - (0.008 + 0.045 * over) * dt);
+    if (T.squat > 0.5) T.sta = Math.min(1, T.sta + 0.8 * dt); else if (move) T.sta = Math.max(0, T.sta - (0.008 + 0.040 * over) * dt);
     if (T.sta <= 0) { if (!T.spentT) game.emit({ t: 'spent', p: this.idx }); T.spentT += dt; if (T.spentT > 1.5) { T.spentT = 0; T.sta = 0.35; this.grabCd = 0; game.release(this, 'slip'); this.grabCd = 1; game.emit({ t: 'plop', p: this.idx }); this.plopT = 1; } } else T.spentT = 0;
   }
 }
