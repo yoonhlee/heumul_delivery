@@ -122,7 +122,7 @@ export class Bag {
     for (let it = 0; it < 5; it++) {
       for (let j = 0; j < r - 1; j++) for (let i = 0; i < c; i++) { const a = j * c + i; pull(p[a], p[a + c], dv, j ? 0.5 : 0, 1, 0.12); if (it & 1) pull(p[a], p[(j + 1) * c + (i + 1) % c], Math.hypot(dv, seg * (this.w[j] + this.w[j + 1]) / 2) * 1.04, j ? 0.5 : 0, 1, 0); }
       for (let j = 1; j < r; j++) for (let i = 0; i < c; i++) pull(p[j * c + i], p[j * c + (i + 1) % c], seg * this.w[j], 0.5, 0.5, 0.18);
-      if (it === 2 || it === 4) for (let i = c; i < this.n; i++) { if (o.hull?.push(p[i], o.pad ?? 0.05)) { const q = O[i]; q.lerp(p[i], 0.35); } if (o.floor !== undefined && p[i].y < o.floor) { p[i].y = o.floor; } }
+      if (it === 2 || it === 4) for (let i = c; i < this.n; i++) { if (o.body) { const B = o.body, x = p[i], dx = x.x - B.p.x, dz = x.z - B.p.z, f = dx * B.n.x + dz * B.n.z, l = Math.abs(dx * B.n.z - dz * B.n.x); if (f < 0 && f > -0.8 && l < 0.46 && x.y < B.top) { if (B.top - x.y < -f) x.y = B.top; else { x.x -= B.n.x * f; x.z -= B.n.z * f; } O[i].lerp(x, 0.5); } } if (o.hull?.push(p[i], o.pad ?? 0.05)) { const q = O[i]; q.lerp(p[i], 0.35); } if (o.floor !== undefined && p[i].y < o.floor) { p[i].y = o.floor; } }
     }
   }
 }

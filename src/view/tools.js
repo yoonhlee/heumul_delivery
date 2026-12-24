@@ -5,6 +5,7 @@ import { Geo } from './geo.js';
 import { V, clamp, sst, mix, basisQ, dynGeo, writeTube, writeRibbon, RIB, band, Hull, Rope, Bag, bagGeo, writeBag, curveAt } from './toolkit.js';
 import { CARGO } from '../sim/cargo.js';
 import { cargoShape } from './cargoShapes.js';
+import { Hat } from './hats.js';
 
 export const ACCENT = ['#ff4b3e', '#1f9bff', '#ffb800', '#7c4dff'];
 const UP = V(0, 1, 0), ONE = V(1, 1, 1), _a = V(), _b = V(), _c = V(), _d = V(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _m = new T.Matrix4(), PI2 = Math.PI * 2;
@@ -15,14 +16,14 @@ class Tool {
   constructor(scene, idx, combo) { this.scene = scene; this.idx = idx; this.noun = combo.noun.id; this.combo = combo; this.k01 = clamp((combo.s - 0.5) / 2, 0, 1); this.g = new T.Group(); scene.add(this.g); this.casters = []; this.pose = { lean: 0, squat: 0 }; this.h = [{ p: V(), k: 1, press: 0 }, { p: V(), k: 1, press: 0 }]; this.rig = []; this.pop = 0; this.accent = ACCENT[idx]; this.hull = new Hull(this.noun); this.t = 0; }
   mat(o) { return propMaterial({ def: { METAL: 1, NEARF: '1.3', ...(o?.def || {}) }, ...(o || {}), ...(o?.def ? { def: { METAL: 1, NEARF: '1.3', ...o.def } } : {}) }); }
   solid(o) { return (this._mat ||= this.mat()); }
-  add(geo, mat, o = {}) { const m = new T.Mesh(geo, mat || this.solid()); if (!geo.attributes.uv) geo.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2)); m.frustumCulled = false; if (o.order) m.renderOrder = o.order; if (o.depth) m.userData.depthMat = o.depth; this.g.add(m); if (o.cast !== false) this.casters.push(m); return m; }
+  add(geo, mat, o = {}) { const m = new T.Mesh(geo, mat || this.solid()); if (!geo.attributes.uv) geo.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2)); m.frustumCulled = false; m.renderOrder = o.order ?? 2.5; /* 투시 윤곽(2) 다음, 젤리 몸(3) 앞 */ if (o.depth) m.userData.depthMat = o.depth; this.g.add(m); if (o.cast !== false) this.casters.push(m); return m; }
   // 딱딱한 부품: 틱 사이를 이어 그린다
   part(geo, mat, o) { const m = this.add(geo, mat, o), r = { m, a: { p: V(), q: new T.Quaternion(), s: 1 }, b: { p: V(), q: new T.Quaternion(), s: 1 }, fresh: true, set(p, q, s = 1) { if (r.fresh) { r.a.p.copy(p); r.a.q.copy(q); r.a.s = s; r.fresh = false; } r.b.p.copy(p); r.b.q.copy(q); r.b.s = s; } }; this.rig.push(r); return r; }
   step() { for (const r of this.rig) { r.a.p.copy(r.b.p); r.a.q.copy(r.b.q); r.a.s = r.b.s; } }
   render(al) { for (const r of this.rig) { r.m.position.lerpVectors(r.a.p, r.b.p, al); r.m.quaternion.slerpQuaternions(r.a.q, r.b.q, al); r.m.scale.setScalar(Math.max(1e-3, mix(r.a.s, r.b.s, al))); } }
   hand(i, p, press = 0, k = 1) { const h = this.h[i]; h.p.copy(p); h.press = press; h.k = k; }
   event() {}
-  dispose() { this.g.removeFromParent(); this.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); } }); for (const m of new Set(this.g.children.flatMap((o) => (o.isMesh ? [o.material] : [])))) m.dispose(); }
+  dispose() { this.g.removeFromParent(); this.g.traverse((o) => { if (o.isMesh) { if (!o.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); } }); for (const m of new Set(this.g.children.flatMap((o) => (o.isMesh ? [o.material] : [])))) m.dispose(); }
 }
 // 물건의 몸 자세 (물리 몸 그대로)
 const partPose = (cg, i, p, q) => { const b = cg.parts[i].body, t = b.translation(), r = b.rotation(); p.set(t.x, t.y, t.z); q.set(r.x, r.y, r.z, r.w); };
@@ -82,7 +83,7 @@ class Net extends Tool {
     this.L = L; this.at(0, this.h[1].p); const fh = this.h[0]; if (held || c) this.at(clamp(L * 0.55, 0.22, 0.52), fh.p); this.h[1].k = 1; fh.k = 1; this.two = held || !!c;
     // 자루
     const per = this.per = PI2 * Math.sqrt((H.rx * H.rx + H.rz * H.rz) / 2) * (H.e > 3 ? 1.09 : 1), ax = _c.set(0, 1, 0).applyQuaternion(H.q).clone(); const push = held || (c && c.t > t.hit * 0.6) || (cg && cg.touched);
-    this.bag.tick(dt, (u, o) => this.hoopAt(H, u, o), ax, per, { hull: push && cg ? this.hull : null, guide: held ? 0.30 * (1 - sst(0.1, 0.45, this.heldT = (this.heldT || 0) + dt)) : (this.heldT = 0), pad: 0.05 + (this.noun === 'cake' ? 0.03 : 0), g: held ? 6 : 8, floor: f.feet + 0.04, wind: { x: 0, z: 0 } });
+    this.bag.tick(dt, (u, o) => this.hoopAt(H, u, o), ax, per, { hull: push && cg ? this.hull : null, guide: held ? 0.30 * (1 - sst(0.1, 0.45, this.heldT = (this.heldT || 0) + dt)) : (this.heldT = 0), pad: 0.05 + (this.noun === 'cake' ? 0.03 : 0), g: held ? 6 : 8, floor: f.feet + 0.04, wind: { x: 0, z: 0 }, body: c || held ? { p: W(0, 0, 0.36), n: f.fwd, top: f.feet + 1.62 } : null });
     if (first) { this.Sp.copy(this.S); this.Rp.copy(this.R); this.Bp.copy(this.B); this.ring.forEach((r, i) => this.ringP[i].copy(r)); }
     this.pose.lean = held ? -0.05 - 0.10 * pull : 0; return [this.two ? this.h[0] : null, this.h[1]];
   }
@@ -276,4 +277,4 @@ export class Tether {
 void CARGO; void cargoShape; void ONE;
 export const VIEW = { net: Net, lasso: Lasso, plunger: Plunger, strap: Strap, tray: Tray, gloves: Gloves };
 export { Tool, partPose };
-export const makeTool = (id, scene, idx, combo) => new VIEW[id](scene, idx, combo);
+export const makeTool = (id, scene, idx, combo) => { const t = new VIEW[id](scene, idx, combo); t.hat = new Hat(t, id, t.accent); return t; };

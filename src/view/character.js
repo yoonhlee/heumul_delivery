@@ -123,7 +123,7 @@ export class CharacterView {
         if (it % 3 === 2) for (let i = 2; i < NODES; i++) { if (i === NODES - 1 && stiff === 1) continue; const n = a.n[i]; for (const [y, r] of [[0.62, 0.42], [0.95, 0.36], [1.27, 0.36]]) { if (a.slap > 0 && y > 1.2) continue; const q = y < 0.7 ? hip : y < 1 ? chB : hdB; _v.set(0, y - (y < 0.7 ? 0.46 : y < 1 ? 0.72 : 1.06), 0).applyQuaternion(y < 0.7 ? c[0].q : y < 1 ? c[1].q : c[2].q).add(q); const d = n.distanceTo(_v); if (d < r) n.addScaledVector(_v2.subVectors(n, _v).normalize(), (r - d) * 0.8); } const g = feetY + 0.07; if (p.grounded && n.y < g) n.y = g; }
       }
     }
-    tool?.after?.(this);
+    tool?.after?.(this); tool?.hat?.tick(dt, this, p);
     if (fresh) { this.prev.forEach((b, i) => { b.p.copy(c[i].p); b.q.copy(c[i].q); b.s.copy(c[i].s); }); for (const a of this.arms) { a.psh.copy(a.sh); a.pn.forEach((n, i) => n.copy(a.n[i])); } }
     // 표정
     const F = this.face; this.blinkT -= dt; if (this.blinkT < 0) this.blinkT = 1.6 + ((this.t * 7.3) % 1) * 3; const bl = this.blinkT < 0.13 ? 1 : 0; F.blink += (bl - F.blink) * 0.6; this.shock = Math.max(0, this.shock - dt);
