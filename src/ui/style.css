@@ -116,7 +116,7 @@ button:focus-visible,input:focus-visible{outline:calc(var(--u)*.45) solid var(--
 .stamp:hover{transform:translateY(calc(var(--u)*-.5));filter:drop-shadow(0 calc(var(--u)*.7) calc(var(--u)*.7) rgba(30,15,5,.4)) brightness(1)}
 .stamp.sel{transform:translateY(calc(var(--u)*-.7)) rotate(-1.6deg);filter:drop-shadow(0 calc(var(--u)*.9) calc(var(--u)*.8) rgba(30,15,5,.42));z-index:1}
 .stamp.sel .mark{opacity:1;transform:rotate(-9deg)}
-.m-hill{background-image:url(../../assets/maps/hill.jpg)}.m-snow{background-image:url(../../assets/maps/snow.jpg)}.m-neon{background-image:url(../../assets/maps/neon.jpg)}.m-canyon{background-image:url(../../assets/maps/canyon.jpg)}
+.m-hill{background-image:url(../../assets/maps/hill.jpg)}
 /* 매운맛 */
 #diffs{gap:0;background:var(--cream);border-radius:calc(var(--u)*1.7);box-shadow:0 calc(var(--u)*.55) 0 #c9b48c,0 calc(var(--u)*1) calc(var(--u)*2) rgba(30,15,5,.3);width:calc(var(--u)*74)}
 .heat{flex:1;display:flex;align-items:center;justify-content:center;gap:.28em;font-size:calc(var(--u)*2.9);line-height:1;padding:.62em 0 .54em;border-radius:calc(var(--u)*1.7);color:#7a6252;white-space:nowrap;transition:background .15s,color .15s}

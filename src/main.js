@@ -4,7 +4,7 @@ import RAPIER from '../vendor/rapier.js';
 import { Game, DT } from './sim/game.js';
 import { Bot } from './sim/bot.js';
 import { makeCombo } from './sim/words.js';
-import { levelOf, MAP_IDS, DIFFS } from './sim/level.js';
+import { levelOf, MAP_IDS, diffOf } from './sim/level.js';
 import { World } from './view/world.js';
 import { UI } from './ui/ui.js';
 import { Input } from './input.js';
@@ -20,7 +20,7 @@ const TOOL_HINT = {
 const isTouch = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches;
 
 class App {
-  constructor() { this.ui = new UI($('#ui')); this.input = new Input(); this.snd = new Sound(q.get("map") || store.get("pick", {}).map); this.world = new World($('#game'), { msaa: +(q.get('msaa') ?? 4), preserve: q.has('test'), fancy: q.has('fancy') ? q.get('fancy') !== '0' : !isTouch, staticShadow: +(q.get('sh') ?? (isTouch ? 2048 : 4096)) }); this.names = store.get('names', ['윤형', '관우']); this.rec = store.get('rec', { no: 0, seen: false }); this.rec.m ||= this.rec.best ? { 'hill/1': { n: this.rec.best, best: this.rec.best, s: 1, t: 599 } } : {}; /* 동네·난이도마다 { n: 배달 수, best: 연속, s: 별, t: 가장 빠른 시간 } */ this.pick = store.get('pick', { map: 'hill', diff: 1 }); if (q.has('map')) this.pick.map = q.get('map'); if (q.has('diff')) this.pick.diff = +q.get('diff'); if (!MAP_IDS.includes(this.pick.map)) this.pick.map = 'hill'; if (!DIFFS[this.pick.diff]) this.pick.diff = 1; this.scene = 'load'; this.acc = 0; this.slow = 1; this.slowT = 0; this.water = 0; this.paused = false; this.fpsT = []; this.scale = 1; }
+  constructor() { this.ui = new UI($('#ui')); this.input = new Input(); this.snd = new Sound(q.get("map") || store.get("pick", {}).map); this.world = new World($('#game'), { msaa: +(q.get('msaa') ?? 4), preserve: q.has('test'), fancy: q.has('fancy') ? q.get('fancy') !== '0' : !isTouch, staticShadow: +(q.get('sh') ?? (isTouch ? 2048 : 4096)) }); this.names = store.get('names', ['윤형', '관우']); this.rec = store.get('rec', { no: 0, seen: false }); this.rec.m ||= this.rec.best ? { 'hill/1': { n: this.rec.best, best: this.rec.best, s: 1, t: 599 } } : {}; /* 동네·난이도마다 { n: 배달 수, best: 연속, s: 별, t: 가장 빠른 시간 } */ this.pick = store.get('pick', { map: 'hill', diff: 1 }); if (q.has('map')) this.pick.map = q.get('map'); if (q.has('diff')) this.pick.diff = +q.get('diff'); if (!MAP_IDS.includes(this.pick.map)) this.pick.map = 'hill'; this.pick.diff = diffOf(this.pick.diff).id; this.scene = 'load'; this.acc = 0; this.slow = 1; this.slowT = 0; this.water = 0; this.paused = false; this.fpsT = []; this.scale = 1; }
   async start() {
     const f = ['10px "Black Han Sans"', '10px "Do Hyeon"', '10px Galmuri11', '700 10px Galmuri11']; await Promise.race([Promise.all(f.map((x) => document.fonts.load(x, '흐물배달가나다'))), new Promise((r) => setTimeout(r, 4000))]);
     await RAPIER.init(); this.resize(); addEventListener('resize', () => this.resize()); this.world.build(); await this.world.setMap(this.pick.map, (k) => this.ui.progress(k * 0.95)); this.bind(); this.toTitle(); this.world.board.tutorial(false, ['W A S D', '스페이스', 'F']); this.ui.progress(1);

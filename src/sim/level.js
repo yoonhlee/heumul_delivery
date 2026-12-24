@@ -1,8 +1,5 @@
 // 맵 하나 = 길 가운데 선 + 구간 + 단단한 것들 + 땅 + 장애물. 물리·화면·봇이 모두 같은 Level을 본다.
 import hill from '../maps/hill.js';
-import snow from '../maps/snow.js';
-import neon from '../maps/neon.js';
-import canyon from '../maps/canyon.js';
 
 export class Level {
   constructor(def) {
@@ -25,13 +22,12 @@ export class Level {
   }
   section(s) { let i = 0; while (i < this.secS.length - 1 && s >= this.secS[i + 1]) i++; return i; }
 }
-export const MAPS = [hill, snow, neon, canyon], MAP_IDS = MAPS.map((m) => m.id);
+// 지금은 언덕 마을 하나만 쓴다. 눈 덮인 산길·네온 야시장·붉은 협곡은 shelf/ 에 있다 (꺼내는 법: shelf/README.md)
+export const MAPS = [hill], MAP_IDS = MAPS.map((m) => m.id);
 const cache = {}; export const levelOf = (id) => (cache[id] ||= new Level(MAPS.find((m) => m.id === id) || hill));
 
-// 난이도: 물건이 받는 충격, 장애물 박자, 밀어내는 힘, 난간, 구조 풍선. 숫자는 여기 한 곳에만 둔다.
+// 난이도: 지금은 보통맛 하나만 쓴다. 나머지 셋은 shelf/README.md 에 적어 두었다.
 export const DIFFS = [
-  { id: 0, name: '순한맛', dmg: 0.6, rails: true, rescue: 1, line: ['난간이 있고, 한 번은 풍선이 건져 줘요'] },
   { id: 1, name: '보통맛', dmg: 1, rails: false, rescue: 0, line: ['흐물 배달의 기본 맛이에요'] },
-  { id: 2, name: '매운맛', dmg: 1.3, rails: false, rescue: 0, line: ['장애물이 많고 물건이 더 잘 깨져요'] },
-  { id: 3, name: '불맛', dmg: 1.65, rails: false, rescue: 0, line: ['쉴 틈이 거의 없어요'] },
 ];
+export const diffOf = (id) => DIFFS.find((d) => d.id === id) || DIFFS[0];

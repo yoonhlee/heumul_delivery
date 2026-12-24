@@ -1,14 +1,14 @@
 // 소리 담당. 파일은 전부 assets/sound/이름.mp3 이고, 같은 이름으로 덮어쓰면 그대로 바뀐다.
 // (예: 진짜 비명을 녹음하면 scream0.mp3 = 1번 사람, scream1.mp3 = 2번 사람)
-const one = ['equip', 'swish', 'netcatch', 'whirl', 'cinch', 'cupon', 'cupoff', 'plop', 'setdown', 'toss', 'trayding', 'untie', 'jump', 'land', 'grab', 'splat', 'stretch', 'pop', 'slap', 'hit_porc', 'hit_soft', 'hit_metal', 'hit_wet', 'hit_glass', 'crack', 'shatter', 'boing', 'flop', 'flopwind', 'creak', 'doorslam', 'gatewarn', 'gateslam', 'splash', 'lever', 'reeltick', 'lightsout', 'gold', 'print', 'tear', 'seal', 'doorbell', 'fanfare', 'dooropen', 'respawn', 'ui', 'bonk', 'birds', 'sea', 'music', 'music_snow', 'music_neon', 'music_canyon', 'amb_snow', 'amb_neon', 'amb_canyon', 'hawk', 'gustwarn', 'gust', 'snowball', 'scooter', 'horn', 'whoosh', 'swinghit', 'stompwarn', 'stomp', 'sandwarn', 'sand', 'crackle', 'crumble', 'stoneback', 'spun', 'bell', 'ride', 'clunk', 'flat', 'unflat', 'rescue'];
+const one = ['equip', 'swish', 'netcatch', 'whirl', 'cinch', 'cupon', 'cupoff', 'plop', 'setdown', 'toss', 'trayding', 'untie', 'jump', 'land', 'grab', 'splat', 'stretch', 'pop', 'slap', 'hit_porc', 'hit_soft', 'hit_metal', 'hit_wet', 'hit_glass', 'crack', 'shatter', 'boing', 'flop', 'flopwind', 'creak', 'doorslam', 'gatewarn', 'gateslam', 'splash', 'lever', 'reeltick', 'lightsout', 'gold', 'print', 'tear', 'seal', 'doorbell', 'fanfare', 'dooropen', 'respawn', 'ui', 'bonk', 'birds', 'sea', 'music'];
 const many = { bub: 3, strap: 2, pant: 2, step: 4, shard: 4, reel: 3, stamp: 3, pad: 3, gasp: 2, scream: 2, oof: 2, strain: 2, yay: 2 };
 const words = ['slightly', 'quite', 'vigorously', 'very', 'crazy', 'fragile', 'slippery', 'flopping', 'floaty', 'heavy', 'bouncy', 'giraffe', 'cake', 'sloth', 'fridge', 'fish', 'glass'];
 export const SOUND_NAMES = [...one, ...Object.entries(many).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + i)), ...words.map((w) => 'say_' + w)];
 const BASE = new URL('../../assets/sound/', import.meta.url).href;
 // 되풀이하는 소리는 뒤에 같은 내용이 조금 더 붙어 있다. [시작, 길이]
-const LOOP = { stretch: [0.08, 1.0], sea: [0.12, 20], music: [0.25, 60], music_snow: [0.25, 60], music_neon: [0.25, 60], music_canyon: [0.25, 60], amb_snow: [0.12, 16], amb_neon: [0.12, 16], amb_canyon: [0.12, 16] };
+const LOOP = { stretch: [0.08, 1.0], sea: [0.12, 20], music: [0.25, 60] };
 // 맵마다 [음악, 음악 크기, 바깥 소리, 바깥 크기, 가끔 들리는 소리]
-const PLACE = { hill: ['music', 1, 'sea', 1, 'birds'], snow: ['music_snow', 0.86, 'amb_snow', 0.75, null], neon: ['music_neon', 0.8, 'amb_neon', 0.5, null], canyon: ['music_canyon', 0.86, 'amb_canyon', 0.72, 'hawk'] };
+const PLACE = { hill: ['music', 1, 'sea', 1, 'birds'] };
 const HIT = { giraffe: 'hit_porc', sloth: 'hit_porc', cake: 'hit_soft', fridge: 'hit_metal', fish: 'hit_wet', glass: 'hit_glass' };
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), R = (a, b) => a + (b - a) * Math.random(), any = (k) => k + ((Math.random() * many[k]) | 0);
 

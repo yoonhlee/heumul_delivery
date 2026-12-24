@@ -4,7 +4,6 @@ import { U } from './glsl.js';
 import { Stage } from './stage.js';
 import { applyTheme } from './theme.js';
 import { BridgeView, GateView, SlotView, BoardView, PadView, CustomerView } from './props.js';
-import { makeHazards, Rails, Balloon } from './hazards.js';
 import { CharacterView, bodyGeometry } from './character.js';
 import { CargoView } from './cargoView.js';
 import { makeTool, Tether, Tool } from './tools.js';
@@ -14,12 +13,9 @@ import { CameraRig } from './camera.js';
 import { GR } from '../sim/groups.js';
 import { levelOf } from '../sim/level.js';
 import { build as hill } from './maps/hill.js';
-import { build as snow } from './maps/snow.js';
-import { build as neon } from './maps/neon.js';
-import { build as canyon } from './maps/canyon.js';
 
 Tool.body = bodyGeometry;
-const BUILD = { hill, snow, neon, canyon };
+const BUILD = { hill };
 const V = (...a) => new T.Vector3(...a), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), _v = V();
 const drop = (g) => { g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material, o.userData.depthMat].flat()) if (m && !m.userData.keep) { for (const t of m.userData.own || []) t.dispose(); for (const u of Object.values(m.uniforms || {})) if (u.value?.userData?.draw) u.value.dispose(); m.dispose(); } }); };
 export class World {
@@ -44,7 +40,7 @@ export class World {
   attach(game) {
     this.game = game; const key = `${game.lv.id}/${game.diff.id}`; if (this.viewKey !== key) { // 난이도마다 장애물 모양이 조금씩 다르다
       this.dropGame(); this.viewKey = key; const G = this.gameG = new T.Group(); this.stage.scene.add(G); if (game.gate) this.views.push(this.gate = new GateView(G, game.gate.c)); else this.gate = null; if (game.bridge) this.views.push(this.bridge = new BridgeView(G, game.bridge.c)); else this.bridge = null;
-      this.views.push(...makeHazards(G, game, this)); if (game.diff.rails) this.views.push(new Rails(G, game)); if (game.diff.rescue) this.views.push(new Balloon(G, game)); }
+    }
     for (const c of this.chars) c.dispose(); this.chars = game.players.map((p) => new CharacterView(p.idx, this.stage.scene, (x, z, fy) => { const r = this.castDown(x, fy + 0.55, z, 1.3); return r; })); this.setCargo(null); this.debris.clear(); this.rig.snap = true; this.mode = null; }
   setCargo(c) { this.cargo?.dispose(); this.cargo = null; if (c) this.cargo = new CargoView(this.stage.scene, this.stage, this.game.combo, c); }
   // 형용사가 정해지는 순간 도구를 쥐여 준다

@@ -1,6 +1,6 @@
 // 한 판의 흐름과 물리 세계. 화면과 소리는 전혀 모른다 (node에서도 그대로 돈다).
 import { laws } from './laws.js';
-import { levelOf, DIFFS } from './level.js';
+import { levelOf, diffOf } from './level.js';
 import { GR } from './groups.js';
 import { CargoBody, GRAV } from './cargoBody.js';
 import { Player, P } from './player.js';
@@ -21,7 +21,7 @@ const _a = V(), _b = V(), _c = V();
 
 export class Game {
   constructor(R, opts = {}) {
-    this.R = R; this.lv = levelOf(opts.map || 'hill'); this.diff = DIFFS[opts.diff ?? 1]; this.pad = this.lv.pad; this.nPlayers = opts.players || 2; this.rand = mulberry32(opts.seed ?? 1);
+    this.R = R; this.lv = levelOf(opts.map || 'hill'); this.diff = diffOf(opts.diff ?? 1); this.pad = this.lv.pad; this.nPlayers = opts.players || 2; this.rand = mulberry32(opts.seed ?? 1);
     const w = this.world = new R.World({ x: 0, y: -GRAV, z: 0 });
     w.timestep = DT / SUB; w.numSolverIterations = 6;
     this.queue = new R.EventQueue(true);
