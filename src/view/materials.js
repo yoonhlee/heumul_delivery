@@ -108,7 +108,7 @@ void main(){
   vec3 c = alb * (amb + uSunCol * nl * sh * 0.55); if (shD < 0.99) c += alb * uSunCol * nl * max(shS - sh, 0.0) * jellyLight(vP) * 0.42;
   if (spec > 0.0) { float nv = max(dot(N, V), 1e-3); c += sunSpec(N, V, rough, vec3(f0)) * uSunCol * sh; float oc = sat(dot(amb, vec3(0.45))); if (rough < 0.6) c += skyRefl(reflect(-V, N), rough) * envBRDF(vec3(f0), rough, nv) * oc; }
   c += emit * (mid > 11.5 && mid < 19.5 ? mix(0.25, 1.0, uIndoor) : 1.0);
-  gl_FragColor = vec4(fogged(c, vP), 1.0);
+  gl_FragColor = vec4(mix(fogged(c, vP), vec3(1.0, 0.95, 0.86), gRim), 1.0);
 }`;
 
 export function staticMaterial(o = {}) {
