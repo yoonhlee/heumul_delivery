@@ -35,13 +35,20 @@ button:focus-visible,input:focus-visible{outline:calc(var(--u)*.45) solid var(--
 .tag.p0{color:#ffb1a8}.tag.p1{color:#aadcff}
 
 /* 기울기 접시: 체력 막대 왼쪽 끝에 붙은 작은 접시. 구슬이 테두리로 굴러가면 쏟아진다 */
-#dish{position:absolute;left:calc(var(--u)*-3.1);top:50%;width:calc(var(--u)*5.2);height:calc(var(--u)*5.2);margin-top:calc(var(--u)*-2.6);border-radius:50%;background:radial-gradient(circle at 50% 42%,#fffdf4 0 30%,#f1e4c6 62%,#d9c59b 100%);box-shadow:0 0 0 calc(var(--u)*.38) var(--ink);opacity:0;transform:scale(.4);transition:opacity .16s,transform .22s cubic-bezier(.3,1.6,.5,1)}
+#dish{position:absolute;left:calc(var(--u)*-5.6);top:50%;width:calc(var(--u)*8);height:calc(var(--u)*8);margin-top:calc(var(--u)*-4);border-radius:50%;background:radial-gradient(circle at 50% 42%,#fffdf4 0 30%,#f1e4c6 62%,#d9c59b 100%);box-shadow:0 0 0 calc(var(--u)*.38) var(--ink);opacity:0;transform:scale(.4);transition:opacity .16s,transform .22s cubic-bezier(.3,1.6,.5,1)}
 #dish.on{opacity:1;transform:none}
 #dish::before{content:"";position:absolute;inset:31%;border-radius:50%;border:calc(var(--u)*.16) dashed rgba(43,26,20,.42)}
-#dish u{position:absolute;left:calc(50% - var(--u)*.85);top:calc(50% - var(--u)*.85);width:calc(var(--u)*1.7);height:calc(var(--u)*1.7);display:block;will-change:transform}
+#dish u{position:absolute;left:calc(50% - var(--u)*1.25);top:calc(50% - var(--u)*1.25);width:calc(var(--u)*2.5);height:calc(var(--u)*2.5);display:block;will-change:transform}
 #dish u::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 34% 28%,#d8ffd0 0 12%,#5fd068 40%,#2c8b3d);box-shadow:0 calc(var(--u)*.14) calc(var(--u)*.2) rgba(43,26,20,.5)}
 #dish.warn{background:radial-gradient(circle at 50% 42%,#fff8dc 0 30%,#ffe08a 62%,#f3b83a 100%)}#dish.warn u::before{background:radial-gradient(circle at 34% 28%,#fff3c0 0 12%,#ffab1f 40%,#c46a00)}
 #dish.bad{background:radial-gradient(circle at 50% 42%,#ffeae2 0 26%,#ff9d86 60%,#ec4a30 100%);animation:shk .13s infinite}#dish.bad u::before{background:radial-gradient(circle at 34% 28%,#ffd9d0 0 12%,#f0331c 40%,#8c120a)}
+/* 머리 위 키 모양 */
+.cap{position:absolute;left:0;top:0;display:flex;align-items:center;gap:calc(var(--u)*.9);transform:translate(-50%,-100%) scale(.6);opacity:0;transition:opacity .12s,transform .16s cubic-bezier(.3,1.7,.5,1);font-family:"Black Han Sans",sans-serif;color:#fff;font-size:calc(var(--u)*3.4);line-height:1;white-space:nowrap}
+.cap.on{opacity:1;transform:translate(-50%,-100%)}
+.cap kbd{font:inherit;font-size:calc(var(--u)*2.9);color:var(--ink);background:linear-gradient(#fffdf6,#efe4cc);border-radius:calc(var(--u)*.9);padding:.42em .7em .34em;box-shadow:0 0 0 calc(var(--u)*.28) var(--ink),0 calc(var(--u)*.95) 0 calc(var(--u)*.28) var(--ink);animation:tap .62s infinite}
+.cap b{font-weight:400;-webkit-text-stroke:calc(var(--u)*.95) var(--ink);paint-order:stroke fill}
+.cap.go{font-size:calc(var(--u)*4.4)}.cap.go kbd{background:linear-gradient(#ffe27a,#ffb81f);font-size:calc(var(--u)*3.6);animation-duration:.26s}
+@keyframes tap{0%,55%{translate:0 0}70%,85%{translate:0 calc(var(--u)*.6)}}
 /* 말풍선 */
 .bub{position:absolute;left:0;top:0;font-size:calc(var(--u)*3.2);line-height:1;color:var(--ink);background:var(--cream);border-radius:.62em;padding:.34em .6em .26em;white-space:nowrap;opacity:0;transform:translate(-50%,-100%) scale(.5);transform-origin:50% 120%;box-shadow:0 0 0 calc(var(--u)*.3) var(--ink)}
 .bub::after{content:"";position:absolute;left:calc(50% + var(--tx,0px));top:100%;width:.5em;height:.5em;margin:-.22em 0 0 -.25em;background:inherit;transform:rotate(45deg);box-shadow:calc(var(--u)*.3) calc(var(--u)*.3) 0 0 var(--ink);clip-path:polygon(100% 0,200% 100%,200% 200%,0 200%,0 100%)}

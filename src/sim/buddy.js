@@ -36,7 +36,7 @@ export class Buddy extends Bot {
     if (straight || T.bias > 0.25) { const qx = c.x - h.pos.x, qz = c.z - h.pos.z, ql = Math.hypot(qx, qz) || 1, R = Math.hypot(p.pos.x - c.x, p.pos.z - c.z), ex = c.x + qx / ql * R - p.pos.x, ez = c.z + qz / ql * R - p.pos.z, el = Math.hypot(ex, ez), k = el > 0.25 ? Math.min(0.55, (el - 0.25) * 0.9) * (mv > 0.15 || Math.abs(lat) > 0.15 || T.bias > 0.1 ? 1 : 0.3) / (el || 1) : 0; out.x += ex * k; out.z += ez * k; }
     if (p.stretch > 0.3) { const gx = p.gripCenter.x - p.pos.x, gz = p.gripCenter.z - p.pos.z, gd = Math.hypot(gx, gz) || 1, k = clamp((p.stretch - 0.3) * 1.8, 0, 1.3); out.x = out.x * (1 - 0.6 * Math.min(1, k)) + gx / gd * k; out.z = out.z * (1 - 0.6 * Math.min(1, k)) + gz / gd * k; }
     const m = Math.hypot(out.x, out.z), top = Math.max(0.35, Math.hypot(w.x, w.z)); if (m > top) { out.x *= top / m; out.z *= top / m; } void front;
-    if (this.oops && g.time > this.oops) { this.oops = 0; this.lastSay = -99; this.say('oops', 0); } if (T.m > 0.55) this.say('tilt', 7); const x0 = out.x, z0 = out.z; this._hazard(p, out, true); if (this.gateWait && Math.hypot(x0, z0) > 0.3) this.say('gate', 5);
+    if (T.vain !== this.vn) { if (T.vain > (this.vn ?? 0)) this.say('calm', 4); this.vn = T.vain; } if (this.oops && g.time > this.oops) { this.oops = 0; this.lastSay = -99; this.say('oops', 0); } if (T.m > 0.55) this.say('tilt', 7); const x0 = out.x, z0 = out.z; this._hazard(p, out, true); if (this.gateWait && Math.hypot(x0, z0) > 0.3) this.say('gate', 5);
     return this._safe(p, out);
   }
 

@@ -82,6 +82,7 @@ export class Sound {
       case 'gateShut': S.shot('gateslam', { g: 0.45 * S.near(e, g) }); break;
       case 'gateHit': S.shot('gateslam', { g: 0.8, r: 1.1 }); break;
       case 'yo': S.shot((e.lone ? 'strain' : 'yeong') + (e.p % 2), { g: e.lone ? 0.4 : 0.62, r: R(0.98, 1.03), v: true }); break;
+      case 'yoVain': S.shot('strain' + (e.p % 2), { g: 0.5, r: R(1.12, 1.2), v: true }); break;
       case 'cha': S.shot('cha' + (e.p % 2), { g: 0.72, r: R(0.98, 1.03), v: true }); S.shot('cha' + (e.q % 2), { g: 0.4, r: R(0.98, 1.03), d: 0.035, v: true }); S.shot('steady', { g: 0.45 + 0.2 * e.k, r: heft(g) * (0.94 + 0.12 * e.k) }); break;
       case 'phew': if (S.gate('ph', 1)) S.shot('pant' + (e.p % 2), { g: 0.5, r: 1.15, v: true }); break;
       case 'topple': S.shot('topple', { g: 0.7, r: heft(g) * R(0.96, 1.04) }); break;

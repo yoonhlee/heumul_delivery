@@ -1,4 +1,5 @@
 // 화면 글자: 평소엔 셋만(이름, 체력, 동료 이름). 나머지는 필요할 때만 나온다.
+import { YO } from '../sim/teeter.js';
 import { oneLiner, culpritText, mmss } from './lines.js';
 import { MAP_IDS, DIFFS, levelOf, diffOf } from '../sim/level.js';
 import { TOOL } from '../sim/tools.js';
@@ -7,7 +8,7 @@ const CHILI = '<svg viewBox="0 0 20 20"><path class="c" d="M5 5.2c3.6-1.7 7 .2 7
 const PICKER = () => MAP_IDS.length * DIFFS.length < 2 ? '' : `<div id="maps" class="nav" role="radiogroup" aria-label="배달할 동네">${MAP_IDS.map((id) => `<button class="stamp" role="radio" data-map="${id}"><span class="paper"><i class="pic m-${id}"></i><span class="nm">${levelOf(id).name}</span><span class="dots">${DIFFS.map((d) => `<i class="h${d.id}" title="${d.name}">${d.name[0]}</i>`).join('')}</span></span><span class="mark" aria-hidden="true"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25"/><circle cx="30" cy="30" r="17"/><path d="M20 31l7 7 13-15"/></svg></span></button>`).join('')}</div>
 <div id="diffs" class="nav" role="radiogroup" aria-label="난이도">${DIFFS.map((d) => `<button class="heat h${d.id}" role="radio" data-diff="${d.id}"><span class="ch">${d.id ? CHILI.repeat(d.id) : CHILI.replace('<svg', '<svg class="mild"')}</span>${d.name}</button>`).join('')}</div><div id="pline" class="out" aria-live="polite"></div>`;
 const HTML = () => `<div id="veil"><i></i><div class="blob"></div></div>
-<div id="name" class="disp" aria-live="polite"></div><div id="hp"><i></i><b></b><span id="dish"><u></u></span></div><div id="tags"></div><div id="bubs"><div class="bub"></div><div class="bub"></div></div>
+<div id="name" class="disp" aria-live="polite"></div><div id="hp"><i></i><b></b><span id="dish"><u></u></span></div><div id="tags"></div><div id="bubs"><div class="bub"></div><div class="bub"></div></div><div id="caps"><div class="cap"><kbd></kbd><b></b></div><div class="cap"><kbd></kbd><b></b></div></div>
 <div id="stamp" class="disp"><span class="out"></span><span class="out"></span><span class="out"></span></div>
 <div id="hint"></div><div id="give" class="out"><span>포기하는 중</span><div><b></b></div></div>
 <div id="touch"><div id="stick"><i><b></b></i></div><button class="tb" id="tj">점프</button><button class="tb" id="tg">잡기</button></div>
@@ -42,15 +43,18 @@ export class UI {
   setTags(names) { this.tags.innerHTML = names.map((n, i) => `<div class="tag out p${i}" data-i="${i}" style="opacity:0">${esc(n)}</div>`).join(''); this.tagEls = [...this.tags.children]; }
   // 머리 위 말풍선: 영— / 차!
   bubble(i, text, sec, cls = '') { const b = this.bubs[i]; if (!b) return; if (/say/.test(cls) && b.t > 0.2 && !/say/.test(b.cls)) return; b.fresh = !(b.t > 0); b.t = sec; b.cls = cls; b.el.className = 'bub'; void b.el.offsetWidth; b.el.textContent = text; b.el.style.setProperty('--sec', sec + 's'); b.el.className = `bub on ${cls}`; b.w = b.el.offsetWidth / 2; b.h = b.el.offsetHeight; }
+  // 머리 위 키 모양: 누가 무엇을 눌러야 하는지. go면 지금 당장
+  cap(i, key, word, go, x, y) { const c = (this.capEl ??= [...document.querySelectorAll('#caps .cap')].map((el) => ({ el, k: '' })))[i], k = key ? `${key}|${word}|${go}` : ''; if (c.k !== k) { c.k = k; if (k) { c.el.children[0].textContent = key; c.el.children[1].textContent = word; c.el.classList.toggle('go', go); } c.el.classList.toggle('on', !!k); } if (k) c.el.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`; }
   unbubble(k) { for (const b of this.bubs) if (b.t > 0 && b.cls === k) { b.t = 0; b.el.classList.remove('on'); } }
   // 말풍선은 물건과 눈금을 가리지 않게 바깥쪽으로 비켜 서고, 꼬리만 머리를 가리킨다. L: [[몇째, x, y], …], H: 눈금 자리(가운데 아래), U: 글자 단위
   placeBubbles(L, H, U) {
-    const B = L.map(([i, x, y]) => ({ b: this.bubs[i], x, y, x0: x })).filter((o) => o.b?.t > 0), gap = 0.8 * U; for (const o of B) { const { b } = o, near = o.y - b.h < H[1] + gap && o.y > H[1] - 3 * U - gap, w = b.w + 7.6 * U + gap; /* 왼쪽 끝에는 구슬 접시가 더 튀어나와 있다 */ if (near && Math.abs(o.x - H[0]) < w) { b.side = o.x - H[0] > (b.side > 0 ? -2 : 2) * U ? 1 : -1; o.x = H[0] + b.side * (w + (b.side < 0 ? 2.6 * U : 0)); } else b.side = 0; }
+    const B = L.map(([i, x, y]) => ({ b: this.bubs[i], x, y, x0: x })).filter((o) => o.b?.t > 0), gap = 0.8 * U; for (const o of B) { const { b } = o, near = o.y - b.h < H[1] + gap && o.y > H[1] - 5 * U - gap, w = b.w + 7.6 * U + gap; /* 왼쪽 끝에는 구슬 접시가 더 튀어나와 있다 */ if (near && Math.abs(o.x - H[0]) < w) { b.side = o.x - H[0] > (b.side > 0 ? -2 : 2) * U ? 1 : -1; o.x = H[0] + b.side * (w + (b.side < 0 ? 5.4 * U : 0)); } else b.side = 0; }
+    for (const o of B) for (const [i, x, y] of L) { const { b } = o; if (this.bubs[i] === b || o.y < y + 3 * U || o.y - b.h > y + 15 * U) continue; const need = b.w + 4.6 * U; if (Math.abs(o.x - x) < need) o.x = x + (o.x0 >= x ? 1 : -1) * need; } // 짝의 몸을 덮지 않게 바깥으로
     if (B.length > 1) { const [p, q] = B[0].x <= B[1].x ? B : [B[1], B[0]], need = p.b.w + q.b.w + gap - (q.x - p.x); if (need > 0 && Math.abs(p.y - q.y) < Math.max(p.b.h, q.b.h)) { p.x -= need / 2; q.x += need / 2; } }
     for (const o of B) { const { b } = o, m = b.w + 1.5 * U, x = Math.min(innerWidth - m, Math.max(m, o.x)); b.sx = b.fresh ? x : b.sx + (x - b.sx) * 0.35; b.fresh = false; b.el.style.translate = `${b.sx.toFixed(1)}px ${Math.max(b.h + U, o.y).toFixed(1)}px`; b.el.style.setProperty('--tx', `${Math.max(-b.w * 0.72, Math.min(b.w * 0.72, o.x0 - b.sx)).toFixed(1)}px`); }
   }
   // 기울기 접시: 구슬이 테두리에 닿으면 쏟아진다
-  setLean(x, y, m, on) { this.dish.classList.toggle('on', on && m > 0.12); this.dish.classList.toggle('warn', m > 0.5); this.dish.classList.toggle('bad', m > 0.76); this.ball.style.transform = `translate(${(x * 100).toFixed(1)}%,${(y * 100).toFixed(1)}%)`; }
+  setLean(X, Y, M, on) { const q = this.lq ||= [0, 0, 0], k = M < q[2] ? 0.16 : 0.45; q[0] += (X - q[0]) * k; q[1] += (Y - q[1]) * k; q[2] += (M - q[2]) * k; const [x, y, m] = q; /* “차!” 하면 구슬이 또르르 가운데로 돌아온다 */ this.dish.classList.toggle('on', on && m > 0.08); this.dish.classList.toggle('warn', m >= YO.ripe); this.dish.classList.toggle('bad', m > 0.76); this.ball.style.transform = `translate(${(x * 100).toFixed(1)}%,${(y * 100).toFixed(1)}%)`; }
   place(el, x, y, on) { el.style.opacity = on ? '' : 0; if (on) el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }
   setHp(hp, on) { this.hp.classList.toggle('on', on); const k = Math.max(0, hp / 100); this.lag += (k - this.lag) * 0.08; if (this.lag < k) this.lag = k; this.hpB.style.transform = `scaleX(${k})`; this.hpI.style.transform = `scaleX(${this.lag})`; this.hp.classList.toggle('mid', hp < 70 && hp >= 35); this.hp.classList.toggle('low', hp < 35); }
   setName(c) { if (c) { const w = c.adv.ko; this.name.innerHTML = c.name.startsWith(w) ? `<b class="ad a${Math.min(4, Math.round((c.s - 0.5) * 2.4))}">${esc(w)}</b>${esc(c.name.slice(w.length))}` : esc(c.name); } this.name.classList.toggle('on', !!c); this.name.classList.remove('sm'); if (c) this.name.classList.toggle('rare', !!c?.rare); }

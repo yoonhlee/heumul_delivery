@@ -21,7 +21,7 @@ const TOOL_HINT = {
 };
 const NEWBIE = '신입', JOIN = 0.9; // 혼자 할 때 둘째 자리에 앉는 짝의 이름, 친구가 이어받을 때 누르고 있을 시간
 // 신입이 하는 말
-const SAY = { here: '여기 잡을게요!', alone: '혼자선 못 들어요!', tilt: '기울어요!', oops: '앗, 네!', gate: '잠깐만요!' };
+const SAY = { calm: '아직 괜찮아요!', here: '여기 잡을게요!', alone: '혼자선 못 들어요!', tilt: '기울어요!', oops: '앗, 네!', gate: '잠깐만요!' };
 const isTouch = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches;
 
 class App {
@@ -68,7 +68,7 @@ class App {
       if (e.t === 'reveal') { ui.clearStamp(); const c = e.combo, d = c.rare ? 620 : 60; [c.adv, c.adj, c.noun].forEach((w, i) => ui.after(d + i * 230, () => { ui.stampWord(i, w.ko, c.rare); this.world.rig.shake(0.3); this.snd.play('stamp', { i, rare: c.rare }); })); ui.after(d + 520, () => this.snd.announce(c)); ui.after(1700 + (c.rare ? 260 : 0), () => { ui.stampOut(); this.nameC = c; }); ui.say(''); }
       if (e.t === 'go') { this.goT = 0; this.grabbed = this.tipDone = false; this.tipHold = 0; this.tipNow = ''; } if (e.t === 'grab' || e.t === 'hook') this.grabbed = true;
       if (!this.bots) { const n = this.rec.seenTip ||= {}, once = (k, t, m = 2) => { if ((n[k] || 0) < m) { n[k] = (n[k] || 0) + 1; this.tip(t); store.set('rec', this.rec); } }; if (e.t === 'castMiss' && e.tap) once('tap', '꾹 누르고 있어야 걸려요'); if (e.t === 'toss') once('toss', '떨어지는 자리에서 받아요'); if (e.t === 'spent') once('spent', '멈춰 서면 힘이 돌아와요'); if (e.t === 'cupOff') once('cup', '하나 떨어졌어요! 잠깐 천천히'); }
-      if (e.t === 'yo') { if (e.lone) ui.bubble(e.p, '으쌰…', 0.7, 'lone'); else ui.bubble(e.p, '영—', YO.win, 'yo'); } if (e.t === 'cha') { ui.bubble(e.q, '영', 0.5, 'cha'); ui.bubble(e.p, '차!', 0.75, 'cha big'); if (!this.bots) { this.rec.yo = (this.rec.yo || 0) + 1; store.set('rec', this.rec); } this.world.rig.shake(0.16 + 0.1 * e.k); this.beat = 0.03; this.buzz(0.5, 90); } if (e.t === 'yoMiss') ui.bubble(e.p, '…응?', 0.9, 'miss'); if (e.t === 'phew') ui.bubble(e.p, '휴!', 0.8, 'say'); if (e.t === 'say') ui.bubble(e.p, SAY[e.k], 1.5, 'say'); if (e.t === 'topple') { ui.unbubble('yo'); this.buzz(1, 260); this.world.rig.shake(0.5); }
+      if (e.t === 'yo') { if (e.lone) ui.bubble(e.p, '으쌰…', 0.7, 'lone'); else ui.bubble(e.p, '영—', YO.win, 'yo'); } if (e.t === 'cha') { ui.bubble(e.q, '영', 0.5, 'cha'); ui.bubble(e.p, '차!', 0.75, 'cha big'); if (!this.bots) { this.rec.yo = (this.rec.yo || 0) + 1; store.set('rec', this.rec); } this.world.rig.shake(0.16 + 0.1 * e.k); this.beat = 0.03; this.buzz(0.5, 90); } if (e.t === 'yoMiss') ui.bubble(e.p, '…응?', 0.9, 'miss'); if (e.t === 'yoVain') { ui.bubble(e.p, e.n > 2 ? '으악' : '어어?', 0.7, 'miss'); this.world.rig.shake(0.2); if (!this.bots && (this.rec.vain || 0) < 3) { this.rec.vain = (this.rec.vain || 0) + 1; store.set('rec', this.rec); this.tip('똑바를 때 추켜올리면 휘청해요. 노래질 때까지 참아요', 3); } } if (e.t === 'phew') ui.bubble(e.p, '휴!', 0.8, 'say'); if (e.t === 'say') ui.bubble(e.p, SAY[e.k], 1.5, 'say'); if (e.t === 'topple') { ui.unbubble('yo'); this.buzz(1, 260); this.world.rig.shake(0.5); }
       if ((e.t === 'hook' || e.t === 'trayCatch') && this.scene === 'play') this.beat = 0.058;
       if (e.t === 'fail') { ui.setHp(g.hp, false); if (e.kind === 'fall' || e.kind === 'ascend') { this.slow = 0.32; this.slowT = 1.0; } if (e.kind === 'break') { this.slow = 0.45; this.slowT = 0.35; } }
       if (e.t === 'success') { ui.setHp(g.hp, false); { const k = `${g.lv.id}/${g.diff.id}`, r = this.rec.m[k] ||= { n: 0, best: 0, s: 0, t: 599 }; r.n++; r.best = Math.max(r.best, g.best); r.s = Math.max(r.s, e.stars ?? g.result?.stars ?? 1); r.t = Math.min(r.t, g.runTime); store.set('rec', this.rec); } this.world.board.set(g.streak, g.best); }
@@ -82,9 +82,16 @@ class App {
   }
   // 함께 들기 한 줄. 영차가 손에 익을 때까지만, 그 뒤로는 자리가 틀렸을 때만 알려 준다
   liftHint(g, tch) {
-    if (g.phase !== 'carry') { this.sideT = 0; return ''; } const T = g.tt, me = g.players[0], n = this.rec.yo || 0, K = tch || this.input.last === 'pad' ? '점프 단추' : g.solo ? '스페이스' : '점프 키', held = g.players.filter((p) => p.grips).length; this.sideT = held === 2 && T.bias > 0.6 ? (this.sideT || 0) + this.fdt : 0;
-    if (this.sideT > 0.7) return '한쪽에 몰렸어요. 맞은편을 들어요'; if (T.pull > 0.5 && held === 1) return me.grips ? '혼자서는 못 끌어요. 짝을 기다려요' : '같이 들어야 움직여요'; if (n >= 4 || held < 2) return '';
-    if (T.call) return g.solo && T.call.p === 0 ? '' : `지금 ${K}로 “차!”`; return T.m > 0.34 ? `기울어요! ${K}로 “영—”` : '';
+    if (g.phase !== 'carry') { this.sideT = 0; return ''; } const T = g.tt, me = g.players[0], n = this.rec.yo || 0, held = g.players.filter((p) => p.grips).length; this.sideT = held === 2 && T.bias > 0.6 ? (this.sideT || 0) + this.fdt : 0;
+    if (this.sideT > 0.7) return '한쪽에 몰렸어요. 맞은편을 들어요'; if (T.pull > 0.5 && held === 1) return me.grips ? '혼자서는 못 끌어요. 짝을 기다려요' : '같이 들어야 움직여요'; if (n >= 6 || held < 2 || this.tipNow) return ''; if (T.down) return '누웠어요! 영차로 일으켜 세워요'; return !T.call && T.m >= YO.ripe && T.m < 0.75 ? (n < 2 ? '노래지면 “영—”, 짝이 “차!”' : '참을수록 반듯하게 서요') : '';
+  }
+  // 이 사람이 점프할 때 누르는 것
+  jumpKey(i) { const inp = this.input; if (inp.touch.on) return '점프'; const pads = inp.pads().filter(Boolean).length; if (this.game.solo ? inp.last === 'pad' : pads > 1 || (pads === 1 && i === 1)) return 'A'; return i ? '마침표 .' : '스페이스'; }
+  // 영차가 손에 익을 때까지 누를 사람 머리 위에 키를 띄운다. 처음 두 번은 시간도 느려진다
+  caps(TG, U) {
+    const g = this.game, T = g.tt, ok = g.phase === 'carry' && T.both && (this.rec.yo || 0) < 8, L = [null, null]; if (ok) for (const o of TG) { const i = +o.el.dataset.i; if (g.solo && i === 1) continue; if (T.call) { if (T.call.p !== i) L[i] = ['차!', true]; } else if (T.m > 0.44 && !(this.ui.bubs[i].t > 0)) L[i] = [T.down ? '일으켜요' : '영—', false]; if (L[i]) this.ui.cap(i, this.jumpKey(i), ...L[i], o.x, o.y - 4.6 * U); }
+    for (const i of [0, 1]) if (!L[i]) this.ui.cap(i, '');
+    if (T.call && !this.bots && (this.rec.yo || 0) < 2 && L.some((l) => l?.[1])) { this.slow = 0.38; this.slowT = 0.05; }
   }
   tip(t, sec = 2.4) { this.tipNow = t; this.tipT = sec; }
   hints() { this.touchUI(); const g = this.game, ui = this.ui, tch = this.input.touch.on, pad = this.input.last === 'pad'; let h = ''; if (this.first && g.phase === 'ready' && g.phaseT > 1.2) { const p = g.players[g.puller], k = tch ? '잡기 단추' : pad ? 'X 단추' : p.idx ? '/ 키' : 'F 키'; h = p.nearLever ? `${k}로 레버를 당겨요` : `${g.solo ? '' : this.names[p.idx] + ', '}오른쪽 레버로 가요`; } else h = this.liftHint(g, tch) || this.toolHint(g, tch); ui.say(h); ui.giving(g.phase === 'carry' ? (g.giveUp / 2 || (g.players.some((p) => p.input.giveup) ? 0.03 : 0)) : 0, g.players.every((p) => p.input.giveup)); }
@@ -112,7 +119,7 @@ class App {
     const party = g.phase === 'ending' && g.result?.ok, TG = []; g.players.forEach((p) => { const el = ui.tagEls[p.idx], show = p.state !== 'gone' && (g.phase === 'carry' || g.phase === 'ready' || party); if (show) { w.project(w.char(p.idx).headPos(this.acc / DT, new T.Vector3()), a); if (a.on) TG.push({ el, x: a.x, y: a.y }); else ui.place(el, 0, 0, false); } else ui.place(el, 0, 0, false); });
     if (TG.length > 1) { const [p, q] = TG[0].y < TG[1].y ? TG : [TG[1], TG[0]], need = 3.3 * U1, over = Math.max(0, 1 - Math.abs(p.x - q.x) / (9 * U1)); if (over > 0 && q.y - p.y < need) p.y -= (need - (q.y - p.y)) * Math.min(1, over * 3); } // 두 이름이 겹치면 뒤쪽 이름이 위로 비킨다
     for (const o of TG) { ui.place(o.el, o.x, o.y, true); if (on && Math.abs(o.x - H[0]) < 11 * U1 && o.y > H[1] - 3.4 * U1 && o.y - 3.3 * U1 < H[1]) lift = Math.max(lift, H[1] - o.y + 3.6 * U1); }
-    { const d = w.rig.dir, L = g.tt; ui.setLean(L.x * -d.z + L.z * d.x, -(L.x * d.x + L.z * d.z), L.m, on && g.holders > 0); ui.placeBubbles(TG.map((o) => [+o.el.dataset.i, o.x, o.y - 4.5 * U1]), cg ? [H[0], Math.max(H[1] - (this.lift || 0), w.stage.h * 0.112)] : [-999, 0], U1); }
+    { const d = w.rig.look.clone().sub(w.rig.pos).setY(0).normalize(), L = g.tt; this.caps(TG, U1); ui.setLean(L.x * -d.z + L.z * d.x, -(L.x * d.x + L.z * d.z), L.m, on && g.holders > 0); ui.placeBubbles(TG.map((o) => [+o.el.dataset.i, o.x, o.y - 4.5 * U1]), cg ? [H[0], Math.max(H[1] - (this.lift || 0), w.stage.h * 0.112)] : [-999, 0], U1); }
     // 이름과 겹치면 체력 막대가 살짝 비켜 준다
     if (cg) { this.lift = (this.lift || 0) + (lift - (this.lift || 0)) * 0.22; ui.hp.style.transform = `translate(${H[0].toFixed(1)}px,${Math.max(H[1] - this.lift, w.stage.h * 0.112).toFixed(1)}px) translate(-50%,-100%)`; } }
   titleTick(dt) {

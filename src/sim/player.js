@@ -40,15 +40,15 @@ export class Player {
     this.grounded = true; this.stretch = 0; this.stretchT = 0; this.col.setCollisionGroups(GR.player); this.jumpBuf = 0; this.teleported = true;
   }
 
-  knock(vx, vy, vz, game) {
+  knock(vx, vy, vz, game, dur = 1.05) {
     if (this.state !== 'walk') return false;
     game.release(this, 'fall');
-    this.state = 'down'; this.stateT = 0;
+    this.state = 'down'; this.stateT = 0; this.downT = dur;
     const b = this.body, v = b.linvel();
     b.lockRotations(false, true); b.setEnabledRotations(true, true, true, true);
     b.setLinvel({ x: v.x * 0.5 + vx, y: Math.max(v.y, 0) + vy, z: v.z * 0.5 + vz }, true);
     const h = Math.hypot(vx, vz), dx = h > 0.3 ? vx / h : Math.sin(this.yaw), dz = h > 0.3 ? vz / h : Math.cos(this.yaw);
-    b.setAngvel({ x: dz * 7.5, y: 0, z: -dx * 7.5 }, true);
+    { const w = dur < 1 ? 5.2 : 7.5; b.setAngvel({ x: dz * w, y: 0, z: -dx * w }, true); }
     this.col.setFriction(0.8);
     return true;
   }
@@ -77,7 +77,7 @@ export class Player {
     }
     if (this.state === 'down') {
       const r = b.rotation(); this.tilt.set(r.x, r.y, r.z, r.w);
-      if (this.stateT > 1.05 && (Math.abs(v.y) < 1.5 || this.stateT > 2.2)) {
+      if (this.stateT > this.downT && (Math.abs(v.y) < 1.5 || this.stateT > 2.2)) {
         b.lockRotations(true, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); b.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
         this.col.setFriction(0); this.state = 'walk'; this.stateT = 0; this.getUp = 1; game.emit({ t: 'getup', p: this.idx });
       } else return;
