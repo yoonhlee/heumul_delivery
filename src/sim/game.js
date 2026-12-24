@@ -256,10 +256,10 @@ export class Game {
     const safe = this.phase !== 'carry' || !cg.active || !cg.touched; // 아무도 손대기 전에는 금이 안 간다
     let tough = cg.tough; if (cg.calm > 0) tough += (cg.flopV ?? 1.4) + 1.1; if (cg.adj === 'bouncy') tough += 0.5;
     // 손에 들려 있으면 말랑한 팔이 충격을 받아 준다. 놓쳐서 떨어뜨리면 그대로 다 맞는다.
-    const held = this.holders > 0; if (held) tough += 0.75;
+    const held = this.holders > 0; if (held) tough += 0.75; if (this.tt.both && this.tt.hopT < 0.9 && dir?.y > 0.5) tough += 1.4; // “차!” 하고 솟았다 내려앉을 때는 둘이 받치고 있다
     const over = dv - tough, top = 52 * cap + (cg.adj === 'fragile' ? 9 * cg.s : 0);
     let dmg = 0; if (over > 0 && !safe) dmg = Math.min(17 * cg.frag * (held ? 0.62 : 1) * Math.pow(over, 1.12) * this.diff.dmg, top);
-    if (held && cg.adj === 'fragile') dmg = this._cushion(dmg / 0.62, pos); // 뽁뽁이가 대신 터진다
+    if (held && cg.adj === 'fragile') dmg = Math.min(this._cushion(dmg / 0.62, pos), top * 0.62); // 뽁뽁이가 대신 터진다. 알이 다 터졌어도 들고 있는 동안 한 방에 박살 나지는 않는다
     if (this.tt.spill && !held && dir?.y > 0.4 && (cg.up(_b).y < 0.72 || this.time - this.tt.spill.t > 0.6)) { // 옆구리가 땅에 닿을 때
       const d = this.tt.spill.d; dmg = Math.min(Math.max(dmg, d), d * 2); this.tt.spill = null; } // 기울어 쏟아진 물건은 낮은 데서 떨어져도 크게 다친다
     this.emit({ t: 'hit', v: dv, pos, dir, dmg });
