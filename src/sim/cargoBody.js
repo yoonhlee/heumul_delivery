@@ -4,7 +4,7 @@ import { GR } from './groups.js';
 import { Vector3, Quaternion, Matrix3, clamp, quatToRotVec, V } from './mathx.js';
 
 export const GRAV = 18;
-const _q = new Quaternion(), _q2 = new Quaternion(), _qr = new Quaternion(), _v = V(), _v2 = V(), _v3 = V(), _u = V();
+const _q = new Quaternion(), _q2 = new Quaternion(), _qr = new Quaternion(), _qd = new Quaternion(), _v = V(), _v2 = V(), _v3 = V(), _u = V();
 
 const eulerQ = (r) => {
   const q = new Quaternion(), a = new Quaternion();
@@ -152,7 +152,7 @@ export class CargoBody {
     for (const l of limbs) {
       const pr = l.parent.body.rotation(), cr = l.body.rotation();
       _q.set(pr.x, pr.y, pr.z, pr.w); _q2.set(cr.x, cr.y, cr.z, cr.w);
-      _qr.copy(_q).multiply(l.rest);
+      _qr.copy(_q).multiply(l.rest); if (l.neck && nHeld && this.duck?.a > 0.01 && l.name !== 'neck2') { const d = this.duck, a = l.name === 'neck0' ? d.a : 0.1 * d.a, h = Math.sin(a / 2); _qr.premultiply(_qd.set(d.z * h, 0, -d.x * h, Math.cos(a / 2))); } // 낮은 문 앞에서는 머리를 숙인다
       _qr.invert().premultiply(_q2); // child * target^-1 (월드 오차)
       quatToRotVec(_qr, _v);
       const wc = l.body.angvel(), wp = l.parent.body.angvel();
@@ -187,7 +187,7 @@ export class CargoBody {
     if (this.adj === 'floaty') {
       const v = this.root.body.linvel(), drag = this.lift > 0 ? 1.1 : 0.35;
       // 팔이나 꼬리를 잡힌 채 몸통이 머리 위로 떠오르면 풍선처럼 그 높이에 머문다 (손이 빠지지 않게)
-      const ease = nHeld && this.lift > 0 && this.limbs.length ? 1 - 1.3 * clamp((this.root.body.worldCom().y - (this.handY ?? 1e9) - 0.35) / 0.6, 0, 1) : 1;
+      const cake = this.combo.noun.id === 'cake', ease = nHeld && this.lift > 0 && (cake || this.limbs.length) ? 1 - 1.3 * clamp((this.root.body.worldCom().y - (this.handY ?? 1e9) - (cake ? 0.12 : 0.35)) / 0.6, 0, 1) : 1; // 큰 케이크는 덜 떠야 창고 문 밑을 지난다
       for (const p of this.parts) {
         const pv = p.body.linvel();
         let up = this.tied ? (Math.abs(pv.y) < 9 ? -p.m * GRAV * 0.8 : 0) : this.lift > 0 ? this.liftForce(nHeld) * p.frac * ease : 0;

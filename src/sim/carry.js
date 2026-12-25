@@ -6,6 +6,7 @@ import { clamp, V, Quaternion } from './mathx.js';
 import { mulberry32 } from './rng.js';
 import { P } from './player.js';
 import { GRAV } from './cargoBody.js';
+import { GR } from './groups.js';
 
 export const C = {
   tilt: 0.6,            // L = 1일 때 물건 각도 (rad)
@@ -78,7 +79,7 @@ export function stepCarry(game, dt) {
   } else { L.x = L.z = L.vx = L.vz = L.m = 0; L.bx = L.bz = 0; }
   if (play) for (const p of H) {
     const load = loadOf(cg, n), T = endure(load) / D.tire, slip = adj === 'slippery' ? s : 0;
-    let use = 1 + 0.9 * L.m + (L.walk < 0.2 ? -0.3 : 0) + (p.grounded ? 0 : 0.3); if (slip) use += 0.16 * slip * L.walk + 0.55 * slip * L.m; if (p.gripQ < 1) use += (1 - p.gripQ) * 0.5; use += Math.min(1, L.bias) * 0.5; if (drag) use *= 0.66; if (p.lower !== undefined) use = 0.4;
+    let use = 1 + 0.9 * L.m + (L.walk < 0.2 ? -0.3 : 0) + (p.grounded ? 0 : 0.3); if (slip) use += (0.13 * L.walk + 0.45 * L.m) * slip / (n > 1 ? 1.5 : 1); if (p.gripQ < 1) use += (1 - p.gripQ) * 0.5; use += Math.min(1, L.bias) * 0.5; if (drag) use *= 0.66; if (p.lower !== undefined) use = 0.4;
     p.power = Math.max(0, p.power - use * dt / T); if (p.power < C.weak && !p.weak) { p.weak = true; game.emit({ t: 'weak', p: p.idx }); }
     if (p.power <= 0) { game.release(p, 'tired'); p.numb = true; }
   }
@@ -110,6 +111,18 @@ function tow(game, dt) {
   const L = game.lean, cg = game.cargo, b = cg.root.body, w = b.angvel(), r = b.rotation(), c = b.worldCom(); let x = 0, z = 0; for (const p of game.players) if (p.grips) { const dx = p.pos.x - c.x, dz = p.pos.z - c.z, d = Math.hypot(dx, dz) || 1; x += dx / d; z += dz / d; } const l = Math.hypot(x, z); if (l < 0.3) return;
   L.tow = Math.min(1, (L.tow || 0) + dt * 2); const a = C.tow * L.tow; _g.set(x / l * Math.sin(a), Math.cos(a), z / l * Math.sin(a)); _u.copy(L.up).applyQuaternion(_q.set(r.x, r.y, r.z, r.w)); const e = Math.acos(clamp(_u.dot(_g), -1, 1)); if (e > 1.1) return; _u.cross(_g); const n = _u.length(); if (n > 1e-4) _u.multiplyScalar(e / n);
   const K = 7, f = 1 - Math.exp(-dt * 20); b.setAngvel({ x: w.x + (_u.x * K - w.x) * f, y: w.y, z: w.z + (_u.z * K - w.z) * f }, true);
+}
+// 기린은 낮은 문이 다가오면 가는 쪽으로 머리를 숙여 먼저 들이민다. 이미 문에 바짝 붙어 있으면 뒤로 젖혀서 지나간다
+const NECK = 2.75;
+export function duck(game, dt) {
+  const cg = game.cargo; if (cg.combo.noun.id !== 'giraffe') return; const D = cg.duck ||= { a: 0, w: 0, x: 0, z: -1, on: false }, free = () => { if (D.on) { D.on = false; for (const l of cg.limbs) if (l.neck) for (const { col } of l.cols) col.setCollisionGroups(GR.cargo); } };
+  if (!game.holders) { D.a = D.w = 0; free(); return; }
+  let vx = 0, vz = 0; for (const p of game.players) if (p.grips) { vx += (p.vel.x - p.groundVel.x) / game.holders; vz += (p.vel.z - p.groundVel.z) / game.holders; } const v = Math.hypot(vx, vz), c = cg.root.body.worldCom(), n0 = cg.limbs[0].body.translation();
+  const room = (x, z) => { const h = game.world.castRay(new game.R.Ray({ x, y: c.y, z }, { x: 0, y: 1, z: 0 }), 4.4, true, undefined, GR.worldRay); return h && h.timeOfImpact > 0.02 ? c.y + h.timeOfImpact - n0.y : 9; }; let low = 9;
+  if (D.a < 0.12) { if (v > 0.35) { const x = vx / v, z = vz / v; let s = -0.4; for (; s <= 4; s += 0.4) { low = room(n0.x + x * s, n0.z + z * s); if (low < NECK + 0.4) break; } if (s <= 4) { if (s > 2.7) { D.x = x; D.z = z; } else if (s < 1.5) { D.x = -x; D.z = -z; } else low = 9; } } else low = D.a > 0.02 ? 1 : 9; }
+  else for (let s = -1.1; s <= 3; s += 0.4) low = Math.min(low, room(n0.x + D.x * s, n0.z + D.z * s));
+  const want = low > NECK + 0.4 ? 0 : Math.acos(clamp((low - 0.42) / NECK, -0.12, 1)), r = clamp((want - D.a) * 9, want > D.a ? 0 : -2.4, 4.2); D.w += (r - D.w) * Math.min(1, dt * 16); D.a = clamp(D.a + D.w * dt, 0, 1.75);
+  if (D.a > 0.3 && !D.on) { D.on = true; for (const l of cg.limbs) if (l.neck) for (const { col } of l.cols) col.setCollisionGroups(GR.duck); } else if (D.a < 0.2) free(); // 숙이는 동안에는 문틀에 끼지 않는다
 }
 // 살며시 내려놓은 물건은 손을 떼면서 바로 세워 준다
 export function stand(game, dt) {

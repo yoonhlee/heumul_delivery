@@ -6,7 +6,7 @@ import { Player, P } from './player.js';
 import { findCulprit, GRADE } from './culprit.js';
 import { drawCombo, makeCombo } from './words.js';
 import { mulberry32 } from './rng.js';
-import { newLean, stepCarry, pose, nudge, stand, gripOffset, FEEL, C } from './carry.js';
+import { newLean, stepCarry, pose, duck, nudge, stand, gripOffset, FEEL, C } from './carry.js';
 import { V, Quaternion, clamp, wrapPi, quatToRotVec } from './mathx.js';
 const _q = new Quaternion(), _q2 = new Quaternion(), UPV = V(0, 1, 0);
 
@@ -176,7 +176,7 @@ export class Game {
           else if (p.grips) { if (!p.input.grab) this.letGo(p); else p.lower = undefined; }
         }
         stepCarry(this, dt); this.holders = this.players.filter((p) => p.grips).length; for (const p of this.players) if (p.grips) p.applyGrips(dt, this);
-        this.holders = this.players.filter((p) => p.grips).length; pose(this, dt); stand(this, dt);
+        this.holders = this.players.filter((p) => p.grips).length; pose(this, dt); duck(this, dt); stand(this, dt);
         for (const d of cg.doors) d.gripped = this.players.some((p) => p.grips?.some((q) => q.owner.door === d));
         cg.substep(dt, this.holders, (e) => this.emit(e));
 if (cg.flopKick) { cg.flopKick = 0; const a = cg.flopN * 2.399963, k = 0.3 + 0.34 * cg.s; nudge(this, Math.cos(a), Math.sin(a), k * (0.55 + 0.45 * Math.min(1, this.lean.walk))); for (const p of this.players) if (p.grips) p.power = Math.max(0, p.power - 0.024 * cg.s * Math.pow(clamp(cg.flopT, 0.4, 2), 0.7) * (0.35 + 0.65 * Math.min(1, this.lean.walk))); } // 팔딱: 들고 걷는 중이면 크게, 서 있으면 작게 휘청한다

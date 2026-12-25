@@ -7,6 +7,7 @@ export const GR = {
   rope: groups(G.BRIDGE, G.CARGO),
   gate: groups(G.GATE, G.CARGO | G.PLAYER | G.DEBRIS),
   cargo: groups(G.CARGO, G.STATIC | G.PLAYER | G.GATE | G.OFF | G.BRIDGE),
+  duck: groups(G.CARGO, G.PLAYER | G.GATE), // 숙인 기린 목
   player: groups(G.PLAYER, G.STATIC | G.PLAYER | G.CARGO | G.GATE | G.OFF | G.BRIDGE),
   playerFlat: groups(G.PLAYER, G.STATIC | G.OFF | G.BRIDGE),
   playerGhost: groups(G.PLAYER, G.STATIC | G.GATE | G.OFF | G.BRIDGE),

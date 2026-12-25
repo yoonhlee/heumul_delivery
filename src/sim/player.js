@@ -256,7 +256,7 @@ export class Player {
     // 미끄러운 것은 확 당기거나 방향을 꺾을 때마다 손힘이 한 움큼씩 샌다
     if (slippery) {
       const ax = this.vel.x - (this._pvx ?? this.vel.x), az = this.vel.z - (this._pvz ?? this.vel.z); this._pvx = (this._pvx ?? this.vel.x) + ax * Math.min(1, dt * 6); this._pvz = (this._pvz ?? this.vel.z) + az * Math.min(1, dt * 6);
-      const j = Math.hypot(ax, az); if (j > 1.1) this.power = Math.max(0, this.power - (j - 1.1) * 0.16 * slippery * dt);
+      const j = Math.hypot(ax, az), lo = n > 1 ? 1.5 : 1.2; if (j > lo) this.power = Math.max(0, this.power - (j - lo) * (n > 1 ? 0.07 : 0.13) * slippery * dt); // 둘이 들면 짝이 당기는 몫이 섞이므로 봐준다
     } else this._pvx = this._pvz = undefined;
   }
 }
