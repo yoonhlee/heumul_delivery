@@ -79,7 +79,7 @@ export class Bot {
     if (this.regrip > 0) { out.grab = false; return out; }
     if (this.held < 0.45) { this.mate = false; return out; }
     if (duo && other.grips) this.mate = true; if (!this.o.never && this._tired(p, duo ? other : null, my.s, cs, duo ? L.project(other.pos.x, other.pos.z).s : my.s)) { this.rest = 0.01; out.grab = false; return out; }
-    if (duo && !other.grips && other.state !== 'gone' && this.held < 6 && !(this.solo > 0)) { return out; }
+    if (duo && !other.grips) { const bad = Math.max(this._risk(my.s, p), this._risk(cs, null)) > 1, far = Math.hypot(other.pos.x - p.pos.x, other.pos.z - p.pos.z) > 4; if (other.state !== 'gone' && this.held < 6 && !bad) { if (far && p.grounded && g.lean.m < 0.4 && !(cg.lift > 0)) out.grab = false; return out; } } // 짝을 기다린다. 멀리 있으면 내려놓고, 위험한 자리면 혼자서라도 빠져나온다
     // 도착: 발판 가운데에 물건을 둔다
     const goal = L.len - 0.05;
     if (cs > goal - 1.3) { const dx = L.pad.x - c.x, dz = L.pad.z - c.z, d = Math.hypot(dx, dz); if (d > 0.35) { out.x = dx / d * 0.6; out.z = dz / d * 0.6; } return out; }

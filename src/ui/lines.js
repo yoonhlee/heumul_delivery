@@ -31,7 +31,7 @@ export function oneLiner(res, rnd) {
   if (res.kind === 'fall' && !sea) return pick(LINES.fall.filter((x) => !SEA.test(x)).concat(res.wet ? FALL.river : FALL[res.map]), rnd); return pick(LINES[res.kind], rnd);
 }
 // 어떻게 놓쳤는지까지 짚어 준다: 손힘이 다 됐는지, 기운 걸 못 받쳤는지
-const HOW = { tired: '손힘이 다 풀렸어', spill: '기우는데 안 받쳤어' };
+const HOW = { tired: '손힘이 다 풀렸어', spill: '기우는데 안 받쳤어', fall: '휘청하다 놓쳤어', slip: '미끄덩 놓쳤어' };
 export function culpritText(res, names) {
   const c = res.culprit, solo = res.solo; if (c.why === 'giveup') return ['공동 포기', '']; if (c.why === 'gravity') return ['중력', '아무도 안 잡고 있었어'];
   if (solo) return ['너', c.why === 'slip' ? HOW[c.how] || '마지막으로 손을 놨어' : res.kind === 'break' ? '든 채로 쾅 부딪쳤어' : '너밖에 없었어']; const n = c.who.map((i) => names[i]).join(', ');
