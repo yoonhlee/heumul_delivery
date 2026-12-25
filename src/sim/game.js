@@ -6,7 +6,7 @@ import { Player, P } from './player.js';
 import { findCulprit, GRADE } from './culprit.js';
 import { drawCombo, makeCombo } from './words.js';
 import { mulberry32 } from './rng.js';
-import { newLean, stepCarry, pose, nudge, stand, C } from './carry.js';
+import { newLean, stepCarry, pose, nudge, stand, gripOffset, FEEL, C } from './carry.js';
 import { V, Quaternion, clamp, wrapPi, quatToRotVec } from './mathx.js';
 const _q = new Quaternion(), _q2 = new Quaternion(), UPV = V(0, 1, 0);
 
@@ -113,6 +113,7 @@ export class Game {
     if (!p.grips) return false;
     p.grips = null; p.grabCd = why === 'slip' || why === 'tired' ? 0.55 : 0.16; p.stretchT = 0; p.lower = undefined; p.sink = 0; p.lastSlip = this.time;
     this.holders = this.players.filter((q) => q.grips).length;
+    if (this.holders && this.phase === 'carry' && why !== 'leave' && why !== 'end') { const c = this.cargo.center(_a), dx = p.gripCenter.x - c.x, dz = p.gripCenter.z - c.z, d = Math.hypot(dx, dz) || 1; nudge(this, dx / d, dz / d, why === 'release' ? 0.5 : 1.5); } // 짝이 손을 놓으면 그쪽이 푹 꺼진다. 말없이 놓치면 더 크게
     if (why === 'down') this.dropT = undefined; else if (!this.holders) { this.dropT = this.time; this.dropD = 0; this.dropBad = why === 'spill' || why === 'tired' || why === 'slip'; if (this.cargo) this.cargo.freeT = why === 'spill' ? Math.min(0.8, 0.22 * (this.lean.spills - 1)) : 0; if (this.cargo?.lift > 0) for (const q of this.cargo.parts) { const v = q.body.linvel(); q.body.setLinvel({ x: v.x * 0.35, y: v.y * 0.5, z: v.z * 0.35 }, true); } }
     if (why !== 'leave' && why !== 'end' && why !== 'down' && !(why === 'release' && this.holders) && this.phase === 'carry') { this.slips.push({ t: this.time, p: p.idx, why }); p.slips++; }
     this.emit({ t: 'release', p: p.idx, why, stretch: p.stretch, pos: p.gripCenter.clone() });
@@ -121,6 +122,12 @@ export class Game {
   // 잡기 단추를 뗐다: 두 발로 서 있으면 살며시 내려놓고, 뛰는 중이거나 짝이 아직 들고 있거나 떠오르는 물건이면 바로 놓는다
   letGo(p) { const cg = this.cargo; if (this.holders > 1 || !p.grounded || cg.lift > 0 || this.dragging || this.phase !== 'carry') return this.release(p, 'release'); if (p.lower === undefined) { p.lower = 0; this.emit({ t: 'lower', p: p.idx }); } }
   setDown(p) { const cg = this.cargo; for (const q of cg.parts) { const v = q.body.linvel(), w = q.body.angvel(), k = Math.hypot(v.x, v.z) > 0.9 ? 0.6 : 0.25; q.body.setLinvel({ x: v.x * k, y: Math.min(0, v.y) * 0.3, z: v.z * k }, true); q.body.setAngvel({ x: w.x * 0.4, y: w.y * 0.3, z: w.z * 0.4 }, true); } this.rests++; if (this.lean.m < 0.55) { this.softT = this.time; if (cg.adj === 'bouncy') cg.bounceLeft = Math.min(cg.bounceLeft, 0.3); if (cg.adj === 'flopping') { cg.flopClock = Math.min(cg.flopClock, -1.5); cg._winding = false; } } /* 살며시 내려놓으면 팔딱이도 잠깐 얌전하다 */ const pos = p.gripCenter.clone(); this.release(p, 'down'); this.emit({ t: 'setdown', p: p.idx, pos }); return true; }
+  // 지금 잡으면 손이 어디에 닿고, 얼마나 치우치나 (화면의 손자국용, 물리는 건드리지 않는다)
+  previewGrip(p) {
+    const cg = this.cargo; if (!cg || p.grips || p.state !== 'walk' || this.phase !== 'carry') return null; const b = p.findGrip(cg); if (!b) return null; const c = cg.center(_a).clone();
+    const pts = [1, -1].map((side) => { const q = p.handAt(b, side), dx = p.pos.x - q.x, dy = p.pos.y - 0.1 - q.y, dz = p.pos.z - q.z, l = Math.hypot(dx, dy, dz) || 1, h = cg.root.body && this.world.castRayAndGetNormal(new this.R.Ray({ x: q.x + dx / l * 0.12, y: q.y + dy / l * 0.12, z: q.z + dz / l * 0.12 }, { x: -dx / l, y: -dy / l, z: -dz / l }), 0.3, false, undefined, undefined, undefined, undefined, (col) => cg.colOwner.has(col.handle)); const n = h ? h.normal : { x: dx / l, y: 0, z: dz / l }; return { p: q, n: { x: n.x * 0.45 + dx / l * 0.6, y: n.y * 0.45 + 0.1, z: n.z * 0.45 + dz / l * 0.6 } }; }); // 둥근 밑면에서도 손바닥이 읽히게 사람 쪽으로 조금 세운다
+    const o = this.players.find((q) => q !== p && q.grips), half = FEEL[cg.combo.noun.id].half; let off; if (o) off = Math.max(0, Math.hypot(c.x - (o.gripCenter.x + b.p.x) / 2, c.z - (o.gripCenter.z + b.p.z) / 2) - 0.35) / half; const G = gripOffset(p.pos, b.p, c); if (!o) off = Math.max(0, Math.abs(G.s) - 0.32) / half; return { pts, off, sign: G.s < 0 ? 1 : -1 };
+  }
   // 쿵 내려서면 들고 있는 물건도 같이 덜컹한다
   jolt(p, v) {
     const cg = this.cargo; if (this.phase !== 'carry' || !cg || this.dragging || cg.lift > 0 || v < 1.2) return; const a = this.lean.rand() * 6.283, h = Math.hypot(p.vel.x, p.vel.z), k = Math.min(0.55, 0.1 + Math.max(0, v - 2.8) * 0.2); nudge(this, h > 0.5 ? p.vel.x / h : Math.sin(a), h > 0.5 ? p.vel.z / h : Math.cos(a), k); p.power = Math.max(0.02, p.power - clamp((v - 2.9) * 0.04, 0, 0.12));

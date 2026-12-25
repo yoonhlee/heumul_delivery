@@ -1,7 +1,8 @@
 // 소리 담당. 파일은 전부 assets/sound/이름.mp3 이고, 같은 이름으로 덮어쓰면 그대로 바뀐다.
 // (예: 진짜 비명을 녹음하면 scream0.mp3 = 1번 사람, scream1.mp3 = 2번 사람)
 const one = ['jump', 'land', 'grab', 'splat', 'stretch', 'pop', 'slap', 'hit_porc', 'hit_soft', 'hit_metal', 'hit_wet', 'hit_glass', 'crack', 'shatter', 'boing', 'flop', 'flopwind', 'creak', 'doorslam', 'gatewarn', 'gateslam', 'splash', 'lever', 'reeltick', 'lightsout', 'gold', 'print', 'tear', 'seal', 'doorbell', 'fanfare', 'dooropen', 'respawn', 'ui', 'bonk', 'birds', 'sea', 'music', 'music_snow', 'music_neon', 'music_canyon', 'amb_snow', 'amb_neon', 'amb_canyon', 'hawk', 'gustwarn', 'gust', 'snowball', 'scooter', 'horn', 'whoosh', 'swinghit', 'stompwarn', 'stomp', 'sandwarn', 'sand', 'crackle', 'crumble', 'stoneback', 'spun', 'bell', 'ride', 'clunk', 'flat', 'unflat', 'rescue'];
-const many = { step: 4, shard: 4, reel: 3, stamp: 3, pad: 3, gasp: 2, scream: 2, oof: 2, strain: 2, yay: 2 };
+one.push('setdown', 'rattle', 'gripslip', 'spill');
+const many = { phew: 2, step: 4, shard: 4, reel: 3, stamp: 3, pad: 3, gasp: 2, scream: 2, oof: 2, strain: 2, yay: 2 };
 const words = ['slightly', 'quite', 'vigorously', 'very', 'crazy', 'fragile', 'slippery', 'flopping', 'floaty', 'heavy', 'bouncy', 'giraffe', 'cake', 'sloth', 'fridge', 'fish', 'glass'];
 export const SOUND_NAMES = [...one, ...Object.entries(many).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + i)), ...words.map((w) => 'say_' + w)];
 const BASE = new URL('../../assets/sound/', import.meta.url).href;
@@ -67,7 +68,11 @@ export class Sound {
       case 'land': if (e.v > 1.2) S.shot('land', { g: cl(e.v * 0.075, 0.08, 0.6) * a.k, r: R(0.92, 1.08), p: a.p }); break;
       case 'getup': S.shot('jump', { g: 0.2 * a.k, r: 1.25, p: a.p }); break;
       case 'grab': S.shot('grab', { g: 0.5 * a.k, r: R(0.94, 1.08), p: a.p }); break;
-      case 'release': if (e.why === 'slip') { S.shot('pop', { g: 0.95, p: a.p }); S.shot('slap', { g: 0.75, d: 0.17, p: a.p }); vo('oof', e.p, { d: 0.2 }); } else if (e.why !== 'end') S.shot('grab', { g: 0.2 * a.k, r: 0.72, p: a.p }); break;
+      case 'release': if (e.why === 'slip' || e.why === 'tired') { S.shot('pop', { g: 0.95, p: a.p }); S.shot('slap', { g: 0.75, d: 0.17, p: a.p }); vo('oof', e.p, { d: 0.2 }); } else if (e.why !== 'end' && e.why !== 'down' && e.why !== 'spill') S.shot('grab', { g: 0.2 * a.k, r: 0.72, p: a.p }); break;
+      case 'spill': if (S.gate('spl', 0.3)) S.shot('spill', { g: 0.9, p: a.p }); for (const i of e.who) vo('oof', i, { d: 0.12, r: 1.1 }); break;
+      case 'setdown': S.shot('setdown', { g: 0.75 * a.k, r: g.combo?.noun.id === 'glass' ? 1.25 : g.combo?.noun.id === 'fridge' ? 0.86 : 1, p: a.p }); { const p = g.players.find((q) => q.idx === e.p); if (p && p.power < 0.8 && S.gate('ph' + e.p, 1)) S.shot('phew' + (e.p % 2), { g: 0.3 + 0.3 * (1 - p.power), d: 0.22, r: R(0.96, 1.05), v: true }); } break;
+      case 'weak': if (S.gate('wk' + e.p, 1.2)) { S.shot('gripslip', { g: 0.5 * a.k, r: e.p % 2 ? 0.9 : 1.05, p: a.p }); S.shot('strain' + (e.p % 2), { g: 0.34, d: 0.12, r: R(1, 1.1), v: true }); } break;
+      case 'rattle': if (S.gate('rt', 0.18)) S.shot('rattle', { g: cl(0.08 + e.v * 0.07, 0.1, 0.4) * a.k, r: { glass: 1.35, cake: 0.7, fridge: 0.62, fish: 0.7 }[g.combo?.noun.id] || 1, p: a.p }); break;
       case 'hit': { const id = g.combo?.noun.id, k = cl((e.v - 0.5) / 7), n = HIT[id]; if (e.v > 0.8 && n && S.gate('hit', 0.07)) S.shot(n, { g: (0.12 + 0.8 * k) * a.k, r: R(0.93, 1.07) * (1.12 - 0.22 * k), p: a.p }); break; }
       case 'crack': S.shot('crack', { g: cl(0.5 + e.dmg * 0.014, 0.5, 0.95), r: R(0.94, 1.05), p: a.p }); if (S.gate('gasp', 1.1)) g.players.forEach((q, i) => S.shot('gasp' + (q.idx % 2), { g: 0.5, d: 0.09 + i * 0.045, r: R(0.96, 1.06), v: true })); break;
       case 'bounce': if (S.gate('bo', 0.12)) S.shot('boing', { g: cl(0.25 + e.v * 0.07, 0.25, 0.8) * a.k, r: cl(1.35 - e.v * 0.06, 0.75, 1.3) * R(0.95, 1.05), p: a.p }); break;
@@ -129,7 +134,8 @@ export class Sound {
     this.clock = (this.clock || 0) + dt; this.slow = slow; this.cam = world?.stage?.cam || this.cam; const c = this.ctx; this.sayT -= dt;
     // 릴 도는 소리: 뒤로 갈수록 느려진다
     if (this.spin) { this.spinT -= dt; if (this.spinT <= 0) { const k = cl((game.phaseT || 0) / 2.6); this.spinT = 0.045 + 0.075 * k * k; this.shot('reeltick', { g: 0.3, r: R(0.94, 1.06) * (1 - 0.15 * k) }); } }
-    let st = 0; if (game.phase === 'carry' && this.mode !== 'title') for (const p of game.players) { if (p.grips) st = Math.max(st, p.stretch); const w = p.grips && p.stretch > 0.72; if (w && !p._str && this.gate('st' + p.idx, 2.2)) this.shot('strain' + (p.idx % 2), { g: 0.42, r: R(0.95, 1.08), v: true }); p._str = w; }
+    let st = 0; if (game.phase === 'carry' && this.mode !== 'title') for (const p of game.players) { if (p.grips) st = Math.max(st, p.stretch); const w = p.grips && p.stretch > 0.72; if (w && !p._str && this.gate('st' + p.idx, 2.2)) this.shot('strain' + (p.idx % 2), { g: 0.42, r: R(0.95, 1.08), v: true }); p._str = w; if (p.grips && p.power < 0.22 && this.gate('gs' + p.idx, 0.62)) this.shot('gripslip', { g: 0.22 + 0.3 * (1 - p.power / 0.22), r: R(1, 1.25) }); }
+    if (game.phase === 'carry' && game.holders && this.mode !== 'title') { const m = game.lean?.m || 0; st = Math.max(st, 0.22 + 0.62 * cl((m - 0.35) / 0.55)); if (m > 0.62 && this.gate('lr', 0.42)) this.shot('rattle', { g: 0.10 + 0.25 * cl((m - 0.62) / 0.38), r: ({ glass: 1.35, cake: 0.7, fridge: 0.62, fish: 0.7 }[game.combo?.noun.id] || 1) * R(0.95, 1.08) }); }
     if (game.phase === 'carry' && this.mode === 'carry') { this.birdT -= dt; if (this.birdT < 0) { this.birdT = R(11, 24); const n = PLACE[this.place][4]; if (n) this.shot(n, { g: R(0.1, 0.2), r: R(0.9, 1.1), p: R(-0.7, 0.7) }); } }
     if (!c || c.state !== 'running') return; const t = c.currentTime, inside = game.phase === 'ready' || game.phase === 'spin' || game.phase === 'reveal';
     const M = { title: [0.3, 2400], ready: [0.34, 700], reveal: [0.12, 500], carry: [0.31, 9000], receipt: [0.24, 1500], success: [0.0, 9000], giveup: [0.05, 500], fall: [0, 9000], break: [0, 9000], ascend: [0, 9000] }[this.mode] || [0.3, 2000]; const talk = this.sayT > 0 ? 0.42 : 1;

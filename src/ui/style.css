@@ -29,6 +29,22 @@ button:focus-visible,input:focus-visible{outline:calc(var(--u)*.45) solid var(--
 .tag{position:absolute;left:0;top:0;font-size:calc(var(--u)*3.1);--sw:.62;line-height:1;white-space:nowrap;will-change:transform}
 .tag.p0{color:#ffb1a8}.tag.p1{color:#aadcff}
 
+/* 손힘 고리: 줄어들 때만 배달원 곁에 뜬다 */
+.grip{position:absolute;left:0;top:0;width:calc(var(--u)*7.6);height:calc(var(--u)*7.6);opacity:0;transition:opacity .22s;will-change:transform}
+.grip.on{opacity:1}
+.grip svg{display:block;width:100%;height:100%;overflow:visible}
+.grip .rim{fill:var(--ink)}.grip .bg{fill:none;stroke:#5b4439;stroke-width:6}
+.grip .arc{fill:none;stroke:#5fd068;stroke-width:6;transition:stroke .15s}
+.grip .f{fill:var(--cream);stroke:none}.grip .l{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.grip .palm{display:none;transform-origin:24px 34px}.grip.near .palm{display:block}.grip.near .fist{display:none}.grip.near .palm .f{fill:#7af0a8}.grip.near.off .palm .f{fill:#ff9a2e}
+.grip .tick{stroke:var(--cream);stroke-width:2.6;stroke-linecap:round;opacity:0}
+.grip.mid .arc{stroke:#ffc02e}.grip.low .arc{stroke:#ff4a36}.grip.low .f{fill:#ffb3a6}
+.grip.low svg{animation:grp .13s infinite}
+.grip.numb .arc{stroke:#9fb3c4}.grip.numb .f{fill:#9fb3c4}.grip.numb .tick{opacity:1}.grip.numb svg{animation:grp .19s infinite}
+.grip.full svg{animation:gpop .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes grp{0%{transform:translate(calc(var(--u)*-.16),0) rotate(-3deg)}50%{transform:translate(calc(var(--u)*.16),calc(var(--u)*.1)) rotate(3deg)}100%{transform:translate(calc(var(--u)*-.1),calc(var(--u)*-.1)) rotate(-2deg)}}
+@keyframes gpop{0%{transform:scale(1)}45%{transform:scale(1.2)}100%{transform:scale(1)}}
+
 /* 이름 도장 */
 #stamp{position:absolute;inset:0;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;gap:0 calc(var(--u)*6.2);padding:0 4vw calc(var(--u)*7);transform-origin:50% 86%}
 #stamp span{font-size:calc(var(--u)*12);line-height:1.02;--sw:2.3;opacity:0;white-space:nowrap;max-width:none}

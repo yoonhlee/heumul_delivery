@@ -189,15 +189,12 @@ export class Player {
     }
     return best;
   }
+  // 손 하나가 닿을 자리: 잡을 점에서 옆으로 한 뼘
+  handAt(best, side) { _b.copy(best.p).addScaledVector(_s, side * 0.27); const pr = best.col.projectPoint(_b, false), p = V(pr.point.x, pr.point.y, pr.point.z); return p.distanceTo(best.p) > 0.5 ? p.copy(best.p) : p; }
   tryGrab(game) {
     const cg = game.cargo; if (!cg || this.grabCd > 0 || this.state !== 'walk' || this.numb || this.power < 0.12) return false; const best = this.findGrip(cg); if (!best) return false; const fresh = !game.players.some((q) => q !== this && q.grips);
     const feet = this.pos.y - (P.half + P.r + P.ride);
-    this.grips = [1, -1].map((side) => {
-      _b.copy(best.p).addScaledVector(_s, side * 0.27);
-      const pr = best.col.projectPoint(_b, false); const p = V(pr.point.x, pr.point.y, pr.point.z);
-      if (p.distanceTo(best.p) > 0.5) p.copy(best.p);
-      return { side, owner: best.o, local: cg.toLocal(best.o, p, V()), world: p.clone(), f: 0 };
-    });
+    this.grips = [1, -1].map((side) => { const p = this.handAt(best, side); return { side, owner: best.o, local: cg.toLocal(best.o, p, V()), world: p.clone(), f: 0 }; });
     this.gripCenter = best.p.clone(); this.gripQ = best.o.grip;
     // 바닥에서 한 뼘 뜰 만큼 든다. 높은 데를 잡았으면 팔도 높이 올라간다.
     let low = best.p.y; for (const part of cg.parts) for (const { col } of part.cols) { const q = col.projectPoint({ x: best.p.x, y: feet - 4, z: best.p.z }, true); if (q) low = Math.min(low, q.point.y); }

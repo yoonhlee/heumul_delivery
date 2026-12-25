@@ -9,6 +9,7 @@ import { CharacterView } from './character.js';
 import { CargoView } from './cargoView.js';
 import { Particles, Debris, Crown } from './fx.js';
 import { CameraRig } from './camera.js';
+import { HoldView } from './holdView.js';
 import { GR } from '../sim/groups.js';
 import { levelOf } from '../sim/level.js';
 import { build as hill } from './maps/hill.js';
@@ -42,7 +43,7 @@ export class World {
     this.game = game; const key = `${game.lv.id}/${game.diff.id}`; if (this.viewKey !== key) { // 난이도마다 장애물 모양이 조금씩 다르다
       this.dropGame(); this.viewKey = key; const G = this.gameG = new T.Group(); this.stage.scene.add(G); if (game.gate) this.views.push(this.gate = new GateView(G, game.gate.c)); else this.gate = null; if (game.bridge) this.views.push(this.bridge = new BridgeView(G, game.bridge.c)); else this.bridge = null;
       this.views.push(...makeHazards(G, game, this)); if (game.diff.rails) this.views.push(new Rails(G, game)); if (game.diff.rescue) this.views.push(new Balloon(G, game)); }
-    for (const c of this.chars) c.dispose(); this.chars = game.players.map((p) => new CharacterView(p.idx, this.stage.scene, (x, z, fy) => { const r = this.castDown(x, fy + 0.55, z, 1.3); return r; })); this.setCargo(null); this.debris.clear(); this.rig.snap = true; this.mode = null; }
+    for (const c of this.chars) c.dispose(); this.chars = game.players.map((p) => new CharacterView(p.idx, this.stage.scene, (x, z, fy) => { const r = this.castDown(x, fy + 0.55, z, 1.3); return r; })); this.hold?.dispose(); this.hold = new HoldView(this.stage.scene, game); this.setCargo(null); this.debris.clear(); this.rig.snap = true; this.mode = null; }
   setCargo(c) { this.cargo?.dispose(); this.cargo = null; if (c) this.cargo = new CargoView(this.stage.scene, this.stage, this.game.combo, c); }
   char(i) { return this.chars.find((c) => c.idx === i); }
 
@@ -57,9 +58,13 @@ export class World {
       case 'jump': this.char(e.p)?.squashHit(-3.2); break;
       case 'land': { const p = g.players.find((q) => q.idx === e.p); this.char(e.p)?.squashHit(clamp(e.v * 0.75, 0.8, 7)); if (e.v > 2 && p) this.fx.dust(_v.set(p.pos.x, p.pos.y - 0.88, p.pos.z), 5, clamp(e.v / 6, 0.5, 1.3)); break; }
       case 'grab': this.fx.drops(e.pos, 4, 0.6, this.dropCol(e.p)); break;
-      case 'release': if (e.why === 'slip') { this.char(e.p)?.recoil(); this.fx.drops(e.pos, 12, 1.1, this.dropCol(e.p)); } break;
+      case 'release': if (e.why === 'slip' || e.why === 'tired' || e.why === 'spill') { const tired = e.why === 'tired'; this.char(e.p)?.recoil(tired ? 0.6 : 1); this.char(e.p)?.gasp(0.7); this.fx.drops(e.pos, tired ? 9 : 12, 1.1, tired ? [0.75, 0.92, 1] : this.dropCol(e.p)); if (tired) this.rig.shake(0.16); } break;
+      case 'spill': this.rig.shake(0.3); cg?.kick(2.4, { x: e.dir.x * 0.6, y: 1, z: e.dir.z * 0.6 }); for (const i of e.who) this.char(i)?.squashHit(2.4); break;
+      case 'setdown': if (cg) { const c = cg.cur[0].p, y = this.castDown(c.x, c.y + 0.5, c.z, 3) ?? c.y; this.fx.dust(_v.set(c.x, y, c.z), 7, 0.85); cg.kick(0.9, { x: 0, y: 1, z: 0 }); } this.char(e.p)?.squashHit(-1.4); break;
+      case 'weak': this.char(e.p)?.squashHit(1.6); break;
+      case 'rattle': cg?.kick(clamp(e.v * 0.3, 0.4, 1.6), { x: 0, y: 1, z: 0 }); break;
       case 'hit': cg?.kick(clamp(e.v * (g.combo.adj.id === 'bouncy' ? 1.0 : 0.35), 0, 5), e.dir); if (e.v > 1.7) this.fx.dust(_v.copy(e.pos), 5, clamp(e.v / 5, 0.5, 1.4)); if (e.v > 3.4) this.rig.shake(clamp(e.v * 0.035, 0, 0.3)); break;
-      case 'crack': cg?.setHp(e.hp, e.pos); this.rig.shake(clamp(0.28 + e.dmg * 0.012, 0, 0.7)); for (const c of this.chars) c.gasp(0.8); this.fx.dust(_v.copy(e.pos), 6, 0.8, [0.97, 0.95, 0.92]); this.chips(e.pos, clamp(e.dmg / 5, 2, 10)); break;
+      case 'crack': cg?.setHp(e.hp, e.pos); this.rig.shake(clamp(0.28 + e.dmg * 0.012, 0, 0.7)); for (const c of this.chars) { c.gasp(0.8); if (e.held && g.players.find((q) => q.idx === c.idx)?.grips) c.squashHit(2.2); } this.fx.dust(_v.copy(e.pos), 6, 0.8, [0.97, 0.95, 0.92]); this.chips(e.pos, clamp(e.dmg / 4, 3, 14)); break;
       case 'bounce': cg?.kick(clamp(e.v * 1.1, 1, 6), e.dir); break;
       case 'heave': this.char(e.p)?.squashHit(-2.6); { const p = g.players.find((q) => q.idx === e.p); if (p) this.fx.dust(_v.set(p.pos.x, p.pos.y - 0.86, p.pos.z), 3, 0.6); } break;
       case 'flop': this.fx.dust(_v.copy(cg.cur[0].p), 6, 1); break;
@@ -83,16 +88,22 @@ export class World {
 
   tick(dt) { // 물리 한 틱마다
     const g = this.game; this.time += dt; for (const v of this.views) v.tick(v === this.bridge ? g.bridge : v === this.gate ? g.gate : g, dt, this); this.map.tick?.(g, dt, this); this.slot.tick(dt); if (this.customer.on && this.customer.t < 1.4 && g.cargo) g.cargo.center(this.customer.from); this.customer.tick(dt); this.fx.step(dt); for (const c of this.crowns) c.step(dt); this.debris.step(dt);
-    for (const c of this.chars) { const p = g.players.find((q) => q.idx === c.idx); if (p) c.tick(p, dt, g); }
+    for (const c of this.chars) { const p = g.players.find((q) => q.idx === c.idx); if (p) { c.tick(p, dt, g); if (g.phase === 'carry') this.effort(c, p, g); } }
+    this.hold?.tick(g, dt, (x, y, z) => { const h = g.world.castRayAndGetNormal(new g.R.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), 1.7, true, undefined, GR.worldRay); return h ? { y: y - h.timeOfImpact, n: h.normal } : null; });
     if (this.cargo && g.cargo && g.cargo.parts.length) { this.cargo.tick(g.cargo, dt); this.lastCargo = this.cargo.cur[0].p.clone(); this.lastCargo.y += 0.7; const a = g.combo.adj.id, k = this.cargo.k; if (g.frame % 5 === 0) { const b = this.cargo.cur[0].p; if (a === 'slippery' && Math.random() < 0.5 + k) this.fx.drops(_v.set(b.x + (Math.random() - 0.5) * 0.9, b.y + 0.5 + Math.random() * 0.7, b.z + (Math.random() - 0.5) * 0.9), 1, 0.35, [0.8, 0.95, 1], 0.2); if (g.combo.rare && Math.random() < 0.6) this.fx.spark(_v.set(b.x, b.y + 0.9, b.z), 1, [1, 0.8, 0.3], 0.5); if (a === 'floaty') this.fx.add({ p: V(b.x + (Math.random() - 0.5) * 1.4, b.y, b.z + (Math.random() - 0.5) * 1.4), v: V(0, 0.7 + k, 0), drag: 0.2, life: 0.9, s0: 0.05, s1: 0.09, kind: 2, c: [0.5, 0.75, 1], a: 0.5 }); } }
     if (this.goldT && !(this.darkT > 0) && Math.random() < 0.3) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 1.7; this.fx.add({ p: V(Math.cos(a) * r, 12.3 + Math.random() * 5, 6.2 + Math.sin(a) * r), v: V(0, -0.25, 0), life: 1.6, s0: 0.045, s1: 0.02, kind: 1, c: [1.6, 1.15, 0.4], wob: 0.4, drag: 0.2 }); }
     // 창고 불: 희귀 조합이면 꺼졌다가 황금빛
     if (this.darkT > 0) this.darkT -= dt; const wantG = this.goldT && !(this.darkT > 0) ? 1 : 0, wantL = this.goldT ? 0 : 1; this.gold += (wantG - this.gold) * 0.07; this.light += ((this.darkT > 0 ? 0 : wantL) - this.light) * 0.35; if (g.phase === 'carry' && g.phaseT > 3 && this.goldT) this.goldT = 0;
   }
+  // 애쓰는 티: 힘이 빠질수록 땀이 튀고, 내려놓고 쉬면 하얀 숨을 내쉰다
+  effort(c, p, g) {
+    const h = c.cur[2], s = c.st; if (p.grips) { const k = clamp((0.6 - p.power) / 0.6, 0, 1), m = Math.min(1, g.lean.m); if (Math.random() < 0.02 + 0.2 * k * k + 0.10 * Math.max(0, m - 0.45)) { if (k > 0.05 || m > 0.5) { const a = s.yaw + (Math.random() < 0.5 ? 1 : -1) * (1.1 + Math.random() * 0.9), r = 0.3; this.fx.add({ p: V(h.p.x + Math.sin(a) * r, h.p.y + 0.36 + Math.random() * 0.18, h.p.z + Math.cos(a) * r), v: V(Math.sin(a) * (0.7 + Math.random() * 0.8) + p.vel.x * 0.7, 1.5 + Math.random() * 1.1, Math.cos(a) * (0.7 + Math.random() * 0.8) + p.vel.z * 0.7), g: 10, drag: 0.3, life: 0.55, s0: 0.034 + 0.022 * k, s1: 0.02, kind: 1, c: [0.72, 0.92, 1] }); } } }
+    else if (s.pant > 0.16 && p.state === 'walk') { const b = Math.sin(s.breath); if (b < -0.2 && (c._b ?? 0) >= -0.2) { const f = V(Math.sin(s.hyaw), 0, Math.cos(s.hyaw)); for (let i = 0; i < 4; i++) this.fx.add({ p: V(h.p.x + f.x * 0.34, h.p.y + 0.12, h.p.z + f.z * 0.34), v: V(f.x * (0.9 + i * 0.22) + p.vel.x, 0.16 + Math.random() * 0.2, f.z * (0.9 + i * 0.22) + p.vel.z), drag: 3.2, life: 0.55 + i * 0.09, s0: 0.05, s1: 0.2 + 0.05 * i, c: [1, 1, 1], a: 0.5 * clamp(s.pant * 2, 0.4, 1) }); } c._b = b; }
+  }
   names(i) { return this.char(i); }
   render(al, rdt, simDt, water) {
     const g = this.game, st = this.stage; U.uTime.value = water; U.uIndoor.value = this.light; U.uGold.value = this.gold; this.beam.visible = this.gold > 0.02; this.beam.material.uniforms.k.value = this.gold;
-    for (const v of this.views) v.render(al, water, g, this); this.map.render?.(water, rdt, this, g); this.slot.render(this.gold > 0.5); this.pad.render(g.phase === 'carry' ? g.padT / 3 : 0, water); this.customer.render(); for (const c of this.chars) c.render(al); this.debris.render(al);
+    for (const v of this.views) v.render(al, water, g, this); this.map.render?.(water, rdt, this, g); this.slot.render(this.gold > 0.5); this.pad.render(g.phase === 'carry' ? g.padT / 3 : 0, water); this.customer.render(); for (const c of this.chars) c.render(al); this.hold?.render(al, water, !this.cine); this.debris.render(al);
     const cg = this.cargo; if (cg) { if (this.customer.on && this.customer.pull !== undefined) { const off = _v.copy(this.customer.item || this.customer.from).sub(this.customer.from); cg.u.uOff.value.copy(off); const s = 1 - 0.62 * clamp(this.customer.pull * 1.5 - 0.1, 0, 1); cg.group.visible = !this.customer.taken; cg.render(al); cg.u.uDef.value.multiplyScalar(s); } else cg.render(al); cg.u.uGlow.value = this.gold * (g.combo?.rare ? 0.22 : 0); }
     const P = g.players.map((p) => { const c = this.char(p.idx), a = c.prev[1].p, b = c.cur[1].p; return { idx: p.idx, state: p.state, pos: V(a.x + (b.x - a.x) * al, a.y + (b.y - a.y) * al, a.z + (b.z - a.z) * al) }; }); let cp = null; if (cg) { cp = V().copy(cg.prev[0].p).lerp(cg.cur[0].p, al); cp.y += 0.7; this.lastCargo = cp.clone(); }
     this.rig.update(rdt, { lv: g.lv, phase: g.phase === 'receipt' ? 'ending' : g.phase, cargo: cp, lastCargo: this.lastCargo || V(0, 13, 6), players: P, aspect: st.w / st.h, mode: this.mode, tall: g.combo?.noun.id === 'giraffe' ? 3 : 0, cine: this.cine, tut: this.board.floor[0].m.visible });
