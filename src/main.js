@@ -98,7 +98,7 @@ class App {
     if (H.length && !g.dragging) { S.hi = Math.max(S.hi, L.m); if (S.hi > 0.42 && L.m < 0.16) { S.hi = 0; if (L.walk > 0.15 || S.k === 'step') T1.step++; } } else S.hi = 0;
     let k = ''; if (numb && T1.rest < 3) k = 'numb'; else if (H.length && low < 0.36 && T1.rest < 3) k = 'rest'; else if (H.length && L.m > 0.36 && L.bias > 0.3 && L.walk < 0.2 && T1.mid < 2) k = 'mid'; else if (H.length && L.m > 0.36 && T1.step < 3) k = 'step'; else if (H.length && low < 0.52 && T1.rest < 3) k = 'rest'; else if (H.length && L.bias > 0.3 && T1.mid < 2) k = 'mid'; else if (!H.length && g.rests && g.players.some((p) => p.power < 0.7) && T1.rest < 2) k = 'wait';
     S.t += dt; if (k !== S.k && (k ? S.t > 0.5 || !S.k : S.t > 1.8)) { if (S.k === 'mid' && S.t > 1.2) T1.mid++; S.k = k; S.t = 0; }
-    return { '': '', step: g.players.some((p) => p.grips && this.world.hold?.blocked(p.idx)) ? '벽 쪽으로 기울면 멈춰서 가라앉혀요' : '기우는 쪽으로 한 발! 발자국 쪽으로 디디면 바로 서요', rest: `손힘이 줄고 있어요. 멈춰서 ${key} 떼면 살며시 내려놔요`, numb: '손이 풀렸어요. 고리가 반쯤 차면 다시 잡혀요', mid: '끝을 잡아서 한쪽이 처져요. 가운데로 고쳐 잡아요', wait: '쉬는 동안 손힘이 금세 차요' }[S.k];
+    return { '': '', step: g.players.some((p) => p.grips && this.world.hold?.blocked(p.idx)) ? '벽 쪽으로 기울면 멈춰서 가라앉혀요' : '기우는 쪽으로 한 발! 발자국 쪽으로 디디면 바로 서요', rest: `손힘이 줄고 있어요. 멈춰서 ${key} 떼면 살며시 내려놔요`, numb: '손이 풀렸어요. 고리가 반 넘게 차면 다시 잡혀요', mid: '끝을 잡아서 한쪽이 처져요. 가운데로 고쳐 잡아요', wait: '쉬는 동안 손힘이 금세 차요' }[S.k];
   }
   titleTick(dt) {
     const g = this.game, w = this.world, V = T.Vector3, t = g.lv.title; this.titleT += dt; const c = g.cargo && g.phase === 'carry' ? w.lastCargo : null, tall = innerWidth < innerHeight; if (c) (this.tcam ??= new V()).copy(c);
