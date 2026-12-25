@@ -5,7 +5,7 @@ import { Bot } from '../src/sim/bot.js';
 let ready;
 export async function run(combo, players, o = {}) {
   await (ready ||= RAPIER.init());
-  const g = new Game(RAPIER, { players, seed: 7, map: o.map, diff: o.diff }); g.forced = combo; g.startRound();
+  const g = new Game(RAPIER, { players, seed: o.seed ?? 7, map: o.map, diff: o.diff }); g.forced = combo; g.startRound();
   const bots = g.players.map((p, i) => new Bot(g, i, { ...o, front: o.front ?? 0 }));
   const log = []; let maxDv = 0; const stats = { cracks: [], slips: 0, falls: 0, knocks: 0 };
   for (let i = 0; i < 60 * (o.limit ?? 240); i++) {

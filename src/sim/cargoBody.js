@@ -177,6 +177,7 @@ export class CargoBody {
       const I = Math.max(this.root.I.x, this.root.I.z) * (this.limbs.length ? 2.2 : 1); this.root.body.applyTorqueImpulse(_v.multiplyScalar(I), true);
       for (const p of this.parts) { const v = p.body.linvel(); if (v.y < -8.5) p.body.applyImpulse({ x: 0, y: (-8.5 - v.y) * p.m * 0.4, z: 0 }, true); }
     }
+    if (nHeld) this.freeT = 0; else if (this.freeT !== undefined) this.freeT += dt;
     // 둥둥
     if (this.adj === 'floaty') {
       const v = this.root.body.linvel(), drag = this.lift > 0 ? 1.1 : 0.35;
@@ -227,7 +228,7 @@ export class CargoBody {
   // 뜨는 힘(N): 물건 무게가 아니라 든 사람 몸무게 기준. 한 명만 남아도 땅에 겨우 붙들 수 있다.
   liftForce(nHeld) {
     const PW = 50 * GRAV, want = this.lift * 0.62 * PW * (this.massScale < 1 ? 1 : 1.5);
-    return nHeld ? Math.min(want, 0.86 * PW * nHeld) : Math.max(this.mass * GRAV * 0.4 * this.lift, this.mass * 2.4);
+    return nHeld ? Math.min(want, 0.86 * PW * nHeld) : Math.max(this.mass * GRAV * 0.4 * this.lift, this.mass * 2.4) * (this.freeT === undefined ? 1 : 0.1 + 0.9 * clamp((this.freeT - 0.85) / 0.9, 0, 1)); // 놓친 풍선은 잠깐 머뭇거리다 달아난다. 그 틈에 숨을 돌리고 다시 잡는다
   }
 
   _door(d, dt, emit) {

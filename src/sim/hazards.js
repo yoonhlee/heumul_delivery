@@ -29,6 +29,7 @@ export class Wind extends Haz {
     for (const p of g.players) if (p.state !== 'gone' && inz(p.pos.x, p.pos.y, p.pos.z)) { p.body.applyImpulse({ x: R[0] * a * 50 * dt, y: 0, z: R[1] * a * 50 * dt }, true); p.blown = 0.2; }
     const cg = g.cargo; if (cg && g.phase === 'carry') { const q = cg.root.body.worldCom(), w = 0.62 * heft(g) * (cg.adj === 'slippery' || cg.adj === 'flopping' ? 1 - 0.22 * Math.min(1.6, cg.s) : 1); /* 미끄럽거나 팔딱이는 물건은 이미 버거우니 바람을 덜 탄다 */ if (inz(q.x, q.y, q.z)) for (const p of cg.parts) p.body.applyImpulse({ x: R[0] * a * w * p.m * dt, y: 0, z: R[1] * a * w * p.m * dt }, true); }
   }
+  push(q) { const c = this.c, [u, v] = this.F.uv(q.x, q.z); if (u < 0 || u > c.len || Math.abs(v) > c.hw + 1.2 || q.y < c.y - 0.5 || q.y > c.y + 5 || this.cover(q.x, q.z)) return null; const k = 0.075 * c.acc * this.k * c.dir; return { x: this.F.r[0] * k, z: this.F.r[1] * k }; } // 들고 있는 물건이 바람에 휘청하는 만큼
   gates() { const c = this.c, L = [0, ...c.shelters.map((s) => s.u), c.len]; return L.slice(0, -1).map((u, i) => ({ s0: this.sOf(u + (i ? c.shelters[i - 1].w - 0.4 : 0)), s1: this.sOf(L[i + 1] - (i === L.length - 2 ? 0 : c.shelters[i].w - 0.5)), group: true, slack: 0.3, ok: (t0, t1) => calm(c, this.g.now, this.g.now + t1) })); }
 }
 
