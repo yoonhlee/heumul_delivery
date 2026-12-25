@@ -120,7 +120,7 @@ export class Game {
   }
   // 잡기 단추를 뗐다: 두 발로 서 있으면 살며시 내려놓고, 뛰는 중이거나 짝이 아직 들고 있거나 떠오르는 물건이면 바로 놓는다
   letGo(p) { const cg = this.cargo; if (this.holders > 1 || !p.grounded || cg.lift > 0 || this.dragging || this.phase !== 'carry') return this.release(p, 'release'); if (p.lower === undefined) { p.lower = 0; this.emit({ t: 'lower', p: p.idx }); } }
-  setDown(p) { const cg = this.cargo; for (const q of cg.parts) { const v = q.body.linvel(), w = q.body.angvel(), k = Math.hypot(v.x, v.z) > 0.9 ? 0.6 : 0.25; q.body.setLinvel({ x: v.x * k, y: Math.min(0, v.y) * 0.3, z: v.z * k }, true); q.body.setAngvel({ x: w.x * 0.4, y: w.y * 0.3, z: w.z * 0.4 }, true); } this.rests++; if (this.lean.m < 0.55) { this.softT = this.time; if (cg.adj === 'bouncy') cg.bounceLeft = Math.min(cg.bounceLeft, 0.3); } const pos = p.gripCenter.clone(); this.release(p, 'down'); this.emit({ t: 'setdown', p: p.idx, pos }); return true; }
+  setDown(p) { const cg = this.cargo; for (const q of cg.parts) { const v = q.body.linvel(), w = q.body.angvel(), k = Math.hypot(v.x, v.z) > 0.9 ? 0.6 : 0.25; q.body.setLinvel({ x: v.x * k, y: Math.min(0, v.y) * 0.3, z: v.z * k }, true); q.body.setAngvel({ x: w.x * 0.4, y: w.y * 0.3, z: w.z * 0.4 }, true); } this.rests++; if (this.lean.m < 0.55) { this.softT = this.time; if (cg.adj === 'bouncy') cg.bounceLeft = Math.min(cg.bounceLeft, 0.3); if (cg.adj === 'flopping') { cg.flopClock = Math.min(cg.flopClock, -1.5); cg._winding = false; } } /* 살며시 내려놓으면 팔딱이도 잠깐 얌전하다 */ const pos = p.gripCenter.clone(); this.release(p, 'down'); this.emit({ t: 'setdown', p: p.idx, pos }); return true; }
   // 쿵 내려서면 들고 있는 물건도 같이 덜컹한다
   jolt(p, v) {
     const cg = this.cargo; if (this.phase !== 'carry' || !cg || this.dragging || cg.lift > 0 || v < 1.2) return; const a = this.lean.rand() * 6.283, h = Math.hypot(p.vel.x, p.vel.z), k = Math.min(0.55, 0.1 + Math.max(0, v - 2.8) * 0.2); nudge(this, h > 0.5 ? p.vel.x / h : Math.sin(a), h > 0.5 ? p.vel.z / h : Math.cos(a), k); p.power = Math.max(0.02, p.power - clamp((v - 2.9) * 0.04, 0, 0.12));
@@ -169,7 +169,7 @@ export class Game {
         this.holders = this.players.filter((p) => p.grips).length; pose(this, dt); stand(this, dt);
         for (const d of cg.doors) d.gripped = this.players.some((p) => p.grips?.some((q) => q.owner.door === d));
         cg.substep(dt, this.holders, (e) => this.emit(e));
-if (cg.flopKick) { cg.flopKick = 0; const a = cg.flopN * 2.399963, k = 0.3 + 0.34 * cg.s; nudge(this, Math.cos(a), Math.sin(a), k * (0.55 + 0.45 * Math.min(1, this.lean.walk))); for (const p of this.players) if (p.grips) p.power = Math.max(0, p.power - 0.035 * cg.s * (0.35 + 0.65 * Math.min(1, this.lean.walk))); } // 팔딱: 들고 걷는 중이면 크게, 서 있으면 작게 휘청한다
+if (cg.flopKick) { cg.flopKick = 0; const a = cg.flopN * 2.399963, k = 0.3 + 0.34 * cg.s; nudge(this, Math.cos(a), Math.sin(a), k * (0.55 + 0.45 * Math.min(1, this.lean.walk))); for (const p of this.players) if (p.grips) p.power = Math.max(0, p.power - 0.024 * cg.s * Math.pow(clamp(cg.flopT, 0.4, 2), 0.7) * (0.35 + 0.65 * Math.min(1, this.lean.walk))); } // 팔딱: 들고 걷는 중이면 크게, 서 있으면 작게 휘청한다
       }
       this.subT = s * dt; for (const h of this.hazards) h.step(dt, this);
       const v0 = cg ? cg.parts.map((q) => q.body.linvel()) : null;

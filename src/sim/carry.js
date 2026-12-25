@@ -12,7 +12,7 @@ export const C = {
   damp: 1.7,            // 흔들림이 잦아드는 빠르기
   settle: 2.6,          // 가만히 서 있을 때 바로 서려는 힘
   step: 3.1,            // 기우는 쪽으로 발을 옮길 때 받쳐 주는 힘
-  away: 0.3,             // 반대쪽으로 걸으면 더 기운다
+  away: 0.08,            // 반대쪽으로 걸으면 더 기운다
   inertia: 0.085,       // 급출발·급정거가 기울기에 주는 몫
   rest: 1.5,            // 손힘이 0에서 다 찰 때까지 (초)
   numb: 0.5,            // 손이 풀린 뒤에는 이만큼 돌아와야 다시 잡힌다
@@ -50,14 +50,16 @@ export function stepCarry(game, dt) {
   let vx = 0, vz = 0, w = 0, air = 0; for (const p of H) { vx += (p.vel.x - p.groundVel.x) / n; vz += (p.vel.z - p.groundVel.z) / n; w += Math.hypot(p.vel.x - p.groundVel.x, p.vel.z - p.groundVel.z) / n; if (!p.grounded) air += 1 / n; }
   const walk = clamp((w - 0.35) / 1.5, 0, 1.25); L.walk += (walk - L.walk) * Math.min(1, dt * 9);
   if (!drag && play) {
-    const m = Math.hypot(L.x, L.z), ex = m > 1e-4 ? L.x / m : 0, ez = m > 1e-4 ? L.z / m : 0, go = L.walk * D.sway;
+    const m = Math.hypot(L.x, L.z), go = L.walk * D.sway;
     const soft = adj === 'floaty' ? 1 - 0.2 * Math.min(1.8, s) : adj === 'heavy' ? 1 - 0.1 * s : 1;
     // 1) 걸으면 자라고, 멈추면 가라앉는다. 많이 기운 뒤에는 멈추기만 해서는 잘 안 돌아온다
     const hold = C.settle * clamp(1.25 - m * 1.15, 0.05, 1) * (1 - Math.min(1, L.walk * 1.6)), grow = game.time - (cg.wallT ?? -9) < 0.15 ? 0 : F.tip * soft * go, k = grow - hold;
     let ax = L.x * k - L.vx * C.damp, az = L.z * k - L.vz * C.damp;
-    { const h = Math.hypot(vx, vz); if (h > 0.4) { const fx = vx / h, fz = vz / h, al = (L.x * fx + L.z * fz) * grow * 0.6; ax -= fx * al; az -= fz * al; } } // 앞뒤보다 옆으로 잘 넘어간다: 걸으면서 옆걸음으로 받칠 수 있게
+    { const h = Math.hypot(vx, vz); if (h > 0.4) { const fx = vx / h, fz = vz / h, al = (L.x * fx + L.z * fz) * grow * 0.8; ax -= fx * al; az -= fz * al; } } // 앞뒤보다 옆으로 잘 넘어간다: 걸으면서 옆걸음으로 받칠 수 있게
     // 2) 기우는 쪽으로 발을 옮기면 물건 밑에 발이 들어간다
-    if (m > 0.02) { const al = (vx * ex + vz * ez) / 2, q = Math.min(1, m / 0.16) * (al > 0 ? -C.step * Math.min(1.15, al) : -C.away * al); ax += ex * q; az += ez * q; }
+    //    앞뒤와 옆을 따로 센다: 앞으로 걸으면서 옆걸음을 섞어도 옆으로 기우는 것은 제대로 받쳐진다
+    { let fx, fz; if (n > 1) { fx = H[0].pos.x - H[1].pos.x; fz = H[0].pos.z - H[1].pos.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; } else { fx = Math.sin(H[0].yaw); fz = Math.cos(H[0].yaw); }
+      for (const [ux, uz] of [[fx, fz], [fz, -fx]]) { const l = L.x * ux + L.z * uz, v = (vx * ux + vz * uz) / 2, a = l * v > 0 ? -C.step * Math.min(1.15, Math.abs(v) * 1.25) : C.away * Math.abs(v), q = a * clamp(l / 0.16, -1, 1) - (ux === fx && uz === fz && (n > 1 || l < 0) ? l * (n > 1 ? 1.5 : 2.0) : 0); ax += ux * q; az += uz * q; } } // 내 쪽으로 넘어오는 것은 가슴이 받친다. 둘이 들면 앞뒤 다 받친다
     // 3) 걸음마다 뒤뚱거리고, 어느 쪽으로 쏠릴지는 그때그때 다르다
     { const f = Math.min(1, dt / 0.55), a = 0.62 * go * (adj === 'bouncy' ? 1 + 0.35 * s : 1); L.px += ((L.rand() - 0.5) * 9 - L.px) * f * 0.5; L.pz += ((L.rand() - 0.5) * 9 - L.pz) * f * 0.5; const l = Math.hypot(L.px, L.pz) || 1, u = Math.min(1, l) * a, h = Math.hypot(vx, vz); let qx = L.px / l, qz = L.pz / l; if (h > 0.4) { const fx = vx / h, fz = vz / h, al = (qx * fx + qz * fz) * 0.6; qx -= fx * al; qz -= fz * al; } ax += qx * u; az += qz * u; } // 주로 옆으로 흔들린다
     // 4) 급하게 출발하거나 멈추거나 꺾으면 물건은 제자리에 남으려 한다
