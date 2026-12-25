@@ -84,15 +84,19 @@ class App {
     if (cg) { this.lift = (this.lift || 0) + (lift - (this.lift || 0)) * 0.22; ui.hp.style.transform = `translate(${H[0].toFixed(1)}px,${Math.max(H[1] - this.lift, w.stage.h * 0.112).toFixed(1)}px) translate(-50%,-100%)`; } }
   // 손힘 고리는 배달원의 어깨 곁에. 물건이 있는 쪽을 피한다
   grips(cg, on) {
-    const g = this.game, ui = this.ui, w = this.world, a = this._b ||= {}, u = Math.min(w.stage.h, w.stage.w * 1.35) / 100, dt = this.rdt || 1 / 60, al = this.acc / DT, R = this._gr ||= {};
-    for (const p of g.players) { const c = w.char(p.idx), h = c.headPos(al, this._v ||= new T.Vector3()); h.y -= 0.42; w.project(h, a); const x = a.x, y = a.y, vis = a.on && on && p.state !== 'gone'; const r = R[p.idx] ||= { s: 1, k: 1 }; if (cg) { w.project(cg.cur[0].p, a); const d = a.x - x; if (Math.abs(d) > 4.5 * u) r.s = d > 0 ? -1 : 1; } r.k += (r.s - r.k) * Math.min(1, dt * 9); ui.setGrip(p.idx, p.power, p.grips ? 'hold' : p.numb ? 'numb' : 'rest', x + r.k * 7.6 * u, y, vis, dt, w.hold?.near(p.idx) ?? null); }
+    const g = this.game, ui = this.ui, w = this.world, a = this._b ||= {}, u = Math.min(w.stage.h, w.stage.w * 1.35) / 100, dt = this.rdt || 1 / 60, al = this.acc / DT, R = this._gr ||= {}, duo = g.players.length > 1; if (this._duo !== duo) { this._duo = duo; ui.grips.classList.toggle('duo', duo); }
+    // 둘이 화면에서 겹쳐 서면 고리를 양쪽으로 갈라 놓는다
+    let near = false; if (duo) { const q = g.players.map((p) => { w.project(w.char(p.idx).headPos(al, this._v ||= new T.Vector3()), a); return [a.x, a.y]; }), dx = q[0][0] - q[1][0]; near = Math.abs(dx) < 17 * u && Math.abs(q[0][1] - q[1][1]) < 9.5 * u; if (!near) this._gs = 0; else if (!this._gs || Math.abs(dx) > 5 * u) this._gs = dx < 0 ? -1 : 1; }
+    for (const p of g.players) { const c = w.char(p.idx), h = c.headPos(al, this._v ||= new T.Vector3()); h.y -= 0.42; w.project(h, a); const x = a.x, y = a.y, vis = a.on && on && p.state !== 'gone'; const r = R[p.idx] ||= { s: 1, k: 1 }; if (cg) { w.project(cg.cur[0].p, a); const d = a.x - x; if (near) r.s = p.idx ? -this._gs : this._gs; else if (Math.abs(d) > 4.5 * u) r.s = d > 0 ? -1 : 1; } r.k += (r.s - r.k) * Math.min(1, dt * 9); ui.setGrip(p.idx, p.power, p.grips ? 'hold' : p.numb ? 'numb' : 'rest', x + r.k * 7.6 * u, y, vis, dt, p.grips ? this.skew() : w.hold?.near(p.idx) ?? null); }
     for (let i = g.players.length; i < 2; i++) ui.setGrip(i, 1, 'rest', 0, 0, false, dt);
   }
+  // 가운데를 못 잡아 처지는 정도(화면에서 오른쪽이 +)
+  skew() { const L = this.game.lean, d = this.world.rig.dir; if (this.game.dragging || !(L.bias > 0.12)) return 0; const x = -d.z * L.bx + d.x * L.bz; return Math.max(-0.75, Math.min(0.75, x * 1.6)); }
   // 처음 몇 번만 나오는 요령. 한 번에 하나씩, 스스로 해내면 다시 나오지 않는다
   tip(dt) {
     const g = this.game, L = g.lean, T1 = this.rec.tips ||= { step: 0, rest: 0, mid: 0 }, S = this.tipS ||= { k: '', t: 0, hi: 0 }, H = g.players.filter((p) => p.grips), tch = this.input.touch.on, key = tch ? '잡기에서 손을' : g.players.length > 1 ? '잡기 키를' : this.input.last === 'pad' ? 'X 단추를' : 'F 키를', low = H.length ? Math.min(...H.map((p) => p.power)) : 1, numb = g.players.some((p) => p.numb && !p.grips);
     if (H.length && !g.dragging) { S.hi = Math.max(S.hi, L.m); if (S.hi > 0.42 && L.m < 0.16) { S.hi = 0; if (L.walk > 0.15 || S.k === 'step') T1.step++; } } else S.hi = 0;
-    let k = ''; if (numb && T1.rest < 3) k = 'numb'; else if (H.length && low < 0.36 && T1.rest < 3) k = 'rest'; else if (H.length && L.m > 0.36 && T1.step < 3) k = 'step'; else if (H.length && low < 0.52 && T1.rest < 3) k = 'rest'; else if (H.length && L.bias > 0.3 && T1.mid < 2) k = 'mid'; else if (!H.length && g.rests && g.players.some((p) => p.power < 0.7) && T1.rest < 2) k = 'wait';
+    let k = ''; if (numb && T1.rest < 3) k = 'numb'; else if (H.length && low < 0.36 && T1.rest < 3) k = 'rest'; else if (H.length && L.m > 0.36 && L.bias > 0.3 && L.walk < 0.2 && T1.mid < 2) k = 'mid'; else if (H.length && L.m > 0.36 && T1.step < 3) k = 'step'; else if (H.length && low < 0.52 && T1.rest < 3) k = 'rest'; else if (H.length && L.bias > 0.3 && T1.mid < 2) k = 'mid'; else if (!H.length && g.rests && g.players.some((p) => p.power < 0.7) && T1.rest < 2) k = 'wait';
     S.t += dt; if (k !== S.k && (k ? S.t > 0.5 || !S.k : S.t > 1.8)) { if (S.k === 'mid' && S.t > 1.2) T1.mid++; S.k = k; S.t = 0; }
     return { '': '', step: '기우는 쪽으로 한 발! 발자국을 밟으면 바로 서요', rest: `손힘이 줄고 있어요. 멈춰서 ${key} 떼면 살며시 내려놔요`, numb: '손이 풀렸어요. 고리가 반쯤 차면 다시 잡혀요', mid: '끝을 잡아서 한쪽이 처져요. 가운데로 고쳐 잡아요', wait: '쉬는 동안 손힘이 금세 차요' }[S.k];
   }

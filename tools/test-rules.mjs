@@ -70,7 +70,7 @@ for (const j of ['fragile', 'slippery', 'heavy', 'bouncy']) for (const no of NOU
   // 들고 있어도 세게 부딪히면 금이 간다, 살살 닿으면 멀쩡하다
   { const hit = (v) => { const g = start(['quite', 'fragile', 'glass']); step(g, HOLD, 0.5); const x = g.players[0].pos.x > 0 ? 1 : 1; const ev = step(g, { ...HOLD, x: x * v }, 3.2, (q, e) => e.some((o) => o.t === 'crack')); const r = [ev.some((e) => e.t === 'crack' && e.held), g.hp]; g.world.free(); return r; }; const a = hit(1), b = hit(0.22); ok(a[0], '든 채로 벽에 박으면 금이 간다', a[1].toFixed(0)); ok(b[1] === 100, '살살 닿으면 멀쩡하다', b[1].toFixed(0)); }
   // 둘이 들면 오래 버틴다
-  { const T = (n) => { const g = start(['very', 'heavy', 'sloth'], { n }); step(g, (p) => ({ ...NONE, grab: true }), 4); const r = Math.min(...g.players.map((p) => (p.grips ? p.power : 0))); g.world.free(); return r; }; const a = T(1), b = T(2); ok(b > a, '둘이 들면 손힘이 덜 준다', [a, b].map((v) => v.toFixed(2)).join(' ')); }
+  { const T = (n) => { const g = start(['very', 'heavy', 'sloth'], { n }); for (const p of g.players) p.power = 1; step(g, HOLD, 4); const r = Math.min(...g.players.map((p) => (p.grips ? p.power : 0))); g.world.free(); return r; }; const a = T(1), b = T(2); ok(b > a, '둘이 들면 손힘이 덜 준다', [a, b].map((v) => v.toFixed(2)).join(' ')); }
   // 난이도가 오르면 더 흔들리고 더 빨리 지친다
   { const { DIFFS } = await import('../src/sim/level.js'); ok(DIFFS.every((d, i) => !i || (d.sway > DIFFS[i - 1].sway && d.tire > DIFFS[i - 1].tire)), '난이도마다 흔들림과 손힘이 다르다'); } }
 console.log(bad ? `규칙 ${n}개 중 ${bad}개 어긋남` : `규칙 ${n}개 모두 통과`); process.exit(bad ? 1 : 0);

@@ -16,9 +16,9 @@ const HAND = SDF + `void main(){ vec2 p = vec2(q.x * uFlip, q.y); float d = sm(b
   float w = fwidth(d) + 1e-4, body = smoothstep(w, -w, d), edge = smoothstep(w, -w, d - 0.10), gap = smoothstep(0.02 + w, 0.02 - w, abs(p.y + 0.44)) * step(abs(p.x - 0.06), 0.36); vec3 c = mix(vec3(0.045, 0.022, 0.015), uCol, body * (1.0 - gap)); c += body * 0.10 * smoothstep(0.5, -0.2, length(p - vec2(-0.05, 0.32)));
   float a = edge * uK; if (a < 0.01) discard; gl_FragColor = vec4(c, a); }`;
 const FOOT = SDF + `float sole(vec2 p){ return sm(ell(p - vec2(0.0, 0.26), vec2(0.21, 0.32)), ell(p - vec2(0.0, -0.34), vec2(0.17, 0.22)), 0.20); }
-  void main(){ float s = q.x < 0.0 ? -1.0 : 1.0, ph = fract(uTime * 1.5), on = s * uFlip > 0.0 ? smoothstep(0.0, 0.10, ph) * smoothstep(1.0, 0.80, ph) : smoothstep(0.32, 0.42, ph) * smoothstep(1.0, 0.80, ph); vec2 p = vec2(q.x - s * 0.40, q.y - (s * uFlip > 0.0 ? -0.10 : 0.10)); p.x *= 1.0; float d = sole(p);
-  float w = fwidth(d) + 1e-4, body = smoothstep(w, -w, d), edge = smoothstep(w, -w, d - 0.075), tr = smoothstep(0.35, 0.25, abs(fract(p.y * 7.0) - 0.5) * 1.6) * body; vec3 c = mix(vec3(0.045, 0.022, 0.015), uCol * (0.90 + 0.10 * tr), body);
-  float a = edge * uK * mix(0.42, 1.0, on); if (a < 0.01) discard; gl_FragColor = vec4(c, a); }`;
+  void main(){ float s = q.x < 0.0 ? -1.0 : 1.0, ph = fract(uTime * 1.5), on = s * uFlip > 0.0 ? smoothstep(0.0, 0.10, ph) * smoothstep(1.0, 0.80, ph) : smoothstep(0.32, 0.42, ph) * smoothstep(1.0, 0.80, ph); vec2 p = vec2(q.x - s * 0.40, q.y - (s * uFlip > 0.0 ? -0.10 : 0.10)); float d = sole(p * mix(1.08, 1.0, on));
+  float w = fwidth(d) + 1e-4, body = smoothstep(w, -w, d), edge = smoothstep(w, -w, d - 0.075), tr = smoothstep(0.35, 0.25, abs(fract(p.y * 7.0) - 0.5) * 1.6) * body; vec3 c = mix(vec3(0.045, 0.022, 0.015), uCol * (0.90 + 0.10 * tr) * mix(0.86, 1.10, on), body); // 번갈아 딛는 느낌은 밝기와 크기로만. 흐려지지는 않는다
+  float a = edge * uK * mix(0.86, 1.0, on); if (a < 0.01) discard; gl_FragColor = vec4(c, a); }`;
 const MINT = new T.Color('#7af0a8'), CREAM = new T.Color('#fff1cf'), ORANGE = new T.Color('#ff9a2e'), RED = new T.Color('#ff4a36');
 
 export class HoldView {
