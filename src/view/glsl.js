@@ -87,7 +87,7 @@ vec3 sunSpec(vec3 N, vec3 V, float rough, vec3 f0){ vec3 H = normalize(V + uSunD
 
 // 수평선 바로 위 하늘빛과, 거기에 닿는 먼바다 빛 (하늘 돔과 바다가 같은 값을 쓴다)
 vec3 horizonCol(vec3 d){ vec3 h = normalize(vec3(d.x, 0.0, d.z)); return mix(uFogCol, textureLod(uSky, skyUV(vec3(h.x, 0.03, h.z)), 2.0).rgb, 0.35); }
-vec3 seaFar(vec3 d){ return horizonCol(d) * vec3(0.60, 0.77, 0.90); }
+vec3 seaFar(vec3 d){ return horizonCol(d) * mix(vec3(0.60, 0.77, 0.90), vec3(0.90, 0.95, 0.985), 0.92 * exp(min(d.y, 0.0) * 46.0)); } // 수평선에 가까울수록 물안개에 잠겨 하늘빛이 된다
 vec3 hemi(vec3 n){ return mix(uAmbDn, uAmbUp, n.y * 0.5 + 0.5); }
 // 구워 둔 간판 불빛: 그 자리에 모이는 빛의 양과 대표 방향
 vec3 lvDir(vec3 p){ return texture(uLvB, (p - uLvBox) * uLvInv).xyz; }
@@ -99,14 +99,18 @@ vec3 fogged(vec3 c, vec3 wp){
   vec3 fc = mix(uFogCol, uFogSun, pow(sat(dot(dir, uSunDir)), 5.0) * 0.6);
   return mix(c, fc, f);
 }
+// 비치는 정도는 다중 표본의 덮는 비율(gCov)로 낸다: 점무늬 대신 매끈하게 비친다. 다중 표본이 없는 기기에서만 점무늬로 솎는다
+float gCov = 1.0;
+void melt(float k, float b){
+#ifdef BLENDED
+  gCov = min(gCov, 1.0 - k); if (gCov < 0.01) discard; return;
+#endif
+  if (uMsN > 1.5) { gCov = min(gCov, clamp(1.0 - k + (b - 0.5) / uMsN * smoothstep(0.0, 0.1, k), 0.0, 1.0)); if (gCov < 0.5 / uMsN) discard; } else if (k > b * 0.98 + 0.01) discard; }
 // 창고 안: 하늘빛 대신 천장 등. 바깥 재질과 같은 식을 쓰되 z>0 안쪽만.
 `;
 
 // 대문 지붕은 지나갈 때 통째로 사라진다. 그 밖에 물건을 정통으로 가리는 것만 화면에서 같은 크기로 작게 비운다.
 export const CUTAWAY = /* glsl */`
-// 비치는 정도는 다중 표본의 덮는 비율(gCov)로 낸다: 점무늬 대신 매끈하게 비친다. 다중 표본이 없는 기기에서만 점무늬로 솎는다
-float gCov = 1.0;
-void melt(float k, float b){ if (uMsN > 1.5) { gCov = min(gCov, clamp(1.0 - k + (b - 0.5) / uMsN * smoothstep(0.0, 0.1, k), 0.0, 1.0)); if (gCov < 0.5 / uMsN) discard; } else if (k > b * 0.98 + 0.01) discard; }
 void cutaway(vec3 wp, vec2 px){
   if (uMirPass > 0.5 && wp.y < uMirY + 0.03) discard;
   float bayer = fract(52.9829189 * fract(dot(floor(px), vec2(0.06711056, 0.00583715))));

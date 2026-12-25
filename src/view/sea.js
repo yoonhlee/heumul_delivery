@@ -108,7 +108,8 @@ export function makeSea(shore, o = {}) {
       col = mix(col, mix(vec3(0.55, 0.68, 0.76), vec3(1.06, 1.10, 1.12), sunlit) * (0.90 + 0.22 * texture2D(uNoise, p * 0.9 + 0.4).g), sat(foam) * 0.93);
       { float f = 1.0 - exp(-pow(L * 0.0032, 1.35)); col = mix(col, horizonCol(-V) * vec3(0.86, 0.93, 1.0), f * 0.75); }
       // 수평선은 하늘에 녹는다
-      col = mix(col, seaFar(-V), smoothstep(170.0, 720.0, L));
+      // 먼바다에도 바람이 쓸고 간 길이 띠처럼 보인다
+      { vec2 fp = vP.xz + uTime * vec2(0.5, 0.3); float ln = texture2D(uNoise, fp * vec2(0.0021, 0.0052)).r * 0.55 + texture2D(uNoise, fp.yx * vec2(0.0068, 0.0031) + 0.3).r * 0.30 + texture2D(uNoise, fp * 0.017).g * 0.15; ln = clamp((ln - 0.47) * 2.6, -0.5, 0.5) * (1.0 - smoothstep(420.0, 1300.0, L)); float f = smoothstep(170.0, 720.0, L); col = mix(col, seaFar(-V), f); col *= 1.0 + ln * mix(0.10, 0.17, f) * smoothstep(40.0, 130.0, L) * vec3(1.35, 1.0, 0.75); }
       gl_FragColor = vec4(col, 1.0);
     }` });
   const s = new T.Mesh(g, m); s.frustumCulled = false; s.name = 'sea'; s.renderOrder = 5; return s;
