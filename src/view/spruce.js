@@ -64,7 +64,7 @@ void main(){
   float nl = dot(N, uSunDir), sh = shadowS(vP + uSunDir * (vK > -1.0 ? 0.14 : 0.10), N, 0.6, gl_FragCoord.xy) * shadowD(vP, N, 0.6, gl_FragCoord.xy, 0.03); float w = sat((nl + 0.35) / 1.35); w = mix(w * w, w * sqrt(w), sn);
   vec3 c = alb * (hemi(N) * mix(ao, 1.0, sn * 0.45) * mix(1.0, ssao(), 0.6) + uSunCol * w * sh * mix(ao, 1.0, 0.35) * 0.62);
   if (leaf) { float bk = pow(sat(dot(-V, uSunDir) * 0.5 + 0.5), 4.0); c += alb * uSunCol * bk * sh * 0.40 * mix(1.0, 0.6, sn); }
-  gl_FragColor = vec4(fogged(c, vP), a);
+  gl_FragColor = vec4(fogged(c, vP), a * gCov);
 }`;
 const mat = (msaa) => { ATL ||= paint(); const m = mk({ uniforms: { uAtlas: { value: ATL } }, defines: msaa ? { A2C: 1 } : {}, vertexShader: LEAF_V, fragmentShader: COMMON + CUTAWAY + F, side: T.DoubleSide }); m.alphaToCoverage = !!msaa; return m; };
 const farMat = (msaa) => { const m = mk({ uniforms: { uAtlas: { value: IMP.col }, uAtlN: { value: IMP.nor } }, defines: { USE_IC: 1, ...(msaa ? { A2C: 1 } : {}) }, vertexShader: FAR_V, fragmentShader: COMMON + FAR_F, side: T.DoubleSide }); m.alphaToCoverage = !!msaa; return m; };

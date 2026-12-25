@@ -45,7 +45,7 @@ float dss(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0.0, 1.
 void main(){
   cutaway(vP, gl_FragCoord.xy);
 #ifdef NEARF
-  { float b = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (smoothstep(float(NEARF) - 0.9, float(NEARF), length(uEye - vP)) < b * 0.98 + 0.01) discard; } // 카메라 코앞의 줄과 기둥은 녹아 없어진다
+  { float b = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); melt(1.0 - smoothstep(float(NEARF) - 0.9, float(NEARF), length(uEye - vP)), b); } // 카메라 코앞의 줄과 기둥은 녹아 없어진다
 #endif
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec3 V = normalize(uEye - vP); float dist = length(uEye - vP), fade = (1.0 - smoothstep(18.0, 60.0, dist)) * smoothstep(0.5, 3.0, dist);
   vec3 alb = vC; float rough = 0.82, f0 = 0.035, spec = 1.0; vec3 emit = vec3(0.0); float wrp = 0.0, mid = floor(vM + 0.5); float wallU = abs(N.x) > abs(N.z) ? vP.z : vP.x;
@@ -108,12 +108,12 @@ void main(){
   vec3 c = alb * (amb + uSunCol * nl * sh * 0.55); if (shD < 0.99) c += alb * uSunCol * nl * max(shS - sh, 0.0) * jellyLight(vP) * 0.42;
   if (spec > 0.0) { float nv = max(dot(N, V), 1e-3); c += sunSpec(N, V, rough, vec3(f0)) * uSunCol * sh; float oc = sat(dot(amb, vec3(0.45))); if (rough < 0.6) c += skyRefl(reflect(-V, N), rough) * envBRDF(vec3(f0), rough, nv) * oc; }
   c += emit * (mid > 11.5 && mid < 19.5 ? mix(0.25, 1.0, uIndoor) : 1.0);
-  gl_FragColor = vec4(fogged(c, vP), 1.0);
+  gl_FragColor = vec4(fogged(c, vP), gCov);
 }`;
 
 export function staticMaterial(o = {}) {
   const defines = { ...(o.def || {}) }; if (o.baked) defines.BAKED = 1; if (o.flap) defines.FLAP = 1; if (o.lib) defines.EXTRA = 1;
-  return mk({ defines, uniforms: o.uniforms || {}, vertexShader: STATIC_V, fragmentShader: COMMON + CUTAWAY + (o.lib ? STATIC_F.replace('//EXTRA_LIB', o.lib) : STATIC_F), side: o.double ? T.DoubleSide : T.FrontSide, name: 'static' });
+  return mk({ alphaToCoverage: true, defines, uniforms: o.uniforms || {}, vertexShader: STATIC_V, fragmentShader: COMMON + CUTAWAY + (o.lib ? STATIC_F.replace('//EXTRA_LIB', o.lib) : STATIC_F), side: o.double ? T.DoubleSide : T.FrontSide, name: 'static' });
 }
 
 // ── 움직이는 것 공통 정점 셰이더 (뼈대 지원) ──────────────

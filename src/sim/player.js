@@ -194,7 +194,7 @@ export class Player {
   tryGrab(game) {
     const cg = game.cargo; if (!cg || this.grabCd > 0 || this.state !== 'walk' || this.numb || this.power < 0.12) return false; const best = this.findGrip(cg); if (!best) return false; const fresh = !game.players.some((q) => q !== this && q.grips);
     const feet = this.pos.y - (P.half + P.r + P.ride);
-    this.grips = [1, -1].map((side) => { const p = this.handAt(best, side); return { side, owner: best.o, local: cg.toLocal(best.o, p, V()), world: p.clone(), f: 0 }; });
+    this.grips = [1, -1].map((side) => { const p = this.handAt(best, side), n = game.surfaceAt(this, p), local = cg.toLocal(best.o, p, V()); return { side, owner: best.o, local, nl: cg.toLocal(best.o, V(p.x + n.x, p.y + n.y, p.z + n.z), V()), world: p.clone(), n: V(n.x, n.y, n.z), f: 0 }; });
     this.gripCenter = best.p.clone(); this.gripQ = best.o.grip;
     // 바닥에서 한 뼘 뜰 만큼 든다. 높은 데를 잡았으면 팔도 높이 올라간다.
     let low = best.p.y; for (const part of cg.parts) for (const { col } of part.cols) { const q = col.projectPoint({ x: best.p.x, y: feet - 4, z: best.p.z }, true); if (q) low = Math.min(low, q.point.y); }
@@ -219,7 +219,7 @@ export class Player {
     const cen = cg.center(new Vector3());
     const lim = { up: this.groundCargo ? 0 : capUp, down: P.mass * GRAV * 0.8, h: P.cap * 0.62 };
     for (const gr of this.grips) {
-      const p = cg.toWorld(gr.owner, gr.local, gr.world);
+      const p = cg.toWorld(gr.owner, gr.local, gr.world); cg.toWorld(gr.owner, gr.nl, gr.n).sub(p);
       const e = this.liftK * this.liftK * (3 - 2 * this.liftK);
       _t.copy(this.pos).addScaledVector(_f, P.reach).addScaledVector(_s, gr.side * 0.27); _t.y = feet + this.liftH * e + (1 - e) * (p.y - feet); cg.handY = _t.y;
       if (over > 1.02) _t.y = Math.min(_t.y, feet + 0.75); else if (cg.lift <= 0) _t.y += handDrop(game, this, _t.x, _t.z, cen) * e; _t.y = Math.max(feet + 0.12, _t.y - (this.sink || 0));

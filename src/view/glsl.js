@@ -19,7 +19,7 @@ export const U = {
   uNoise: { value: null }, uGrad: { value: null },
   uShS: { value: null }, uShSM: { value: new T.Matrix4() }, uShSTexel: { value: 1 / 4096 },
   uShD: { value: null }, uShDM: { value: new T.Matrix4() }, uShDTexel: { value: 1 / 1024 },
-  uEye: { value: new T.Vector3() }, uFocus: { value: new T.Vector3() }, uCut: { value: 0 }, uGateCut: { value: 0 }, uGateBox: { value: new T.Vector4(9, 10.02, -31.65, 3.3) },
+  uEye: { value: new T.Vector3() }, uFocus: { value: new T.Vector3() }, uCut: { value: 0 }, uGateCut: { value: 0 }, uMsN: { value: 0 }, uGateBox: { value: new T.Vector4(9, 10.02, -31.65, 3.3) },
   uIndoor: { value: 0 }, // 창고 불: 1 = 켜짐
   uSplash: { value: [new T.Vector4(0, 0, 99, 0), new T.Vector4(0, 0, 99, 0), new T.Vector4(0, 0, 99, 0)] }, uGold: { value: 0 }, uSpot: { value: new T.Vector3(0, 12, 6.2) }, // 희귀 조합: 어두운 창고에 금빛 조명 하나
   uRes: { value: new T.Vector2(1, 1) }, uPz: { value: 2 },
@@ -30,7 +30,7 @@ export const U = {
 
 export const COMMON = /* glsl */`
 #define PI 3.14159265
-uniform float uTime, uSkyMip, uShSTexel, uShDTexel, uCut, uIndoor, uGold, uGateCut; uniform vec4 uGateBox;
+uniform float uTime, uSkyMip, uShSTexel, uShDTexel, uCut, uIndoor, uGold, uGateCut, uMsN; uniform vec4 uGateBox;
 uniform vec3 uSpot;
 vec3 goldAt(vec3 p) { float d = length(p.xz - uSpot.xz), h = clamp((p.y - 12.0) / 7.0, 0.0, 1.0); return vec3(0.17, 0.155, 0.26) + vec3(3.5, 2.35, 0.78) * smoothstep(2.7 - 1.5 * h, 0.9 - 0.6 * h, d) + vec3(0.42, 0.24, 0.05) * smoothstep(9.0, 2.0, d); }
 uniform vec3 uSunDir, uSunCol, uAmbUp, uAmbDn, uFogCol, uEye, uFocus;
@@ -104,15 +104,18 @@ vec3 fogged(vec3 c, vec3 wp){
 
 // 대문 지붕은 지나갈 때 통째로 사라진다. 그 밖에 물건을 정통으로 가리는 것만 화면에서 같은 크기로 작게 비운다.
 export const CUTAWAY = /* glsl */`
+// 비치는 정도는 다중 표본의 덮는 비율(gCov)로 낸다: 점무늬 대신 매끈하게 비친다. 다중 표본이 없는 기기에서만 점무늬로 솎는다
+float gCov = 1.0;
+void melt(float k, float b){ if (uMsN > 1.5) { gCov = min(gCov, clamp(1.0 - k + (b - 0.5) / uMsN * smoothstep(0.0, 0.1, k), 0.0, 1.0)); if (gCov < 0.5 / uMsN) discard; } else if (k > b * 0.98 + 0.01) discard; }
 void cutaway(vec3 wp, vec2 px){
   if (uMirPass > 0.5 && wp.y < uMirY + 0.03) discard;
   float bayer = fract(52.9829189 * fract(dot(floor(px), vec2(0.06711056, 0.00583715))));
-  if (uGateCut > 0.0 && wp.y > uGateBox.y && abs(wp.x - uGateBox.x) < 1.7 && abs(wp.z - uGateBox.z) < uGateBox.w && uGateCut > bayer * 0.98 + 0.01) discard;
+  if (uGateCut > 0.0 && wp.y > uGateBox.y && abs(wp.x - uGateBox.x) < 1.7 && abs(wp.z - uGateBox.z) < uGateBox.w) melt(uGateCut, bayer);
   if (uCut < 0.01) return;
   vec3 a = uEye, d = uFocus - a; float L = length(d); d /= L; float t = dot(wp - a, d); if (t > L - 2.0 || t < 0.0) return;
   float r = length(wp - a - d * t) / max(t / L, 0.05);
   float k = smoothstep(1.25, 0.95, r) * smoothstep(L - 2.0, L - 2.6, t) * smoothstep(0.62, 0.32, (a + d * t).y - wp.y) * uCut;
-  if (k > bayer * 0.98 + 0.01) discard;
+  if (k > 0.0) melt(k, bayer);
 }
 `;
 

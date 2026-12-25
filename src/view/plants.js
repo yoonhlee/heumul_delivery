@@ -78,7 +78,7 @@ void main(){
   float wrap = thin > 0.0 ? sat((nl + 0.45) / 1.45) : sat(nl); wrap = thin > 0.0 ? wrap * wrap * 1.15 : wrap;
   vec3 c = alb * ((hemi(N) + lvol(vP, N)) * ao * mix(1.0, ssao(), 0.7) * 0.92 + uSunCol * wrap * sh * mix(0.75, 1.0, ao));
   if (thin > 0.0) { float bk = pow(sat(dot(-V, uSunDir) * 0.5 + 0.5), 3.0); c += alb * mix(vec3(1.0), alb / max(max(alb.r, alb.g), max(alb.b, 0.05)), 0.5) * uSunCol * (0.05 + 0.60 * bk) * sh * (0.35 + 0.65 * ao); }
-  gl_FragColor = vec4(fogged(c, vP), a);
+  gl_FragColor = vec4(fogged(c, vP), a * gCov);
 }`;
 let ATLAS = null;
 export function leafMaterial(msaa) { ATLAS ||= paintAtlas(); const m = mk({ uniforms: { uAtlas: { value: ATLAS } }, defines: msaa ? { A2C: 1 } : {}, vertexShader: LEAF_V, fragmentShader: COMMON + CUTAWAY + LEAF_F, side: T.DoubleSide }); m.alphaToCoverage = !!msaa; return m; }
