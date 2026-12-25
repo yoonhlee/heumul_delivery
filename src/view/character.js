@@ -123,7 +123,7 @@ export class CharacterView {
       else if (p.cheer && !down && !gone) { const k = Math.sin(this.t * 13 + a.side * 0.6 + this.idx * 1.7); hand = W(a.side * (0.40 + 0.07 * k), 1.80 + 0.05 * Math.cos(this.t * 13), 0.06); stiff = 0.34; }
       if (holding && s.weak > 0.01) for (let i = 2; i < NODES - 1; i++) { const q = this.t * 88 + i * 1.9 + a.side, j = s.weak * 0.017; a.n[i].x += Math.sin(q) * j; a.n[i].y += Math.sin(q * 1.13 + 1) * j; }
       if (p.numb && !holding && !hand) { const h = a.n[NODES - 1], q = this.t * 62 + a.side * 2; h.x += Math.sin(q) * 0.02; h.z += Math.cos(q * 1.1) * 0.02; }
-      const L = holding ? Math.max(ARM, sh.distanceTo(hand)) : ARM, seg = L / (NODES - 1); a.thick += ((holding ? clamp(Math.pow(ARM / L, 0.62), 0.42, 1) : 1) - a.thick) * 0.35;
+      const L = holding ? Math.max(ARM, sh.distanceTo(hand)) : ARM - 0.2, seg = L / (NODES - 1); a.thick += ((holding ? clamp(Math.pow(ARM / L, 0.62), 0.42, 1) : 1) - a.thick) * 0.35;
       for (let i = 1; i < NODES; i++) { const n = a.n[i], o = a.o[i], dx = (n.x - o.x) * 0.975, dy2 = (n.y - o.y) * 0.975, dz = (n.z - o.z) * 0.975; o.copy(n); const vm = Math.hypot(dx, dy2, dz), lim = 0.3, k = vm > lim ? lim / vm : 1; n.x += dx * k; n.y += dy2 * k - (holding ? 7 : 15) * dt * dt; n.z += dz * k; }
       a.n[0].copy(sh); if (hand) { const h = a.n[NODES - 1]; if (stiff === 1) h.copy(hand); else { h.lerp(hand, stiff); if (reach || p.cheer) for (let i = 1; i < NODES - 1; i++) a.n[i].lerp(_v.copy(sh).lerp(hand, i / (NODES - 1)), 0.22); } }
       for (let it = 0; it < 9; it++) {
