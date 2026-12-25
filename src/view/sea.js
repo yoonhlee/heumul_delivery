@@ -45,10 +45,6 @@ export function makeSea(shore, o = {}) {
   const m = new T.ShaderMaterial({ uniforms, defines: o.river ? { RIVER: 1 } : {}, side: T.DoubleSide, vertexShader: 'varying vec3 vP; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
     fragmentShader: COMMON + /* glsl */`
     varying vec3 vP; uniform sampler2D uWave, uShore, uDist; uniform vec4 uBox, uSplash[3];
-    // 물에 비친 등대. 가늘어서 높이 지도로는 점점이 부서지니 기둥 하나로 직접 센다. t: 자리, 반지름, 키
-    vec3 tower(vec3 refl, vec4 t, vec3 tint, vec3 p, vec3 V, vec3 N){ vec2 d = normalize(-V.xz), to = t.xy - p.xz; float al = dot(to, d); if (al < 0.0) return refl; float side = to.x * d.y - to.y * d.x + dot(N.xz, vec2(d.y, -d.x)) * (1.6 + al * 0.16);
-      float el = V.y / max(length(V.xz), 1e-3), h = al * (el + dot(N.xz, -d) * 0.9), sp = 0.9 + al * 0.10, r = mix(t.z, t.z * 0.62, clamp(h / t.w, 0.0, 1.0)), sf = 0.22 + al * 0.012;
-      float m = smoothstep(r + sf, r - sf, abs(side)) * smoothstep(-sp * 0.4, sp * 0.4, h) * (1.0 - smoothstep(t.w - sp, t.w + sp * 1.4, h)); vec3 c = tint * (uAmbUp * 0.42 + uSunCol * 0.16) * (h < 1.6 ? 0.85 : 1.0); return mix(refl, c, m * 0.82); }
     vec2 suv(vec2 p){ return vec2((p.x - uBox.x) * uBox.z, 1.0 - (p.y - uBox.y) * uBox.w); }
     vec3 wv(vec2 p, float s, vec2 v, float rot){ float c = cos(rot), n = sin(rot); mat2 R = mat2(c, n, -n, c); vec4 t = texture2D(uWave, R * p * s + v * uTime); return vec3((t.xy * 2.0 - 1.0) * R, t.w); }
     // 거품 무늬: 크기가 다른 거품 줄을 섞고 휘어서, 한 가지 그물로 보이지 않게 한다
@@ -88,11 +84,7 @@ export function makeSea(shore, o = {}) {
       body += vec3(0.01, 0.10, 0.085) * max(0.0, sl.x * uSunDir.x + sl.y * uSunDir.z) * 1.1 * (1.0 - V.y) * calm;
       // 반사: 하늘, 그리고 물가의 절벽과 집
       vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.004; R = normalize(R); vec3 refl = skyRefl(R, clamp(sqrt(rough2) * 0.8 + 0.12, 0.0, 0.5)) * vec3(0.90, 0.98, 1.05);
-      // 잔물결은 비친 그림을 위아래로만 길게 늘인다. 기울기를 세 가지로 나눠 비춰 보고 섞는다 (점점이 부서지지 않게)
-      if (k > 0.0 && L < 170.0) { vec2 vh2 = normalize(V.xz + 1e-5); float w = mix(0.05, 0.085, farK), al = dot(N.xz, vh2) * 0.45; vec4 acc = vec4(0.0); float j0 = hash12(gl_FragCoord.xy);
-        for (int s = 0; s < 3; s++) { vec2 tl = vh2 * (al + (float(s) - 1.0 + (j0 - 0.5) * 0.8) * w) + N.xz * 0.12; vec3 Ns = normalize(vec3(tl.x, 1.0, tl.y)); vec3 Q = reflect(-V, Ns); Q.y = abs(Q.y) + 0.004; Q = normalize(Q); vec3 q = vP; float st = 0.55 + 0.35 * fract(j0 + float(s) * 0.33); for (int i = 0; i < 9; i++) { q += Q * st; st *= 1.42; vec4 h = textureLod(uShore, suv(q.xz), 0.0); if (h.a > q.y && q.y < 24.0) { acc += vec4(h.rgb * (uAmbUp * 0.38 + uSunCol * 0.12), 1.0); break; } } }
-        if (acc.a > 0.0) refl = mix(refl, acc.rgb / acc.a, acc.a / 3.0 * 0.86 * k); }
-      ${(o.towers || []).map((t) => `refl = tower(refl, vec4(${t.x.toFixed(2)}, ${t.z.toFixed(2)}, ${t.r.toFixed(2)}, ${t.h.toFixed(2)}), vec3(${t.c.map((v) => v.toFixed(3)).join(', ')}), vP, V, N);`).join(' ')}
+      if (k > 0.0 && L < 170.0) { vec3 q = vP; float st = 0.55 + 0.35 * hash12(gl_FragCoord.xy); for (int i = 0; i < 9; i++) { q += R * st; st *= 1.42; vec4 h = textureLod(uShore, suv(q.xz), 0.0); if (h.a > q.y && q.y < 24.0) { vec3 lc = h.rgb * (uAmbUp * 0.38 + uSunCol * 0.12); refl = mix(refl, lc, 0.86 * k); break; } } }
       float a2 = rough2; vec3 H = normalize(V + uSunDir); float nh = max(dot(N, H), 0.0), vh = max(dot(V, H), 0.0); float nl = max(dot(N, uSunDir), 0.0); float Fs = 0.02 + 0.98 * pow(1.0 - vh, 5.0);
       float spec = Fs * D_GGX(a2, nh) * V_Smith(a2, nv, nl) * nl; 
       float sp = min(spec, 7.0);

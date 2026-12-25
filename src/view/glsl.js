@@ -104,15 +104,15 @@ vec3 fogged(vec3 c, vec3 wp){
 
 // 대문 지붕은 지나갈 때 통째로 사라진다. 그 밖에 물건을 정통으로 가리는 것만 화면에서 같은 크기로 작게 비운다.
 export const CUTAWAY = /* glsl */`
-float gRim = 0.0;
 void cutaway(vec3 wp, vec2 px){
   if (uMirPass > 0.5 && wp.y < uMirY + 0.03) discard;
   float bayer = fract(52.9829189 * fract(dot(floor(px), vec2(0.06711056, 0.00583715))));
   if (uGateCut > 0.0 && wp.y > uGateBox.y && abs(wp.x - uGateBox.x) < 1.7 && abs(wp.z - uGateBox.z) < uGateBox.w && uGateCut > bayer * 0.98 + 0.01) discard;
   if (uCut < 0.01) return;
-  vec3 a = uEye, d = uFocus - a; float L = length(d); d /= L; float t = dot(wp - a, d); if (t > L - 1.8 || t < 0.0) return;
-  float z = max(t / L, 0.05), sd = max(max(length(wp - a - d * t) / z - 1.12 * uCut, ((a + d * t).y - wp.y - 0.47) / z), t - L + 2.2), w = clamp(fwidth(sd), 0.002, 0.03);
-  if (sd < w * (bayer - 1.0)) discard; gRim = (1.0 - smoothstep(0.035 - w, 0.035 + w, sd)) * uCut; // 가위로 도려낸 창처럼 테두리가 또렷하다
+  vec3 a = uEye, d = uFocus - a; float L = length(d); d /= L; float t = dot(wp - a, d); if (t > L - 2.0 || t < 0.0) return;
+  float r = length(wp - a - d * t) / max(t / L, 0.05);
+  float k = smoothstep(1.25, 0.95, r) * smoothstep(L - 2.0, L - 2.6, t) * smoothstep(0.62, 0.32, (a + d * t).y - wp.y) * uCut;
+  if (k > bayer * 0.98 + 0.01) discard;
 }
 `;
 

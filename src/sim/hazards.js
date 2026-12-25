@@ -27,7 +27,7 @@ export class Wind extends Haz {
     const c = this.c, b = pulse(g.now, c), was = this.k; this.k = b.k; this.warn = b.warn; if (b.warn > 0 && !this._w) { this._w = true; g.emit({ t: 'windWarn' }); } if (b.warn === 0) this._w = false; if (was === 0 && b.k > 0) g.emit({ t: 'windOn', dur: c.on });
     if (b.k <= 0) return; const a = c.acc * b.k * c.dir, R = this.F.r, inz = (x, y, z) => { const [u, v] = this.F.uv(x, z); return u > 0 && u < c.len && Math.abs(v) < c.hw + 1.2 && y > c.y - 0.5 && y < c.y + 5 && !this.cover(x, z); };
     for (const p of g.players) if (p.state !== 'gone' && inz(p.pos.x, p.pos.y, p.pos.z)) { p.body.applyImpulse({ x: R[0] * a * 50 * dt, y: 0, z: R[1] * a * 50 * dt }, true); p.blown = 0.2; }
-    const cg = g.cargo; if (cg && g.phase === 'carry') { const q = cg.root.body.worldCom(), w = 0.62 * heft(g) * (cg.adj === 'slippery' || cg.adj === 'flopping' ? 1 - 0.22 * Math.min(1.6, cg.s) : cg.adj === 'bouncy' ? 1 - 0.2 * cg.s : 1); /* 미끄럽거나 팔딱이거나 출렁이는 물건은 이미 버거우니 바람을 덜 탄다 */ if (inz(q.x, q.y, q.z)) for (const p of cg.parts) p.body.applyImpulse({ x: R[0] * a * w * p.m * dt, y: 0, z: R[1] * a * w * p.m * dt }, true); }
+    const cg = g.cargo; if (cg && g.phase === 'carry') { const q = cg.root.body.worldCom(), w = 0.62 * heft(g) * (cg.adj === 'slippery' || cg.adj === 'flopping' ? 1 - 0.22 * Math.min(1.6, cg.s) : 1); /* 미끄럽거나 팔딱이는 물건은 이미 버거우니 바람을 덜 탄다 */ if (inz(q.x, q.y, q.z)) for (const p of cg.parts) p.body.applyImpulse({ x: R[0] * a * w * p.m * dt, y: 0, z: R[1] * a * w * p.m * dt }, true); }
   }
   gates() { const c = this.c, L = [0, ...c.shelters.map((s) => s.u), c.len]; return L.slice(0, -1).map((u, i) => ({ s0: this.sOf(u + (i ? c.shelters[i - 1].w - 0.4 : 0)), s1: this.sOf(L[i + 1] - (i === L.length - 2 ? 0 : c.shelters[i].w - 0.5)), group: true, slack: 0.3, ok: (t0, t1) => calm(c, this.g.now, this.g.now + t1) })); }
 }
@@ -125,7 +125,7 @@ export class Belt extends Haz {
   }
   step(dt, g) {
     const c = this.c, R = this.F.r; for (const it of this.items) {
-      const q = g.phase === 'carry' && g.cargo?.touched && (g.dragging || g.cargo.baseMass > 84) ? g.cargo.root.body.worldCom() : null, on = q && Math.abs(q.x - it.home.x) < it.hx + 0.6 && Math.abs(q.z - it.home.z) < it.hz + 0.6; it.hv = (it.hv ?? 1) + ((on ? Math.min(g.dragging ? c.on ? 0.4 : 0.5 : 1, clamp(1.05 - (g.cargo.baseMass - 84) / 75, 0.3, 1)) : 1) - (it.hv ?? 1)) * 0.08; // 냉장고보다 무거운 것이 올라오면 벨트도 모래도 그 무게만큼 버거워서 느려진다
+      const q = g.dragging && g.phase === 'carry' ? g.cargo?.root.body.worldCom() : null, on = q && Math.abs(q.x - it.home.x) < it.hx + 0.6 && Math.abs(q.z - it.home.z) < it.hz + 0.6; it.hv = (it.hv ?? 1) + ((on ? c.on ? 0.4 : 0.5 : 1) - (it.hv ?? 1)) * 0.08; // 끌어야 할 만큼 무거운 것이 올라오면 벨트도 모래도 버거워서 느려진다
       if (c.on) { const b = pulse(g.now, { ...c, phase: it.l.phase }); if (b.k > 0 && it.k === 0) g.emit({ t: 'pour', pos: it.home, dur: c.on }); if (b.warn > 0 && !it.w) g.emit({ t: 'pourWarn', pos: it.home }); it.w = b.warn > 0; it.k = b.k; it.warn = b.warn; }
       else it.k = it.hv;
       it.body.setTranslation(it.home, false); const v = c.speed * it.l.dir * it.k * (c.on ? it.hv : 1); it.body.setLinvel({ x: R[0] * v, y: 0, z: R[1] * v }, true);
@@ -154,7 +154,7 @@ export class Crumble extends Haz {
   step(dt, g) {
     const c = this.c, cg = g.cargo; if (cg && g.phase === 'carry' && (g.dragging || !g.holders)) { const q = cg.root.body.worldCom(), [u, v] = this.F.uv(q.x, q.z), i = Math.floor(u / c.w); if (i >= 0 && i < c.n && Math.abs(v) < c.hw + 0.4 && q.y - c.y < 2.4 && q.y > c.y - 0.5 && (cg.gScale > 0.05)) this._press(this.items[i], g); }
     for (const it of this.items) {
-      it.t += dt; if (it.st === 'crack' && it.t > c.hold * (g.dragging ? 3.6 : g.holders === 1 ? (g.combo?.noun.id === 'sloth' ? 1.6 : 1) * (1 + clamp(((g.cargo?.law.mass ?? 0) - 60) / 90, 0, 0.8)) : 1 + clamp(((g.cargo?.law.mass ?? 0) - 100) / 40, 0, 0.75)) /* 혼자 끌다시피 드는 것은 한참 뒤에 딸려 오므로 돌이 그만큼 더 버틴다 */) { it.st = 'fall'; it.t = 0; it.vy = 0; it.col.setEnabled(false); g.emit({ t: 'crumble', pos: { x: it.x, y: it.y, z: it.z } }); }
+      it.t += dt; if (it.st === 'crack' && it.t > c.hold * (g.dragging ? 3.6 : g.holders === 1 && g.combo?.noun.id === 'sloth' ? 1.6 : 1) /* 혼자 끌다시피 드는 것은 한참 뒤에 딸려 오므로 돌이 그만큼 더 버틴다 */) { it.st = 'fall'; it.t = 0; it.vy = 0; it.col.setEnabled(false); g.emit({ t: 'crumble', pos: { x: it.x, y: it.y, z: it.z } }); }
       else if (it.st === 'fall') { it.vy -= 20 * dt; it.y = Math.max(-6, it.y + it.vy * dt); if (it.t > c.back) { it.st = 'back'; it.t = 0; it.y = c.y - 5; g.emit({ t: 'stoneBack', pos: { x: it.x, y: c.y, z: it.z } }); } }
       else if (it.st === 'back') { const k = smooth(0, 1.1, it.t); it.y = c.y - 5 * (1 - k) * (1 - k); if (it.t > 1.1) { const on = (x, y, z) => Math.abs(x - it.x) < 1.6 && Math.abs(z - it.z) < c.hw + 0.4 && y < c.y + 0.75 && y > c.y - 3; const q = cg?.root.body.worldCom(); if (!g.players.some((p) => on(p.pos.x, p.pos.y - 0.6, p.pos.z)) && !(q && on(q.x, q.y - 0.5, q.z))) { it.st = 'ok'; it.y = c.y; it.col.setEnabled(true); } else it.t = 1.1; } }
       it.body.setNextKinematicTranslation({ x: it.x, y: it.y - 0.3, z: it.z });

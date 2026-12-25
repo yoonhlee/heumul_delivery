@@ -27,7 +27,7 @@ export function solids(n = 1) {
   return out;
 }
 const W = Math.PI / 2;
-export default { camRoom: () => 1.1,
+export default {
   id: 'neon', L, name: '네온 야시장', shop: '네온야시장점', line: '비 오는 밤, 불빛 번지는 도시', sections: ['창고 문', '오토바이 길', '벨트 시장', '흔들 간판', '화물 승강기', '옥상 널빤지'],
   raw: [[0, 12, 11], [0, 12, 0], [0, 12, -17.4], [0, 12, -30.8], [0, 12, Z], [4.6, 12, Z], [20.4, 12, Z], [24.4, 12, Z], [26.35, 12, Z], [35.35, 17.4, Z], [41.4, 17.4, Z], [47.6, 17.4, Z], [51.6, 17.4, Z]],
   cuts: [[0, -3.0], [0, -17.6], [3.4, Z], [20.8, Z], [38.6, Z]],
@@ -35,10 +35,10 @@ export default { camRoom: () => 1.1,
   pad: L.pad, house: { x: 54.2, y: 17.4, z: Z }, title: { done: (c) => c.z < -18.6, view: (c, k, t) => { const z = Math.max(-17.4, Math.min(-5.4, c ? c.z : -5.4)); return { P: [t ? 9.6 : 7.9, t ? 14.6 : 13.8, z + 1.1 * k], A: [0, t ? 11.7 : 13.05, z + 3.1 * k], F: t ? 62 : 49 }; } }, face: [1, 0], terrain, terrainCut, solids, box: [-40, 80, -75, 30, 40], demo: { x: 0, y: 12, z: -5.5, fall: 1.2 }, water: () => null, killY: 2.4, dry: 'street',
   rails: [[-2.66, -21.6, -2.66, -18.8, 12, 12], [2.66, -25.6, 2.66, -22.8, 12, 12], [-2.66, -29.6, -2.66, -26.8, 12, 12], [4.6, Z - 1.66, 20.4, Z - 1.66, 12, 12], [4.6, Z + 1.66, 20.4, Z + 1.66, 12, 12], [41.4, Z - 1.34, 47.6, Z - 1.34, 17.4, 17.4], [41.4, Z + 1.34, 47.6, Z + 1.34, 17.4, 17.4]],
   hazards: (g) => {
-    const n = g.diff.id, r = L.road, duo = g.nPlayers > 1, T = [5.4, 4.3, 3.4, 3.3][n] + (duo ? [0, 0, 0.3, 0.5][n] : 0); // 둘이 들면 행렬이 길어지는 만큼 틈도 넓힌다
+    const n = g.diff.id, r = L.road, duo = g.nPlayers > 1, T = [5.4, 4.3, 3.4, 3.0][n] + (duo ? [0, 0, 0.3, 0.6][n] : 0); // 둘이 들면 행렬이 길어지는 만큼 틈도 넓힌다
     g.bikes = new Crosser(g, { kind: 'bike', ax: 'z', ox: 0, oz: r.z1, sig: r.z0 - 0.083, hw: r.hw, r: 0.6, speed: [8, 9.5, 10.5, 12][n], kp: 3.8, kc: [4.2, 4.8, 5.6, 6.4][n], dv: [4.2, 4.6, 6.0, 7.2][n], prof: [[-32, 12], [32, 12]], lanes: r.lanes.map((l, i) => ({ u: r.z1 - l.z, dir: l.dir, period: T, phase: T * [0.05, 0.45][i] })) });
     const m = L.market; g.belt = new Belt(g, { kind: 'belt', ax: 'z', ox: 0, oz: m.z1, y: 12, hw: 2.6, speed: [0.7, 1.1, 1.65, 1.9][n], items: m.belts.map((b) => ({ u: m.z1 - b.z, w: b.w, dir: b.dir })) });
-    const d = L.deck; g.swing = new Swing(g, { ax: 'x', ox: d.x0, oz: Z, py: 18.6, len: 5.2, amp: 0.98, period: [6.8, 5.7, 5.4, 5.4][n] + (duo ? [0, 0, 0.2, 0.4][n] : 0), half: [0.2, 1.15, 0.75], hw: d.hw, kc: [4.0, 5.0, 6.2, 7.2][n], dv: [3.8, 4.3, 5.2, 6.2][n], items: d.signs.map((x, i) => ({ u: x - d.x0, phase: [0, 0.3][i] })) });
+    const d = L.deck; g.swing = new Swing(g, { ax: 'x', ox: d.x0, oz: Z, py: 18.6, len: 5.2, amp: 0.98, period: [6.8, 5.7, 5.1, 5.0][n] + (duo ? [0, 0, 0.3, 0.6][n] : 0), half: [0.2, 1.15, 0.75], hw: d.hw, kc: [4.0, 5.0, 6.2, 7.2][n], dv: [3.8, 4.3, 5.2, 6.2][n], items: d.signs.map((x, i) => ({ u: x - d.x0, phase: [0, 0.3][i] })) });
     g.ride = new Ride(g, { kind: 'lift', ax: 'x', ox: L.ride.a[0], oz: Z, ...L.ride, mu: 0.6, side: n ? 0 : 0.9, time: [5.6, 5.4, 4.8, 4.2][n], tilt: [0.03, 0.06, 0.28, 0.42][n], max: [0.03, 0.06, 0.20, 0.30][n], sway: [0, 0, 0.05, 0.09][n] });
     return [g.bikes, g.belt, g.swing, g.ride];
   },

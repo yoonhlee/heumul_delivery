@@ -7,7 +7,7 @@ export function findCulprit({ kind, failT, slips, holding }) {
     const who = [last.p];
     // 거의 동시에 (0.25초 안) 놓쳤으면 공동 범인
     for (let i = slips.length - 2; i >= 0; i--) if (last.t - slips[i].t <= 0.25 && !who.includes(slips[i].p)) who.push(slips[i].p);
-    return { who: who.sort(), why: 'slip', ...(last.why && last.why !== 'release' ? { how: last.why } : {}) };
+    return { who: who.sort(), why: 'slip' };
   }
   if (holding.length) return { who: [...holding].sort(), why: 'holding' };
   return { who: [], why: 'gravity' };
