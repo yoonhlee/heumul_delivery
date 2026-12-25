@@ -9,13 +9,15 @@ import { GRAV } from './cargoBody.js';
 
 export const C = {
   tilt: 0.6,            // L = 1일 때 물건 각도 (rad)
+  tow: 0.2,             // 끌 때 내 쪽으로 눕히는 각도 (rad)
   damp: 1.7,            // 흔들림이 잦아드는 빠르기
   settle: 2.6,          // 가만히 서 있을 때 바로 서려는 힘
   step: 3.1,            // 기우는 쪽으로 발을 옮길 때 받쳐 주는 힘
   away: 0.08,            // 반대쪽으로 걸으면 더 기운다
   inertia: 0.085,       // 급출발·급정거가 기울기에 주는 몫
-  rest: 1.5,            // 손힘이 0에서 다 찰 때까지 (초)
-  numb: 0.5,            // 손이 풀린 뒤에는 이만큼 돌아와야 다시 잡힌다
+  rest: 2.2,            // 평평한 데 내려놓고 쉴 때 손힘이 0에서 다 찰 때까지 (초)
+  poor: 0.45,           // 비탈·계단·얼음·흔들리는 데·칼바람 속에서는 이만큼 더디게 찬다
+  numb: 0.6,            // 손이 풀린 뒤에는 이만큼 돌아와야 다시 잡힌다
   weak: 0.3,            // 이 아래면 손이 떨리고 물건이 처진다
 };
 // 명사마다 다른 넘어지는 성질. tip: 걸을 때 기울기가 자라는 정도, slow: 흔들리는 박자
@@ -29,7 +31,7 @@ export const newLean = (seed) => ({ x: 0, z: 0, vx: 0, vz: 0, m: 0, px: 0, pz: 0
 // 잡는 순간: 물건의 어느 쪽이 위였는지 기억한다. 누워 있었으면 들어 올리며 일으킨다
 export function begin(game, first) {
   const L = game.lean, r = game.cargo.root.body.rotation(); if (!first) return; _q.set(r.x, r.y, r.z, r.w); game.cargo.up(_u);
-  L.x = L.z = L.vx = L.vz = L.m = L.ox = L.oz = 0; L.ax = undefined; const a = Math.acos(clamp(_u.y, -1, 1)); L.t = 0;
+  L.x = L.z = L.vx = L.vz = L.m = L.ox = L.oz = L.tow = 0; L.ax = undefined; const a = Math.acos(clamp(_u.y, -1, 1)); L.t = 0;
   if (a < 0.3) { L.up.set(0, 1, 0); const h = Math.hypot(_u.x, _u.z); if (h > 1e-3) { const m = Math.min(0.5, a / C.tilt); L.x = _u.x / h * m; L.z = _u.z / h * m; } L.righting = 0; } else { L.up.set(0, 1, 0).applyQuaternion(_q.invert()); L.righting = 1; } // 살짝 기운 채로 잡으면 그 기울기부터 시작한다
 }
 
@@ -39,11 +41,12 @@ export function gripOffset(p, at, c) { const nx = at.x - p.x, nz = at.z - p.z, l
 // 한 사람이 받는 무게 (0…1, 1이 넘으면 끌어야 한다)
 export function loadOf(cg, n) { return cg.lift > 0 ? 0.32 + 0.1 * Math.min(1.7, cg.lift) : cg.mass * cg.gScale * GRAV / (P.cap * n); }
 // 이 무게를 몇 초나 들 수 있나: 무거울수록 급하게 짧아진다 (정적 악력 지구력 곡선의 모양)
-export const endure = (load) => 10 + 9 * Math.pow(1 - clamp(load, 0, 1), 1.5);
+export const endure = (load) => 12 + 9.5 * Math.pow(1 - clamp(load, 0, 1), 1.5);
 
 export function stepCarry(game, dt) {
   const L = game.lean, cg = game.cargo, H = game.players.filter((p) => p.grips), n = H.length, D = game.diff, play = game.phase === 'carry';
-  for (const p of game.players) if (!p.grips) { p.restT = (p.restT ?? 9) + dt; if (p.restT > 0.12) p.power = Math.min(1, p.power + dt / C.rest); if (p.power >= C.numb) p.numb = false; p.weak = false; } else p.restT = 0;
+  for (const p of game.players) if (!p.grips) { p.restT = (p.restT ?? 9) + dt; p.poor = !p.grounded || p.ice || p.groundN.y < 0.985 || Math.hypot(p.groundVel.x, p.groundVel.z) > 0.25 || (game.wind?.k > 0.3 && !!game.wind.push?.(p.pos)); if (p.restT > 0.12) p.power = Math.min(1, p.power + dt / C.rest * (p.poor ? C.poor : 1)); if (p.power >= C.numb) p.numb = false; p.weak = false; } else p.restT = 0;
+  if (cg) { cg.lx = L.x; cg.lz = L.z; }
   if (!n || !cg) { const k = Math.exp(-dt * 6); L.x *= k; L.z *= k; L.vx = L.vz = 0; L.m *= k; L.walk = 0; L.ax = undefined; return; }
   L.t += dt; const F = FEEL[cg.combo.noun.id], s = cg.s, adj = cg.adj, drag = game.dragging, c = cg.center(_c);
   // 발이 얼마나 움직이나
@@ -75,7 +78,7 @@ export function stepCarry(game, dt) {
   } else { L.x = L.z = L.vx = L.vz = L.m = 0; L.bx = L.bz = 0; }
   if (play) for (const p of H) {
     const load = loadOf(cg, n), T = endure(load) / D.tire, slip = adj === 'slippery' ? s : 0;
-    let use = 1 + 0.9 * L.m + (L.walk < 0.2 ? -0.3 : 0) + (p.grounded ? 0 : 0.3); if (slip) use += 0.16 * slip * L.walk + 0.55 * slip * L.m; if (p.gripQ < 1) use += (1 - p.gripQ) * 0.5; use += Math.min(1, L.bias) * 0.5; if (drag) use *= 0.8; if (p.lower !== undefined) use = 0.4;
+    let use = 1 + 0.9 * L.m + (L.walk < 0.2 ? -0.3 : 0) + (p.grounded ? 0 : 0.3); if (slip) use += 0.16 * slip * L.walk + 0.55 * slip * L.m; if (p.gripQ < 1) use += (1 - p.gripQ) * 0.5; use += Math.min(1, L.bias) * 0.5; if (drag) use *= 0.66; if (p.lower !== undefined) use = 0.4;
     p.power = Math.max(0, p.power - use * dt / T); if (p.power < C.weak && !p.weak) { p.weak = true; game.emit({ t: 'weak', p: p.idx }); }
     if (p.power <= 0) { game.release(p, 'tired'); p.numb = true; }
   }
@@ -95,12 +98,18 @@ export function nudge(game, dx, dz, k) { const L = game.lean; if (!game.holders 
 
 // 물건의 진짜 몸을 기울기만큼 눕힌다. 벽에 걸리면 걸린 대로 두고, 그만큼을 기울기로 돌려받는다
 export function pose(game, dt) {
-  const L = game.lean, cg = game.cargo; if (!game.holders || game.dragging || !cg.touched) return; const b = cg.root.body, w = b.angvel(), r = b.rotation(), root = game.players.every((p) => !p.grips || p.grips[0].owner.part === cg.root);
+  const L = game.lean, cg = game.cargo; if (!game.holders || !cg.touched) return; if (game.dragging) return tow(game, dt); const b = cg.root.body, w = b.angvel(), r = b.rotation(), root = game.players.every((p) => !p.grips || p.grips[0].owner.part === cg.root);
   if (L.righting) { _g.set(0, 1, 0); const a = Math.acos(clamp(L.up.dot(_g), -1, 1)); if (a < 0.03 || L.t > 2.4) { if (a < 0.6) L.up.copy(_g); L.righting = 0; } else if (L.t > 0.16) { if (a > 3.0) L.up.x += 0.02; L.up.lerp(_g, Math.min(1, dt * 3.4 / Math.max(0.35, a))).normalize(); } } // 누운 것은 들어 올리며 일으켜 세운다
   const a = C.tilt * Math.min(1.1, L.m), s = L.m > 1e-4 ? Math.sin(a) / L.m : 0; _g.set(L.x * s, Math.cos(a), L.z * s);
   _u.copy(L.up).applyQuaternion(_q.set(r.x, r.y, r.z, r.w)); const ux = _u.x, uz = _u.z, e = Math.acos(clamp(_u.dot(_g), -1, 1)); _u.cross(_g); const l = _u.length(); if (l > 1e-4) _u.multiplyScalar(e / l); else _u.set(e > 1 ? e : 0, 0, 0);
   if (!L.righting && L.t > 0.5 && e > 0.16) { const k = Math.min(1, dt * 7 * (e - 0.16) / 0.2), q = C.tilt; const h = Math.hypot(ux, uz) / q || 1, u = Math.min(1, Math.max(0.5, L.m) / h) / q; L.x += (ux * u - L.x) * k; L.z += (uz * u - L.z) * k; L.vx *= 1 - k; L.vz *= 1 - k; }
   const K = 11, top = L.righting ? 3.2 : 4.2, sp = _u.length() * K, q = (sp > top ? top / sp : 1) * K, jam = game.time - (cg.wallT ?? -9) < 0.1 ? 0.2 : 1, f = 1 - Math.exp(-dt * jam * (cg.lift > 0 ? 30 : root ? 38 : 16)); /* 벽에 닿아 있으면 억지로 돌리지 않는다 */ b.setAngvel({ x: w.x + (_u.x * q - w.x) * f, y: w.y, z: w.z + (_u.z * q - w.z) * f }, true);
+}
+// 너무 무거워 못 드는 것은 손수레처럼 내 쪽으로 비스듬히 눕혀 아래 모서리로 끈다. 손이 풀리면 쿵 하고 도로 선다
+function tow(game, dt) {
+  const L = game.lean, cg = game.cargo, b = cg.root.body, w = b.angvel(), r = b.rotation(), c = b.worldCom(); let x = 0, z = 0; for (const p of game.players) if (p.grips) { const dx = p.pos.x - c.x, dz = p.pos.z - c.z, d = Math.hypot(dx, dz) || 1; x += dx / d; z += dz / d; } const l = Math.hypot(x, z); if (l < 0.3) return;
+  L.tow = Math.min(1, (L.tow || 0) + dt * 2); const a = C.tow * L.tow; _g.set(x / l * Math.sin(a), Math.cos(a), z / l * Math.sin(a)); _u.copy(L.up).applyQuaternion(_q.set(r.x, r.y, r.z, r.w)); const e = Math.acos(clamp(_u.dot(_g), -1, 1)); if (e > 1.1) return; _u.cross(_g); const n = _u.length(); if (n > 1e-4) _u.multiplyScalar(e / n);
+  const K = 7, f = 1 - Math.exp(-dt * 20); b.setAngvel({ x: w.x + (_u.x * K - w.x) * f, y: w.y, z: w.z + (_u.z * K - w.z) * f }, true);
 }
 // 살며시 내려놓은 물건은 손을 떼면서 바로 세워 준다
 export function stand(game, dt) {

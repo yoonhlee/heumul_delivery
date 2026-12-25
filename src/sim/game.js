@@ -64,7 +64,7 @@ export class Game {
   startRound(retry = false) {
     this._clearCargo();
     this.phase = 'ready'; this.phaseT = 0; this.hp = 100; this.slips = []; this.result = null; this.giveUp = 0; this.runTime = 0; this.padT = 0;
-    this.impacts.length = 0; this.floatT = 0; this.rescueT = 0; this.stat = { section: 0, maxS: 0 }; this.clock = 0; this.rescues = this.diff.rescue; this.rescued = 0; this.lean = newLean(Math.floor(this.rand() * 1e9)); this.rests = 0; this.dropT = undefined; this.dropD = 0; for (const h of this.hazards) h.reset();
+    this.impacts.length = 0; this.floatT = 0; this.rescueT = 0; this.stat = { section: 0, maxS: 0 }; this.clock = 0; this.rescues = this.diff.rescue; this.rescued = 0; this.lean = newLean(Math.floor(this.rand() * 1e9)); this.rests = 0; this.dropT = undefined; this.dropD = 0; this.drops = 0; for (const h of this.hazards) h.reset();
     if (!retry && this.round > 0) this.puller = (this.puller + 1) % this.players.length;
     this.round++;
     this.players.forEach((p, i) => {
@@ -113,15 +113,15 @@ export class Game {
     if (!p.grips) return false;
     p.grips = null; p.grabCd = why === 'slip' || why === 'tired' ? 0.55 : 0.16; p.stretchT = 0; p.lower = undefined; p.sink = 0; p.lastSlip = this.time;
     this.holders = this.players.filter((q) => q.grips).length;
-    if (this.holders && this.phase === 'carry' && why !== 'leave' && why !== 'end') { const c = this.cargo.center(_a), dx = p.gripCenter.x - c.x, dz = p.gripCenter.z - c.z, d = Math.hypot(dx, dz) || 1; nudge(this, dx / d, dz / d, why === 'release' ? 0.5 : 2.4); } // 짝이 손을 놓으면 그쪽이 푹 꺼진다. 말없이 놓치면 더 크게
-    if (why === 'down') this.dropT = undefined; else if (!this.holders) { this.dropT = this.time; this.dropD = 0; this.dropBad = why === 'spill' || why === 'tired' || why === 'slip'; if (this.cargo) this.cargo.freeT = why === 'spill' ? Math.min(0.8, 0.22 * (this.lean.spills - 1)) : 0; if (this.cargo?.lift > 0) for (const q of this.cargo.parts) { const v = q.body.linvel(); q.body.setLinvel({ x: v.x * 0.35, y: v.y * 0.5, z: v.z * 0.35 }, true); } }
+    if (this.holders && this.phase === 'carry' && why !== 'leave' && why !== 'end') { const c = this.cargo.center(_a), dx = p.gripCenter.x - c.x, dz = p.gripCenter.z - c.z, d = Math.hypot(dx, dz) || 1; nudge(this, dx / d, dz / d, why === 'release' ? 0.5 : 2.4); if (why === 'tired' || why === 'slip') for (const q of this.players) if (q.grips) { q.power = Math.max(0.04, q.power - 0.34); this.emit({ t: 'strain', p: q.idx }); } } // 짝이 손을 놓으면 그쪽이 푹 꺼진다. 말없이 놓치면 더 크게, 남은 사람 손힘도 뚝 떨어진다
+    if (why === 'down') this.dropT = undefined; else if (!this.holders) { this.dropT = this.time; this.dropD = 0; this.dropBad = why === 'spill' || why === 'tired' || why === 'slip'; if (this.dropBad && this.phase === 'carry') this.drops++; if (this.cargo) this.cargo.freeT = this.dropBad ? Math.min(0.8, 0.22 * (this.drops - 1)) : 0; if (this.cargo?.lift > 0) for (const q of this.cargo.parts) { const v = q.body.linvel(); q.body.setLinvel({ x: v.x * 0.35, y: v.y * 0.5, z: v.z * 0.35 }, true); } }
     if (why !== 'leave' && why !== 'end' && why !== 'down' && !(why === 'release' && this.holders) && this.phase === 'carry') { this.slips.push({ t: this.time, p: p.idx, why }); p.slips++; }
     this.emit({ t: 'release', p: p.idx, why, stretch: p.stretch, pos: p.gripCenter.clone() });
     return true;
   }
   // 잡기 단추를 뗐다: 두 발로 서 있으면 살며시 내려놓고, 뛰는 중이거나 떠오르는 물건이면 바로 놓는다.
   // 둘이 들고 있으면 짝도 곧(0.16초 안) 떼는지 기다렸다가, 같이 뗐으면 같이 내려놓고 아니면 혼자 손을 뺀다
-  letGo(p) { const cg = this.cargo; if (!p.grounded || cg.lift > 0 || this.dragging || this.phase !== 'carry') return this.release(p, 'release'); if (p.lower === undefined) { p.lower = 0; if (this.holders < 2) this.emit({ t: 'lower', p: p.idx }); } }
+  letGo(p) { const cg = this.cargo; if (!p.grounded || cg.lift > 0 || this.phase !== 'carry') return this.release(p, 'release'); if (p.lower === undefined) { p.lower = 0; if (this.holders < 2) this.emit({ t: 'lower', p: p.idx }); } }
   setDown(p) { const cg = this.cargo; for (const q of cg.parts) { const v = q.body.linvel(), w = q.body.angvel(), k = Math.hypot(v.x, v.z) > 0.9 ? 0.6 : 0.25; q.body.setLinvel({ x: v.x * k, y: Math.min(0, v.y) * 0.3, z: v.z * k }, true); q.body.setAngvel({ x: w.x * 0.4, y: w.y * 0.3, z: w.z * 0.4 }, true); } this.rests++; this.plant = false; if (this.lean.m < 0.55) { this.softT = this.time; this.plant = true; if (cg.adj === 'bouncy') cg.bounceLeft = Math.min(cg.bounceLeft, 0.3); if (cg.adj === 'flopping') { cg.flopClock = Math.min(cg.flopClock, -1.5); cg._winding = false; } } /* 살며시 내려놓으면 팔딱이도 잠깐 얌전하다 */ const pos = p.gripCenter.clone(); this.release(p, 'down'); for (const q of this.players) if (q.grips && q.lower !== undefined) this.release(q, 'down'); this.emit({ t: 'setdown', p: p.idx, pos }); return true; }
   // 지금 잡으면 손이 어디에 닿고, 얼마나 치우치나 (화면의 손자국용, 물리는 건드리지 않는다)
   previewGrip(p) {
@@ -215,6 +215,7 @@ if (cg.flopKick) { cg.flopKick = 0; const a = cg.flopN * 2.399963, k = 0.3 + 0.3
       const pl = this.players.find((q) => q.col.handle === other);
       const d = e.maxForceDirection();
       if (pl) { // 물건에 세게 맞은 사람
+        if (!cg.touched && !cg.tied && cg.active && this.phase === 'carry' && Math.hypot(cg.root.body.linvel().x, cg.root.body.linvel().z) > 0.5) cg.touched = true; // 잡지 않고 몸으로 밀어도 손댄 것이다
         const j = f * dt / P.mass, cv = o.part.body.linvel(), rx = cv.x - pl.vel.x, ry = cv.y - pl.vel.y, rz = cv.z - pl.vel.z, sp = Math.hypot(rx, ry, rz);
         const lim = pl.grips ? 6.2 : 4.2;
         if (j > 1.5 && sp > lim && this.time - (pl.lastKnock ?? -9) > 1.6) { pl.lastKnock = this.time; if (pl.knock(rx * 0.45, 2.4, rz * 0.45, this)) this.emit({ t: 'bonk', p: pl.idx, v: sp }); }
@@ -269,9 +270,11 @@ if (cg.flopKick) { cg.flopKick = 0; const a = cg.flopN * 2.399963, k = 0.3 + 0.3
     this.emit({ t: 'hit', v: dv, pos, dir, dmg, held, jolt });
     if (dmg > 0.8) this._damage(dmg, pos, dir);
   }
-  _dropMin() { const c = this.cargo; return 18 * Math.sqrt(c.frag) * this.diff.dmg * (c.adj === 'floaty' ? 0.55 : c.adj === 'bouncy' ? 1.2 : 1); }
+  // 놓쳐서 떨어뜨린 값. 한 번 금이 간 물건은 다음에 더 크게 벌어진다
+  _worse() { return 1 + 0.35 * clamp((this.drops || 1) - 1, 0, 4); }
+  _dropMin() { const c = this.cargo; return 18 * Math.sqrt(c.frag) * this.diff.dmg * (c.adj === 'floaty' ? 0.8 : c.adj === 'bouncy' ? 1.2 : 1) * this._worse(); }
   _damage(d, pos, dir) {
-    if (this.dropT !== undefined && this.time - this.dropT < 2.4 && !this.holders) { const f = this.cargo.frag, lo = this._dropMin(), hi = (22 + 15 * Math.min(1.75, this.combo.noun.frag) + (this.cargo.adj === 'fragile' ? 11 * this.cargo.s : 0)) * Math.sqrt(this.diff.dmg); if (!this.dropD) d = Math.max(d, lo); d = Math.min(d, hi - this.dropD); this.dropD += d; if (d < 0.5) return; } // 한 번 떨어뜨린 값은 정해진 폭 안에서: 여러 번 튀어도 한 번으로 친다
+    if (this.dropT !== undefined && this.time - this.dropT < 2.4 && !this.holders) { const f = this.cargo.frag, lo = this._dropMin(), hi = (22 + 15 * Math.min(1.75, this.combo.noun.frag) + (this.cargo.adj === 'fragile' ? 11 * this.cargo.s : 0)) * Math.sqrt(this.diff.dmg) * this._worse(); if (!this.dropD) d = Math.max(d, lo); d = Math.min(d, hi - this.dropD); this.dropD += d; if (d < 0.5) return; } // 한 번 떨어뜨린 값은 정해진 폭 안에서: 여러 번 튀어도 한 번으로 친다
     const was = this.hp; this.hp = Math.max(0, this.hp - d);
     this.emit({ t: 'crack', held: this.holders > 0, dmg: d, hp: this.hp, was, pos, dir });
     if (this.hp <= 0) this._fail('break', pos);

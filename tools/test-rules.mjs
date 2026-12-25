@@ -4,7 +4,7 @@ import { Game } from '../src/sim/game.js';
 import { Bot } from '../src/sim/bot.js';
 import { allCombos, drawCombo, makeCombo, ADVERBS, ADJECTIVES, NOUNS } from '../src/sim/words.js';
 import { findCulprit, GRADE } from '../src/sim/culprit.js';
-await RAPIER.init(); let bad = 0, n = 0; const ok = (c, m, x = '') => { n++; if (!c) { bad++; console.log('  ✗', m, x); } else if (process.env.V) console.log('  ✓', m); };
+const { stepCarry } = await import('../src/sim/carry.js'); await RAPIER.init(); let bad = 0, n = 0; const ok = (c, m, x = '') => { n++; if (!c) { bad++; console.log('  ✗', m, x); } else if (process.env.V) console.log('  ✓', m); };
 const rng = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const NONE = { x: 0, z: 0, jump: false, grab: false };
 
@@ -74,6 +74,18 @@ for (const j of ['fragile', 'slippery', 'heavy', 'bouncy']) for (const no of NOU
   // 둘이 같이 놓으면 같이 살며시, 한 사람만 놓으면 짝이 이어서 든다
   for (const gap of [0, 0.1]) { const g = start(['very', 'fragile', 'cake'], { n: 2 }); step(g, HOLD, 1); const h = g.hp, a = step(g, (p, k) => (k ? HOLD : NONE), gap), b = step(g, NONE, 2.5), ev = a.concat(b); ok(h - g.hp < 0.5 && ev.filter((e) => e.t === 'release').every((e) => e.why === 'down'), `둘이 ${gap}초 차이로 놓아도 살며시`, (h - g.hp).toFixed(1) + ev.filter((e) => e.t === 'release').map((e) => e.why)); g.world.free(); }
   { const g = start(['quite', 'heavy', 'cake'], { n: 2 }); step(g, HOLD, 1); const ev = step(g, (p, k) => (k ? HOLD : NONE), 0.5); ok(!g.players[0].grips && g.players[1].grips && ev.some((e) => e.t === 'release' && e.why === 'release'), '한 사람만 놓으면 짝이 이어서 든다'); g.world.free(); }
+  // 한 사람이 지쳐서 놓치면 남은 짝도 휘청한다
+  { const g = start(['quite', 'heavy', 'sloth'], { n: 2 }); for (const p of g.players) p.power = 0.8; g.players[0].power = 0.02; const ev = step(g, HOLD, 0.5); ok(ev.some((e) => e.t === 'release' && e.why === 'tired') && ev.some((e) => e.t === 'strain' && e.p === 1) && g.players[1].power < 0.5, '짝이 지쳐 떨어지면 내 손힘도 뚝', g.players[1].power.toFixed(2)); g.world.free(); }
+  // 떨어뜨릴수록 다음번에 더 크게 깨진다
+  { const g = start(['quite', 'heavy', 'cake']); g.drops = 1; const a = g._dropMin(); g.drops = 3; ok(g._dropMin() > a * 1.6, '금 간 물건은 더 크게 벌어진다'); g.world.free(); }
+  // 평평한 데서 쉬어야 빨리 찬다
+  { const g = start(['quite', 'heavy', 'cake']); step(g, NONE, 1); const p = g.players[0], F = (n) => { p.power = 0; p.restT = 1; const y = p.groundN.y; p.groundN.y = n; stepCarry(g, 0.5); p.groundN.y = y; return p.power; }; const a = F(1), b = F(0.94); ok(b > 0 && b < a * 0.6, '비탈에서는 더디게 찬다', [a, b].map((v) => v.toFixed(2)).join(' ')); g.world.free(); }
+  // 잡지 않고 몸으로만 밀어도 깨질 수 있다
+  { const g = new Game(RAPIER, { players: 1, seed: 4, map: 'hill', diff: 1 }); g.forced = makeCombo('quite', 'slippery', 'glass'); g.startRound(true); const B = bots(g); step(g, B, 30, (q) => q.phase === 'carry'); const p = g.players[0]; step(g, () => { const c = g.cargo.root.body.worldCom(), dx = c.x - p.pos.x, dz = c.z - p.pos.z, l = Math.hypot(dx, dz) || 1; return { ...NONE, x: dx / l, z: dz / l }; }, 5, () => g.cargo.touched); ok(g.cargo.touched && !p.grips, '밀어도 손댄 것이다'); g.world.free(); }
+  // 못 드는 것은 내 쪽으로 눕혀서 끈다
+  { const g = start(['very', 'heavy', 'fridge']); step(g, HOLD, 1.5); const r = g.cargo.root.body.rotation(), uy = 1 - 2 * (r.x * r.x + r.z * r.z), a = Math.acos(uy), p = g.players[0], c = g.cargo.root.body.worldCom(), ux = 2 * (r.x * r.y - r.w * r.z), uz = 2 * (r.y * r.z + r.w * r.x); ok(g.dragging && a > 0.08 && ux * (p.pos.x - c.x) + uz * (p.pos.z - c.z) > 0, '끌 때는 내 쪽으로 비스듬히', a.toFixed(2)); g.world.free(); }
+  // 기린 목은 들고 있는 동안 몸통을 따라간다
+  { const g = start(['quite', 'heavy', 'giraffe']); step(g, HOLD, 1); let mx = 0; step(g, { ...HOLD, z: -1 }, 3, () => { const up = (b) => { const r = b.rotation(); return [2 * (r.x * r.y - r.w * r.z), 1 - 2 * (r.x * r.x + r.z * r.z), 2 * (r.y * r.z + r.w * r.x)]; }, a = up(g.cargo.root.body), b = up(g.cargo.limbs[2].body); mx = Math.max(mx, Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))); return false; }); ok(mx < 1.0, '기린 목이 꺾이지 않는다', mx.toFixed(2)); g.world.free(); }
   // 난이도가 오르면 더 흔들리고 더 빨리 지친다
   { const { DIFFS } = await import('../src/sim/level.js'); ok(DIFFS.every((d, i) => !i || (d.sway > DIFFS[i - 1].sway && d.tire > DIFFS[i - 1].tire)), '난이도마다 흔들림과 손힘이 다르다'); } }
 console.log(bad ? `규칙 ${n}개 중 ${bad}개 어긋남` : `규칙 ${n}개 모두 통과`); process.exit(bad ? 1 : 0);

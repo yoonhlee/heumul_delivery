@@ -62,6 +62,7 @@ export class World {
       case 'spill': this.rig.shake(0.3); cg?.kick(2.4, { x: e.dir.x * 0.6, y: 1, z: e.dir.z * 0.6 }); for (const i of e.who) this.char(i)?.squashHit(2.4); break;
       case 'setdown': if (cg) { const c = cg.cur[0].p, y = this.castDown(c.x, c.y + 0.5, c.z, 3) ?? c.y; this.fx.dust(_v.set(c.x, y, c.z), 7, 0.85); cg.kick(0.9, { x: 0, y: 1, z: 0 }); } this.char(e.p)?.squashHit(-1.4); break;
       case 'weak': this.char(e.p)?.squashHit(1.6); break;
+      case 'strain': this.char(e.p)?.squashHit(2.6); break;
       case 'rattle': cg?.kick(clamp(e.v * 0.3, 0.4, 1.6), { x: 0, y: 1, z: 0 }); break;
       case 'hit': cg?.kick(clamp(e.v * (g.combo.adj.id === 'bouncy' ? 1.0 : 0.35), 0, 5), e.dir); if (e.v > 1.7) this.fx.dust(_v.copy(e.pos), 5, clamp(e.v / 5, 0.5, 1.4)); if (e.v > 3.4) this.rig.shake(clamp(e.v * 0.035, 0, 0.3)); break;
       case 'crack': cg?.setHp(e.hp, e.pos); this.rig.shake(clamp(0.28 + e.dmg * 0.012, 0, 0.7)); for (const c of this.chars) { c.gasp(0.8); if (e.held && g.players.find((q) => q.idx === c.idx)?.grips) c.squashHit(2.2); } this.fx.dust(_v.copy(e.pos), 6, 0.8, [0.97, 0.95, 0.92]); this.chips(e.pos, clamp(e.dmg / 4, 3, 14)); break;
