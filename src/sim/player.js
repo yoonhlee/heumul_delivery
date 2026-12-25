@@ -210,6 +210,7 @@ export class Player {
   // 손 힘 적용 (서브스텝마다)
   applyGrips(dt, game) {
     const cg = game.cargo, n = game.holders;
+    if (this.lower !== undefined && n > 1 && this.lower + dt > 0.16 && game.players.some((q) => q !== this && q.grips && q.lower === undefined)) return game.release(this, 'release'); // 짝은 아직 들고 있다
     if (this.lower !== undefined) { this.lower += dt; this.sink = Math.min(1.6, (this.sink || 0) + dt * Math.min(1.7, 0.5 + this.lower * 6)); if (this.lower > 0.05 && (game.time - (cg.floorT ?? -9) < 0.05 || this.lower > 0.85)) return game.setDown(this); } else { this.sink = Math.max(0, (this.sink || 0) - dt * 2.5); this.liftK = Math.min(1, this.liftK + dt * (cg.lift > 0 ? 12 : 2.6)); } // 놓기 단추를 떼면 살며시 내려놓는다
     _f.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); _s.set(_f.z, 0, -_f.x);
     const feet = this.pos.y - (P.half + P.r + P.ride), cMass = Math.max(cg.mass * cg.gScale, cg.mass * 0.35), share = Math.max(cMass / n / 2, cg.lift > 0 && !cg.tied ? cg.liftForce(n) / (n * 2 * 156 * 0.08) : 0);

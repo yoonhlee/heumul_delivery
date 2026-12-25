@@ -119,9 +119,10 @@ export class Game {
     this.emit({ t: 'release', p: p.idx, why, stretch: p.stretch, pos: p.gripCenter.clone() });
     return true;
   }
-  // 잡기 단추를 뗐다: 두 발로 서 있으면 살며시 내려놓고, 뛰는 중이거나 짝이 아직 들고 있거나 떠오르는 물건이면 바로 놓는다
-  letGo(p) { const cg = this.cargo; if (this.holders > 1 || !p.grounded || cg.lift > 0 || this.dragging || this.phase !== 'carry') return this.release(p, 'release'); if (p.lower === undefined) { p.lower = 0; this.emit({ t: 'lower', p: p.idx }); } }
-  setDown(p) { const cg = this.cargo; for (const q of cg.parts) { const v = q.body.linvel(), w = q.body.angvel(), k = Math.hypot(v.x, v.z) > 0.9 ? 0.6 : 0.25; q.body.setLinvel({ x: v.x * k, y: Math.min(0, v.y) * 0.3, z: v.z * k }, true); q.body.setAngvel({ x: w.x * 0.4, y: w.y * 0.3, z: w.z * 0.4 }, true); } this.rests++; if (this.lean.m < 0.55) { this.softT = this.time; if (cg.adj === 'bouncy') cg.bounceLeft = Math.min(cg.bounceLeft, 0.3); if (cg.adj === 'flopping') { cg.flopClock = Math.min(cg.flopClock, -1.5); cg._winding = false; } } /* 살며시 내려놓으면 팔딱이도 잠깐 얌전하다 */ const pos = p.gripCenter.clone(); this.release(p, 'down'); this.emit({ t: 'setdown', p: p.idx, pos }); return true; }
+  // 잡기 단추를 뗐다: 두 발로 서 있으면 살며시 내려놓고, 뛰는 중이거나 떠오르는 물건이면 바로 놓는다.
+  // 둘이 들고 있으면 짝도 곧(0.16초 안) 떼는지 기다렸다가, 같이 뗐으면 같이 내려놓고 아니면 혼자 손을 뺀다
+  letGo(p) { const cg = this.cargo; if (!p.grounded || cg.lift > 0 || this.dragging || this.phase !== 'carry') return this.release(p, 'release'); if (p.lower === undefined) { p.lower = 0; if (this.holders < 2) this.emit({ t: 'lower', p: p.idx }); } }
+  setDown(p) { const cg = this.cargo; for (const q of cg.parts) { const v = q.body.linvel(), w = q.body.angvel(), k = Math.hypot(v.x, v.z) > 0.9 ? 0.6 : 0.25; q.body.setLinvel({ x: v.x * k, y: Math.min(0, v.y) * 0.3, z: v.z * k }, true); q.body.setAngvel({ x: w.x * 0.4, y: w.y * 0.3, z: w.z * 0.4 }, true); } this.rests++; this.plant = false; if (this.lean.m < 0.55) { this.softT = this.time; this.plant = true; if (cg.adj === 'bouncy') cg.bounceLeft = Math.min(cg.bounceLeft, 0.3); if (cg.adj === 'flopping') { cg.flopClock = Math.min(cg.flopClock, -1.5); cg._winding = false; } } /* 살며시 내려놓으면 팔딱이도 잠깐 얌전하다 */ const pos = p.gripCenter.clone(); this.release(p, 'down'); for (const q of this.players) if (q.grips && q.lower !== undefined) this.release(q, 'down'); this.emit({ t: 'setdown', p: p.idx, pos }); return true; }
   // 지금 잡으면 손이 어디에 닿고, 얼마나 치우치나 (화면의 손자국용, 물리는 건드리지 않는다)
   previewGrip(p) {
     const cg = this.cargo; if (!cg || p.grips || p.state !== 'walk' || this.phase !== 'carry') return null; const b = p.findGrip(cg); if (!b) return null; const c = cg.center(_a).clone();

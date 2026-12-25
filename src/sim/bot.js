@@ -139,7 +139,7 @@ export class Bot {
   }
   // 여기서 내려놓아도 되나. 0 괜찮다, 1 급하면 한다(다리 위, 계단), 2 절대 안 된다(장애물 앞, 구멍 옆, 얼음, 움직이는 바닥)
   _risk(s, p) {
-    const g = this.g, B = this.lv.bot, slip = g.cargo.adj === 'slippery', a = this.lv.at(s, {}); for (const w of this.gates) if (s > w.s0 - 0.25 && s < w.s1 + 0.25) return 2; if (g.gate) { const [G] = this._gt ||= g.gate.gates(); if (Math.abs(s - G.s) < 1.1) return 2; }
+    const g = this.g, B = this.lv.bot, slip = g.cargo.adj === 'slippery', a = this.lv.at(s, {}); for (const w of this.gates) if (s > w.s0 - 0.25 && s < w.s1 + 0.25) return 2; if (g.gate) { const [G] = this._gt ||= g.gate.gates(); if (Math.abs(s - G.s) < (g.combo.noun.id === 'giraffe' ? 2.1 : 1.3)) return 2; }
     if (this._icy(s)) return 2; for (const h of g.hazards) if (h.c?.kind === 'belt') for (const it of h.items) if (Math.abs(s - h.sOf(it.l.u)) < it.l.w / 2 + 1.1) return 2;
     if (this.jumps.some((j) => a.x > j.x0 - 1.5 && a.x < j.x1 + 1.5 && Math.abs(a.z - j.z) < 2)) return 2; const onB = B.slow && s > B.slow[0] - 0.6 && s < B.slow[1] + 0.6; if (p && !(p.grounded && !p.ice && (onB || Math.hypot(p.groundVel.x, p.groundVel.z) < 0.25))) return 2;
     const st = Math.abs(this.lv.at(s - 0.7, {}).y - this.lv.at(s + 0.7, {}).y) / 1.4; if (st > 0.33 || (slip && st > 0.08)) return slip ? 2 : 1; return onB ? 1 : 0;

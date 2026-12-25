@@ -104,7 +104,7 @@ export function pose(game, dt) {
 }
 // 살며시 내려놓은 물건은 손을 떼면서 바로 세워 준다
 export function stand(game, dt) {
-  const cg = game.cargo, t = game.time - (game.softT ?? -9); if (!cg || game.holders || t > 0.9 || cg.lift > 0) return; const b = cg.root.body, w = b.angvel(), r = b.rotation(); _u.copy(game.lean.up).applyQuaternion(_q.set(r.x, r.y, r.z, r.w)); const a = Math.acos(clamp(_u.y, -1, 1)); if (a > 0.75) return;
+  const cg = game.cargo, t = game.time - (game.softT ?? -9); if (!cg || game.holders || cg.lift > 0) return; if (t > 0.9 && (!game.plant || cg.adj === 'flopping')) return; const b = cg.root.body, w = b.angvel(), r = b.rotation(); _u.copy(game.lean.up).applyQuaternion(_q.set(r.x, r.y, r.z, r.w)); const a = Math.acos(clamp(_u.y, -1, 1)); if (a > 0.75) { game.plant = false; return; } if (t > 0.9) { if (a < 0.03 || Math.hypot(w.x, w.z) > 2.2) return; _g.set(0, 1, 0); _u.cross(_g).multiplyScalar(3); const f = 1 - Math.exp(-dt * 9); b.setAngvel({ x: w.x + (_u.x - w.x) * f, y: w.y, z: w.z + (_u.z - w.z) * f }, true); return; } // 자리를 잡은 뒤에도 비탈에서 저 혼자 넘어가지는 않는다. 세게 치이면 넘어진다
   _g.set(0, 1, 0); _u.cross(_g).multiplyScalar(5); const f = 1 - Math.exp(-dt * 14 * (1 - t / 0.9)); b.setAngvel({ x: w.x + (_u.x - w.x) * f, y: w.y * (1 - f), z: w.z + (_u.z - w.z) * f }, true); const v = b.linvel(); b.setLinvel({ x: v.x * (1 - f * 0.5), y: v.y, z: v.z * (1 - f * 0.5) }, true);
 }
 // 손이 놓일 높이: 기우는 쪽 손은 내려가고 반대쪽 손은 올라간다. 힘이 빠지면 함께 처진다
