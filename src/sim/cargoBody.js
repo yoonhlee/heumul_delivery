@@ -152,7 +152,7 @@ export class CargoBody {
     for (const l of limbs) {
       const pr = l.parent.body.rotation(), cr = l.body.rotation();
       _q.set(pr.x, pr.y, pr.z, pr.w); _q2.set(cr.x, cr.y, cr.z, cr.w);
-      _qr.copy(_q).multiply(l.rest); if (l.neck && nHeld && this.duck?.a > 0.01 && l.name !== 'neck2') { const d = this.duck, a = l.name === 'neck0' ? d.a : 0.1 * d.a, h = Math.sin(a / 2); _qr.premultiply(_qd.set(d.z * h, 0, -d.x * h, Math.cos(a / 2))); } // 낮은 문 앞에서는 머리를 숙인다
+      _qr.copy(_q).multiply(l.rest); if (l.neck && nHeld && this.duck?.a > 0.01 && l.name !== 'neck2') { const d = this.duck; let a = 0.1 * d.a; if (l.name === 'neck0') { _u.set(0, 1, 0).applyQuaternion(_qr); a = clamp(d.a - Math.atan2(_u.x * d.x + _u.z * d.z, _u.y), 0, d.a * 1.3); } /* 몸이 이미 기운 만큼은 뺀다 */ const h = Math.sin(a / 2); _qr.premultiply(_qd.set(d.z * h, 0, -d.x * h, Math.cos(a / 2))); } // 낮은 문 앞에서는 머리를 숙인다
       _qr.invert().premultiply(_q2); // child * target^-1 (월드 오차)
       quatToRotVec(_qr, _v);
       const wc = l.body.angvel(), wp = l.parent.body.angvel();

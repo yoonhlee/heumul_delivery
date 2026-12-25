@@ -62,7 +62,9 @@ export class Bot {
       // 잡을 자리: 앞사람은 진행 방향 앞, 뒷사람(혼자)은 뒤
       const sd = front ? 1 : -1, a = Math.atan2(at.tx * sd, at.tz * sd) + this.angle;
       this.offT = (this.offT || 0) + 1 / 60; const n = g.nearCargo(p), ca = Math.atan2(p.pos.x - c.x, p.pos.z - c.z), da = wrapPi(a - ca), R = Math.max(1.35, Math.hypot(p.pos.x - c.x, p.pos.z - c.z));
-      if (Math.abs(da) > 0.5 && R < 4.5 && !(duo && this.offT > 3.5 && R < 2.4) && !(cg.lift > 0 && !cg.tied && R < 3.2)) { // 돌아갈 자리가 없으면 선 자리에서 잡는다 // 물건을 빙 돌아간다
+      const hid = R > 1.6 && g.world.castRay(new g.R.Ray({ x: p.pos.x, y: p.pos.y, z: p.pos.z }, { x: (c.x - p.pos.x) / R, y: 0, z: (c.z - p.pos.z) / R }), R - 0.6, true, undefined, GR.worldRay);
+      if (hid && Math.abs(cs - my.s) > 0.8) { const q = L.at(my.s, {}), w = L.at(my.s + clamp(cs - my.s, -1.4, 1.4), {}), off = Math.abs(my.d) > 0.7; go(off ? q.x : w.x, off ? q.z : w.z, 1); } // 벽 너머에 있으면 길을 따라 돌아간다
+      else if (Math.abs(da) > 0.5 && R < 4.5 && !(duo && this.offT > 3.5 && R < 2.4) && !(cg.lift > 0 && !cg.tied && R < 3.2)) { // 돌아갈 자리가 없으면 선 자리에서 잡는다 // 물건을 빙 돌아간다
         const na = ca + clamp(da, -0.7, 0.7), rr = Math.max(1.75, Math.min(R, 2.4));
         let tx = c.x + Math.sin(na) * rr, tz = c.z + Math.cos(na) * rr; go(tx, tz, 1);
         // 좁은 데서는 옆으로 비비며 지난다

@@ -115,13 +115,14 @@ function tow(game, dt) {
 // 기린은 낮은 문이 다가오면 가는 쪽으로 머리를 숙여 먼저 들이민다. 이미 문에 바짝 붙어 있으면 뒤로 젖혀서 지나간다
 const NECK = 2.75;
 export function duck(game, dt) {
-  const cg = game.cargo; if (cg.combo.noun.id !== 'giraffe') return; const D = cg.duck ||= { a: 0, w: 0, x: 0, z: -1, on: false }, free = () => { if (D.on) { D.on = false; for (const l of cg.limbs) if (l.neck) for (const { col } of l.cols) col.setCollisionGroups(GR.cargo); } };
-  if (!game.holders) { D.a = D.w = 0; free(); return; }
+  const cg = game.cargo; if (cg.combo.noun.id !== 'giraffe') return; const D = cg.duck ||= { a: 0, w: 0, x: 0, z: -1, on: false, h: 0 }, free = () => { if (D.on) { D.on = false; for (const l of cg.limbs) if (l.neck) for (const { col } of l.cols) col.setCollisionGroups(GR.cargo); } };
+  if (!game.holders) { D.a = D.w = D.h = 0; free(); return; }
   let vx = 0, vz = 0; for (const p of game.players) if (p.grips) { vx += (p.vel.x - p.groundVel.x) / game.holders; vz += (p.vel.z - p.groundVel.z) / game.holders; } const v = Math.hypot(vx, vz), c = cg.root.body.worldCom(), n0 = cg.limbs[0].body.translation();
   const room = (x, z) => { const h = game.world.castRay(new game.R.Ray({ x, y: c.y, z }, { x: 0, y: 1, z: 0 }), 4.4, true, undefined, GR.worldRay); return h && h.timeOfImpact > 0.02 ? c.y + h.timeOfImpact - n0.y : 9; }; let low = 9;
-  if (D.a < 0.12) { if (v > 0.35) { const x = vx / v, z = vz / v; let s = -0.4; for (; s <= 4; s += 0.4) { low = room(n0.x + x * s, n0.z + z * s); if (low < NECK + 0.4) break; } if (s <= 4) { if (s > 2.7) { D.x = x; D.z = z; } else if (s < 1.5) { D.x = -x; D.z = -z; } else low = 9; } } else low = D.a > 0.02 ? 1 : 9; }
-  else for (let s = -1.1; s <= 3; s += 0.4) low = Math.min(low, room(n0.x + D.x * s, n0.z + D.z * s));
-  const want = low > NECK + 0.4 ? 0 : Math.acos(clamp((low - 0.42) / NECK, -0.12, 1)), r = clamp((want - D.a) * 9, want > D.a ? 0 : -2.4, 4.2); D.w += (r - D.w) * Math.min(1, dt * 16); D.a = clamp(D.a + D.w * dt, 0, 1.75);
+  if (!D.h) { D.h = 1; const r = cg.limbs[0].body.rotation(); _u.set(0, 1, 0).applyQuaternion(_q.set(r.x, r.y, r.z, r.w)); const l = Math.hypot(_u.x, _u.z), a = Math.atan2(l, _u.y); if (a > 0.45) for (let s = -0.8; s <= 3; s += 0.4) if (room(n0.x + _u.x / l * s, n0.z + _u.z / l * s) < NECK + 0.4) { D.a = Math.min(a, 1.6); D.x = _u.x / l; D.z = _u.z / l; break; } } // 문 밑에서 다시 잡으면 숙인 채로 이어 간다
+  if (D.a < 0.12) { if (v > 0.35) { const x = vx / v, z = vz / v; let s = -0.4; for (; s <= 5.2; s += 0.4) { low = room(n0.x + x * s, n0.z + z * s); if (low < NECK + 0.4) break; } if (s <= 5.2) { const T = game.lv.at((game.cargoS ?? 0) + Math.max(0, s), {}), q = (x * T.tx + z * T.tz >= 0 ? 1 : -1) * (s > 2.7 ? 1 : -1); if (s > 2.7 || s < 1.5) { D.x = T.tx * q; D.z = T.tz * q; } else low = 9; } } else low = D.a > 0.02 ? 1 : 9; }
+  else for (let s = -1.1; s <= 5.4; s += 0.4) low = Math.min(low, room(n0.x + D.x * s, n0.z + D.z * s));
+  const want = low > NECK + 0.4 ? 0 : Math.acos(clamp((low - 0.58) / NECK, -0.12, 1)), r = clamp((want - D.a) * 9, want > D.a ? 0 : -2.4, 5); D.w += (r - D.w) * Math.min(1, dt * 16); D.a = clamp(D.a + D.w * dt, 0, 1.75);
   if (D.a > 0.3 && !D.on) { D.on = true; for (const l of cg.limbs) if (l.neck) for (const { col } of l.cols) col.setCollisionGroups(GR.duck); } else if (D.a < 0.2) free(); // 숙이는 동안에는 문틀에 끼지 않는다
 }
 // 살며시 내려놓은 물건은 손을 떼면서 바로 세워 준다
