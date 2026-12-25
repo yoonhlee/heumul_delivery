@@ -39,7 +39,7 @@ export function gripOffset(p, at, c) { const nx = at.x - p.x, nz = at.z - p.z, l
 // 한 사람이 받는 무게 (0…1, 1이 넘으면 끌어야 한다)
 export function loadOf(cg, n) { return cg.lift > 0 ? 0.32 + 0.1 * Math.min(1.7, cg.lift) : cg.mass * cg.gScale * GRAV / (P.cap * n); }
 // 이 무게를 몇 초나 들 수 있나: 무거울수록 급하게 짧아진다 (정적 악력 지구력 곡선의 모양)
-export const endure = (load) => 8.5 + 9 * Math.pow(1 - clamp(load, 0, 1), 1.5);
+export const endure = (load) => 10 + 9 * Math.pow(1 - clamp(load, 0, 1), 1.5);
 
 export function stepCarry(game, dt) {
   const L = game.lean, cg = game.cargo, H = game.players.filter((p) => p.grips), n = H.length, D = game.diff, play = game.phase === 'carry';

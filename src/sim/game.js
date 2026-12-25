@@ -113,7 +113,7 @@ export class Game {
     if (!p.grips) return false;
     p.grips = null; p.grabCd = why === 'slip' || why === 'tired' ? 0.55 : 0.16; p.stretchT = 0; p.lower = undefined; p.sink = 0; p.lastSlip = this.time;
     this.holders = this.players.filter((q) => q.grips).length;
-    if (this.holders && this.phase === 'carry' && why !== 'leave' && why !== 'end') { const c = this.cargo.center(_a), dx = p.gripCenter.x - c.x, dz = p.gripCenter.z - c.z, d = Math.hypot(dx, dz) || 1; nudge(this, dx / d, dz / d, why === 'release' ? 0.5 : 1.5); } // 짝이 손을 놓으면 그쪽이 푹 꺼진다. 말없이 놓치면 더 크게
+    if (this.holders && this.phase === 'carry' && why !== 'leave' && why !== 'end') { const c = this.cargo.center(_a), dx = p.gripCenter.x - c.x, dz = p.gripCenter.z - c.z, d = Math.hypot(dx, dz) || 1; nudge(this, dx / d, dz / d, why === 'release' ? 0.5 : 2.4); } // 짝이 손을 놓으면 그쪽이 푹 꺼진다. 말없이 놓치면 더 크게
     if (why === 'down') this.dropT = undefined; else if (!this.holders) { this.dropT = this.time; this.dropD = 0; this.dropBad = why === 'spill' || why === 'tired' || why === 'slip'; if (this.cargo) this.cargo.freeT = why === 'spill' ? Math.min(0.8, 0.22 * (this.lean.spills - 1)) : 0; if (this.cargo?.lift > 0) for (const q of this.cargo.parts) { const v = q.body.linvel(); q.body.setLinvel({ x: v.x * 0.35, y: v.y * 0.5, z: v.z * 0.35 }, true); } }
     if (why !== 'leave' && why !== 'end' && why !== 'down' && !(why === 'release' && this.holders) && this.phase === 'carry') { this.slips.push({ t: this.time, p: p.idx, why }); p.slips++; }
     this.emit({ t: 'release', p: p.idx, why, stretch: p.stretch, pos: p.gripCenter.clone() });

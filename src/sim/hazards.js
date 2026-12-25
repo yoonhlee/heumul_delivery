@@ -161,7 +161,9 @@ export class Crumble extends Haz {
       it.body.setNextKinematicTranslation({ x: it.x, y: it.y - 0.3, z: it.z });
     }
   }
-  gates() { return [{ s0: this.sOf(-0.2), s1: this.sOf(this.c.n * this.c.w), group: true, rush: true, slack: 0.4, ok: () => this.items.every((i) => i.st === 'ok') }]; }
+  gates() { // 단단한 돌과 돌 사이가 한 구간
+    if (this._gt) return this._gt; const G = [], c = this.c; for (let i = 0; i < c.n; i++) { if (this.items[i].solid) continue; let j = i; while (j + 1 < c.n && !this.items[j + 1].solid) j++; const run = this.items.slice(i, j + 1); G.push({ s0: this.sOf(i * c.w), s1: this.sOf((j + 1) * c.w), group: true, rush: true, slack: 0.4, ok: () => run.every((q) => q.st === 'ok') }); i = j; } return (this._gt = G);
+  }
 }
 
 // 타고 가는 것: 곤돌라, 경사 승강기. 물건과 사람이 다 타면 종을 치고 떠난다. 한쪽에 몰리면 기운다.

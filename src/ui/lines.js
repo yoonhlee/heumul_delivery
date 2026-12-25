@@ -30,9 +30,11 @@ export function oneLiner(res, rnd) {
   const sea = res.map === 'hill' && res.wet, n = (own?.[res.kind] || []).filter((x) => sea || res.kind !== 'fall' || !SEA.test(x)); if (n.length && rnd() < 0.45) return pick(n, rnd);
   if (res.kind === 'fall' && !sea) return pick(LINES.fall.filter((x) => !SEA.test(x)).concat(res.wet ? FALL.river : FALL[res.map]), rnd); return pick(LINES[res.kind], rnd);
 }
+// 어떻게 놓쳤는지까지 짚어 준다: 손힘이 다 됐는지, 기운 걸 못 받쳤는지
+const HOW = { tired: '손힘이 다 풀렸어', spill: '기우는데 안 받쳤어' };
 export function culpritText(res, names) {
   const c = res.culprit, solo = res.solo; if (c.why === 'giveup') return ['공동 포기', '']; if (c.why === 'gravity') return ['중력', '아무도 안 잡고 있었어'];
-  if (solo) return ['너', c.why === 'slip' ? '마지막으로 손을 놨어' : '너밖에 없었어']; const n = c.who.map((i) => names[i]).join(', ');
-  if (c.why === 'slip') return c.who.length > 1 ? [n, '거의 동시에 손을 놨어'] : [n, res.kind === 'ascend' ? '마지막으로 손을 놨어' : '마지막으로 손을 놨어']; return [n, c.who.length > 1 ? '끝까지 들고 있었어' : '그때 혼자 들고 있었어'];
+  if (solo) return ['너', c.why === 'slip' ? HOW[c.how] || '마지막으로 손을 놨어' : res.kind === 'break' ? '든 채로 쾅 부딪쳤어' : '너밖에 없었어']; const n = c.who.map((i) => names[i]).join(', ');
+  if (c.why === 'slip') return c.who.length > 1 ? [n, '거의 동시에 손을 놨어'] : [n, HOW[c.how] || '마지막으로 손을 놨어']; return [n, c.who.length > 1 ? '끝까지 들고 있었어' : '그때 혼자 들고 있었어'];
 }
 export const mmss = (t) => `${Math.floor(t / 60)}분 ${String(Math.floor(t % 60)).padStart(2, '0')}초`;

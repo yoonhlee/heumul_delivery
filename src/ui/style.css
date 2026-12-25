@@ -158,6 +158,12 @@ button:focus-visible,input:focus-visible{outline:calc(var(--u)*.45) solid var(--
 #pause table{font-size:calc(var(--u)*2.5);border-spacing:.9em .28em;margin:0 auto;text-align:left}
 #pause th{font-weight:400;color:#8a6f5c;text-align:left}
 #pause .btn{justify-content:center}
+#pause .know{list-style:none;margin:0;padding:calc(var(--u)*1.5) calc(var(--u)*2);background:#fff6e2;border-radius:calc(var(--u)*1.6);font-size:calc(var(--u)*2.15);line-height:1.5;text-align:left;color:#6b5140;display:grid;gap:.42em}
+#pause .know li{position:relative;padding-left:1.15em}
+#pause .know li::before{content:'';position:absolute;left:0;top:.5em;width:.52em;height:.52em;border-radius:50%;background:#2fc48d}
+#pause .know li:nth-child(2)::before{background:#ffc02e}
+#pause .know li:nth-child(3)::before{background:#f4703a}
+#pause .know b{font-weight:400;color:#2b1a14}
 #load{position:absolute;inset:0;background:#cfe3f1;display:grid;place-content:center;justify-items:center;gap:calc(var(--u)*2);transition:opacity .5s;font-size:calc(var(--u)*3);z-index:5}
 #load.off{opacity:0;pointer-events:none}
 #load .blob{width:calc(var(--u)*13);height:calc(var(--u)*13);animation:jel 1s ease-in-out infinite}
