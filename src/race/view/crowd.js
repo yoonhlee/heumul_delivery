@@ -2,7 +2,7 @@
 import * as T from '../../../vendor/three.module.js';
 import { bodyGeometry } from '../../view/character.js';
 import { jellyMaterial, mk } from '../../view/materials.js';
-import { nearify, nearOn, meAt } from './kit.js';
+import { nearify, nearVert, nearOn, meAt } from './kit.js';
 import { meshSDF, smin, ell, cone } from '../../view/sdf.js';
 
 export const MAX = 26, TX = 36; // 한 사람당 텍셀 수
@@ -22,6 +22,7 @@ function geometry() {
 
 const VERT = /* glsl */`
 uniform highp sampler2D uBone; uniform sampler2D uTint; attribute vec4 bi, bw; attribute float part, aid;
+${nearVert}
 varying vec3 vP, vN, vC, vO; varying float vM; flat varying vec3 uCol, vCol2; flat varying vec4 uFace; flat varying float uYaw, uR, uHit, vPat, vNum;
 vec4 tx(int k){ return texelFetch(uBone, ivec2(k, int(aid + 0.5)), 0); }
 void main(){
@@ -38,6 +39,7 @@ void main(){
       n = s * position.y + w * position.z; p += n * r; { vec3 c = B.w > 0.0 ? A.xyz : A.xyz; vec3 bc = vec3(dot(tx(3), vec4(0.0, 0.93, 0.0, 1.0)), dot(tx(4), vec4(0.0, 0.93, 0.0, 1.0)), dot(tx(5), vec4(0.0, 0.93, 0.0, 1.0))); float k = 1.0 - smoothstep(0.08, 0.34, u); n = normalize(mix(n, normalize(p - bc), k * 0.9)); }
     } else { vec3 f = normalize(D.xyz - C.xyz + 1e-5); vec3 z = normalize(E.xyz - f * dot(E.xyz, f)), x = cross(f, z); if (part > 3.5) x = x; float cv = C.w; vec3 q = position, m = normal; float h = max(0.0, q.y - 0.03), an = h * cv / 0.17; q.z -= h * an * 0.55; q.y -= h * an * an * 0.17; p = D.xyz + x * q.x + f * (q.y + 0.02) + z * q.z; n = normalize(x * m.x + f * m.y + z * m.z); }
   }
+  { vec4 q = vec4(0.0, 0.55, 0.0, 1.0); vNk = uNearOn > 0.5 ? nearK(vec3(dot(tx(0), q), dot(tx(1), q), dot(tx(2), q)), 3.1, 1.3, 0.12) : 1.0; }
   vP = p; vN = n; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 
@@ -50,7 +52,7 @@ export class Crowd {
     cut('float d = mix(dot_, sq, step(0.5, uFace.y));', 'if (uFace.y < -0.5) sq = min(seg2(p, c + vec2(0.042, -0.018), c + vec2(0.002, 0.024)), seg2(p, c + vec2(-0.040, -0.018), c + vec2(0.002, 0.024))) - 0.0125; float d = mix(dot_, sq, step(0.5, abs(uFace.y)));'); cut('(1.0 - step(0.5, uFace.y)) * (1.0 - uFace.x)', '(1.0 - step(0.5, abs(uFace.y))) * (1.0 - uFace.x)'); cut('smoothstep(0.1, 0.4, uFace.z); return', 'smoothstep(0.1, 0.4, uFace.z); if (uFace.y < -0.5) { vec2 s = (q.xy - vec2(0.0, 1.168)) / vec2(0.050, 0.064); mk = (1.0 - smoothstep(1.0 - aa * 10.0, 1.0 + aa * 10.0, length(s))) * (1.0 - smoothstep(-aa, aa, q.y - 1.166)); } return');
     cut('uniform vec3 uCol; uniform float uHit, uYaw, uR, uPz, uJrOn; uniform vec4 uFace;', 'flat varying vec3 uCol, vCol2; flat varying vec4 uFace; flat varying float uYaw, uR, uHit, vPat, vNum; uniform float uPz, uJrOn; uniform sampler2D uNum;');
     cut('vec3 col = uCol,', PATTERN + 'vec3 col = base,'); cut('c = mix(c, vec3(1.6, 1.4, 1.2), uHit * 0.5);', VEST + 'c = mix(c, vec3(1.6, 1.4, 1.2), uHit * 0.5);');
-    F = nearify(F, true);
+    F = nearify(F, 'obj');
     this.mat = mk({ uniforms: { uNearOn: nearOn, uMe: meAt, uBone: { value: this.tex }, uNum: { value: num }, uPz: j.uniforms.uPz, uJr: j.uniforms.uJr, uJrOn: j.uniforms.uJrOn }, alphaToCoverage: true, defines: { FACE: 1 }, vertexShader: VERT, fragmentShader: F }); this.mat.name = 'crowd';
     this.mesh = new T.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.name = 'crowd';
     this.mesh.userData.depthMat = mk({ uniforms: { uBone: { value: this.tex } }, vertexShader: VERT, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', colorWrite: false, side: T.DoubleSide }); scene.add(this.mesh); j.dispose();

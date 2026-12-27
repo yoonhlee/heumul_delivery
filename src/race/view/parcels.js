@@ -2,7 +2,7 @@
 import * as T from '../../../vendor/three.module.js';
 import { cargoShape } from '../../view/cargoShapes.js';
 import { cargoMaterial, glassMaterial, NSEED } from '../../view/materials.js';
-import { nearify, nearOn, meAt } from './kit.js';
+import { nearify, nearVert, nearOn, meAt } from './kit.js';
 import { mk } from '../../view/materials.js';
 
 const V = (...a) => new T.Vector3(...a), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), CAP = 30;
@@ -18,18 +18,19 @@ function thin(s, h) {
   const map = new Map(), P = [], N = [], C = [], M = [], W = [], to = new Int32Array(s.P.length / 3), q = (x) => Math.round(x / h); for (let i = 0; i < to.length; i++) { const a = i * 3, n = [s.N[a], s.N[a + 1], s.N[a + 2]], ax = Math.abs(n[0]) > Math.abs(n[1]) && Math.abs(n[0]) > Math.abs(n[2]) ? 0 : Math.abs(n[1]) > Math.abs(n[2]) ? 1 : 2, k = `${q(s.P[a])},${q(s.P[a + 1])},${q(s.P[a + 2])},${ax}${n[ax] > 0 ? '+' : '-'},${(s.C[a] * 6) | 0}${(s.C[a + 1] * 6) | 0}${(s.C[a + 2] * 6) | 0},${s.M[i] < 0 ? 1 : 0}`; let j = map.get(k); if (j === undefined) { j = W.length; map.set(k, j); W.push(0); P.push(0, 0, 0); N.push(0, 0, 0); C.push(0, 0, 0); M.push(0); } to[i] = j; W[j]++; for (let d = 0; d < 3; d++) { P[j * 3 + d] += s.P[a + d]; N[j * 3 + d] += s.N[a + d]; C[j * 3 + d] += s.C[a + d]; } M[j] += s.M[i]; }
   for (let j = 0; j < W.length; j++) { const l = Math.hypot(N[j * 3], N[j * 3 + 1], N[j * 3 + 2]) || 1; for (let d = 0; d < 3; d++) { P[j * 3 + d] /= W[j]; C[j * 3 + d] /= W[j]; N[j * 3 + d] /= l; } M[j] /= W[j]; } const I = [], seen = new Set(); for (let t = 0; t < s.I.length; t += 3) { const a = to[s.I[t]], b = to[s.I[t + 1]], c = to[s.I[t + 2]]; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((x, y) => x - y).join(); if (seen.has(k)) continue; seen.add(k); I.push(a, b, c); } return { P, N, C, M, I };
 }
-const VERT = /* glsl */`attribute vec3 color; attribute float mid; attribute vec4 iP, iQ, iB; varying vec3 vP, vN, vC, vO; varying float vM; flat varying float vCrk; uniform float uTime, uWob;
+const VERT = /* glsl */`${nearVert}
+attribute vec3 color; attribute float mid; attribute vec4 iP, iQ, iB; varying vec3 vP, vN, vC, vO; varying float vM; flat varying float vCrk; uniform float uTime, uWob;
 vec3 rq(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main(){ vO = position; vC = color; vM = mid; vCrk = iB.z; vec3 p = position * iP.w, n = normal; float h = max(p.y, 0.0); vec2 b = iB.xy * h; p.xz += b * h * 0.9; p.y -= dot(b, b) * 0.45; n = normalize(n - vec3(0.0, dot(n.xz, iB.xy) * h * 1.6, 0.0));
   if (uWob > 0.0) { float s = sin(uTime * 9.0 + iB.w) * uWob; p *= vec3(1.0 + s, 1.0 - s * 1.6, 1.0 + s); }
-  p = rq(iQ, p) + iP.xyz; vP = p; vN = rq(iQ, n); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
+  p = rq(iQ, p) + iP.xyz; vNk = uNearOn > 0.5 ? nearK(iP.xyz, 3.1, 1.3, 0.12) : 1.0; vP = p; vN = rq(iQ, n); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
 
 export class Parcels {
   constructor(scene, stage, combo) {
     const sh = cargoShape(combo.noun.id), f = this.fit = FIT[combo.noun.id]; this.combo = combo; this.g = new T.Group(); this.isGlass = !!sh.glass; const full = flat(sh), far = thin(full, 0.085), ey = eyes(sh), k = clamp((combo.s - 0.5) / 2, 0, 1), a = combo.adj.id;
     const mat = sh.glass ? glassMaterial(stage.refr.texture) : cargoMaterial({ inner: sh.inner, kind: sh.kind }), u = this.u = mat.userData.u; seeds(full, sh).forEach((s, i) => u.uSeed.value[i].copy(s)); if (a === 'slippery') u.uWet.value = 0.55 + 0.45 * k; if (a === 'floaty') u.uPuff.value = 0.5 + 0.7 * k; if (a === 'heavy') u.uIron.value = 0.4 + 0.6 * k; if (a === 'fragile') u.uFrag.value = 0.55 + 0.45 * k; if (a === 'bouncy') u.uJel.value = 0.4 + 0.45 * k;
-    this.wob = { value: a === 'bouncy' ? 0.012 + 0.012 * k : 0 }; const conv = (m) => { m.vertexShader = VERT; m.fragmentShader = nearify(m.fragmentShader, true).replace('uniform float uCrack, uWet', 'flat varying float vCrk; uniform float uWet').replace(/\buCrack\b/g, 'vCrk'); m.uniforms.uWob = this.wob; m.uniforms.uNearOn = nearOn; m.uniforms.uMe = meAt; if (!m.transparent) m.alphaToCoverage = true; m.defines = { ...m.defines }; delete m.defines.WOB; delete m.defines.DQ; m.needsUpdate = true; return m; }; conv(mat); mat.userData.depth?.dispose();
-    const dep = this.dep = mk({ uniforms: { uWob: this.wob }, vertexShader: VERT, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', colorWrite: false, side: T.DoubleSide }); this.mat = mat; this.eyeMat = ey ? conv(cargoMaterial({ eye: true })) : null;
+    this.wob = { value: a === 'bouncy' ? 0.012 + 0.012 * k : 0 }; const conv = (m) => { m.vertexShader = VERT; m.fragmentShader = nearify(m.fragmentShader, 'obj').replace('uniform float uCrack, uWet', 'flat varying float vCrk; uniform float uWet').replace(/\buCrack\b/g, 'vCrk'); m.uniforms.uWob = this.wob; m.uniforms.uNearOn = nearOn; m.uniforms.uMe = meAt; if (!m.transparent) m.alphaToCoverage = true; m.defines = { ...m.defines }; delete m.defines.WOB; delete m.defines.DQ; m.needsUpdate = true; return m; }; conv(mat); mat.userData.depth?.dispose();
+    const dep = this.dep = mk({ uniforms: { uWob: this.wob, uNearOn: nearOn, uMe: meAt }, vertexShader: VERT, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', colorWrite: false, side: T.DoubleSide }); this.mat = mat; this.eyeMat = ey ? conv(cargoMaterial({ eye: true })) : null;
     const mesh = (s, m, cap) => { const g = new T.InstancedBufferGeometry(), F = (n, x, c) => g.setAttribute(n, new T.Float32BufferAttribute(x, c)); F('position', s.P, 3); F('normal', s.N, 3); F('color', s.C, 3); F('mid', s.M, 1); g.setIndex(s.I); const A = ['iP', 'iQ', 'iB'].map((n) => { const b = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4); b.setUsage(T.DynamicDrawUsage); g.setAttribute(n, b); return b; }); g.instanceCount = 0; g.boundingSphere = new T.Sphere(V(), 1e5); const M = new T.Mesh(g, m); M.frustumCulled = false; M.userData.depthMat = dep; M.userData.A = A; this.g.add(M); return M; };
     this.near = mesh(full, mat, 4); this.far = mesh(far, mat, CAP); this.eye = ey ? mesh(ey, this.eyeMat, CAP) : null; if (sh.glass) this.near.renderOrder = this.far.renderOrder = 20; this.stats = [full.P.length / 3, far.P.length / 3, far.I.length / 3]; this.list = Array.from({ length: CAP }, () => ({ p: V(), q: new T.Quaternion(), s: 1, bx: 0, bz: 0, cr: 0, w: 0, d: 0 })); this.n = 0; scene.add(this.g);
   }

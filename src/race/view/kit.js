@@ -19,6 +19,8 @@ export class Kit {
   // 격자 면: f(i, j) → [x,y,z, nx,ny,nz, a,b,c]
   grid(nu, nv, f, flip = false) { this.begin(); const b = this.P.length / 3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) this.v(...f(i, j)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = b + j * (nu + 1) + i, c = a + nu + 1; if (flip) this.I.push(a, c, a + 1, a + 1, c, c + 1); else this.I.push(a, a + 1, c + 1, a, c + 1, c); } return this; }
   // 돌림체 (y축): prof = [[r, y, nr, ny], …] 아래에서 위로
+  // 드문드문 찍은 옆모습을 매끈한 곡선으로 잇는다
+  soft(p, n = 4) { const o = [], N = p.length, c = (a, b, d, e, t) => 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t); for (let i = 0; i < N - 1; i++) { const A = p[Math.max(0, i - 1)], B = p[i], C = p[i + 1], D = p[Math.min(N - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n; o.push([Math.max(0.001, c(A[0], B[0], C[0], D[0], t)), c(A[1], B[1], C[1], D[1], t)]); } } o.push(p[N - 1]); return o; }
   lathe(prof, seg = 20, a0 = 0, a1 = TAU, o = {}) { const N = prof.length, nr = prof.map((q, j) => { if (q.length > 2) return [q[2], q[3]]; const a = prof[Math.max(0, j - 1)], b = prof[Math.min(N - 1, j + 1)], dr = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dr, dy) || 1; return [dy / l, -dr / l]; }); return this.grid(seg, N - 1, (i, j) => { const t = a0 + (a1 - a0) * i / seg, c = Math.cos(t), s = Math.sin(t), [r, y] = prof[j]; return [c * r, y, s * r, c * nr[j][0], nr[j][1], s * nr[j][0], ...(o.uv ? [t * (o.uv === true ? r : o.uv), y, r] : [c * r, y, s * r])]; }, true); }
   // 통통한 알약 (z축): 이음매마다 잘록하다
   capz(r, l, o = {}) {
@@ -80,10 +82,12 @@ void main(){ vec3 p = position, n = normal; vF = vec2(0.0);
 
 // 카메라 코앞의 것은 점점이 사라져서 앞이 늘 보인다
 export const nearOn = { value: 1 }, meAt = { value: new T.Vector4() }; // meAt: 내 가슴께(세상 좌표), w 켜짐. 나와 카메라 사이에 낀 사람은 비쳐 보인다
-export const nearify = (F, me) => { const i = F.lastIndexOf('}'); return (F.slice(0, i) + ' gl_FragColor.a *= gNear; }').replace('void main(){', `uniform float uNearOn; uniform vec4 uMe; float gNear = 1.0;
-void main(){ if (uNearOn > 0.5) { vec3 nq = vP - cameraPosition; float nd = length(nq), nk = clamp((nd - 3.3) / 1.5, 0.0, 1.0); nk = nk * nk * (3.0 - 2.0 * nk);
-  ${me ? 'if (uMe.w > 0.0) { vec3 na = uMe.xyz - cameraPosition; float nl = length(na), nt = dot(nq, na / nl), nr = length(nq - na / nl * nt); nk = min(nk, mix(mix(1.0, 0.3, uMe.w), 1.0, max(smoothstep(0.75, 1.35, nr), smoothstep(nl - 1.7, nl - 0.95, nt)))); }' : ''}
-  if (nk < 0.999) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (uMsN > 1.5) { gNear = clamp(nk + (ig - 0.5) / uMsN, 0.0, 1.0); if (gNear < 0.5 / uMsN) discard; } else if (nk < ig * 0.985 + 0.01) discard; } }`); };
+// 카메라와 가까운 것, 카메라와 나 사이를 가리는 것을 비쳐 보이게 한다. me === 'obj' 면 선수·물건 하나가 통째로 고르게 비친다(꼭짓점 셰이더가 vNk 를 준다)
+const NEAR_K = /* glsl */`float nearK(vec3 w, float a, float b, float slack){ vec3 nq = w - cameraPosition; float k = clamp((length(nq) - a) / b, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k); if (uMe.w > 0.0) { vec3 na = uMe.xyz - cameraPosition; float nl = length(na), nt = dot(nq, na / nl), nr = length(nq - na / nl * nt); k = min(k, mix(1.0, mix(0.25, 1.0, max(smoothstep(0.75 + slack, 1.35 + slack, nr), smoothstep(nl - 1.7, nl - 0.95, nt))), uMe.w)); } return k; }`;
+export const nearVert = 'uniform float uNearOn; uniform vec4 uMe; flat varying float vNk;\n' + NEAR_K;
+export const nearify = (F, me) => { const i = F.lastIndexOf('}'), obj = me === 'obj'; return (F.slice(0, i) + ' gl_FragColor.a *= gNear; }').replace('void main(){', `uniform float uNearOn; uniform vec4 uMe; float gNear = 1.0; ${obj ? 'flat varying float vNk;' : NEAR_K}
+void main(){ if (uNearOn > 0.5) { float nk = ${obj ? 'vNk' : 'nearK(vP, 3.3, 1.5, 0.0)'};
+  if (nk < 0.999) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (uMsN > 1.5) { gNear = floor(clamp(nk + (ig - 0.5) / uMsN * ${obj ? '0.0' : '0.5'}, 0.0, 1.0) * uMsN + 0.5) / uMsN; if (gNear < 0.5 / uMsN) discard; } else if (nk < ig * 0.985 + 0.01) discard; } }`); };
 const FRAG = COMMON + AMB + /* glsl */`
 varying vec3 vP, vN, vL, vA, vB, vT; flat varying vec4 vM; varying vec2 vF; uniform sampler2D uAtlas; uniform float uT, uLamp;
 float bx(float x, float a, float b){ float w = fwidth(x) * 0.7 + 1e-4; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
@@ -91,10 +95,11 @@ float st(float e, float x){ float w = fwidth(x) * 0.7 + 1e-4; return smoothstep(
 float chk(vec2 q){ vec2 w = fwidth(q) + 1e-4, t = abs(fract(q * 0.5) - 0.5), s = clamp((t - 0.25) / w * 2.0 + 0.5, 0.0, 1.0); return s.x * (1.0 - s.y) + s.y * (1.0 - s.x); }
 float rrect(vec2 p, vec2 h, float r){ vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 float chev(vec2 q, float gap, float wd){ float z = q.y + abs(q.x) * 0.62, w = fwidth(z) + 1e-4, f = abs(fract(z / gap) - 0.5) * gap; return 1.0 - smoothstep(wd - w * 0.7, wd + w * 0.7, f); }
-void main(){
+void main(){ if (uMirPass > 0.5 && vP.y < 0.0) discard;
   vec3 N = normalize(vN), V = normalize(uEye - vP); if (!gl_FrontFacing) N = -N; float dist = length(uEye - vP), near = 1.0 - smoothstep(9.0, 34.0, dist), alpha = 1.0; int m = int(vM.x + 0.5), pt = int(vM.y + 0.5); vec3 alb = vA, em = vec3(0.0); float rough = 0.32, f0 = 0.045, tr = 0.0, wr = 0.25, ao = 1.0; vec3 Ng = N;
   if (m == 0) { // 비닐 튜브: 이음매마다 잘록, 주름, 땜질한 띠
     float sg = max(vM.w, 0.4), z = vL.z / sg, c = floor(z), f = fract(z), d = min(f, 1.0 - f) * sg; if (pt == 1) alb = mod(c + vM.z, 2.0) < 0.5 ? vA : vB; else if (pt == 4) alb = mix(vA, vB, bx(fract(vL.x / vM.z), 0.0, 0.5)); else if (pt == 2) { float w = fwidth(vL.z) + 1e-4; alb = mix(vA, vB, bx(fract(vL.z / 1.3 + vL.x * 0.35), 0.0, 0.5)); }
+    if (vM.w > 98.0) { d = 9.0; if (pt == 4) { float e = fract(vL.x / vM.z * 2.0); d = min(e, 1.0 - e) * vM.z * 0.5; } } // 이음매가 없는 돌림체. 두 색 조각이면 색이 바뀌는 자리가 이음매다
     float pk = exp(-d * d / 0.0022); vec2 q = vec2(vL.x * 2.4, vL.z * 0.35); vec4 g = texture2D(uGrad, q + 0.37 * c) - 0.50196; float wk = exp(-d / 0.17) * near; vec3 tz = normalize(dFdx(vP) * dFdy(vL.z) - dFdy(vP) * dFdx(vL.z) + 1e-6); N = normalize(N + cross(N, tz) * 0.0 + (g.x + g.z * 0.6) * wk * 1.5 * tz + (texture2D(uGrad, vP.xz * 0.21 + vP.y * 0.17).xyx - 0.50196) * 0.26 * near);
     if (pt != 3) { alb *= 1.0 - 0.30 * pk; ao *= 1.0 - 0.42 * exp(-d / 0.045); } alb *= 0.96 + 0.07 * texture2D(uNoise, vP.xz * 0.3 + vP.y * 0.2).r; rough = 0.24; tr = 0.55; wr = 0.42;
   } else if (m == 1) { // 무늬 찍힌 매트 윗면

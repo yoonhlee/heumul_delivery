@@ -60,7 +60,7 @@ export const SEG = {
   },
   // 4. 흔들리는 도장 피하기: 좁은 다리 위로 커다란 도장이 오간다
   pend(s, o, R) {
-    const n = o.n || 4, gap = 6.2, T = o.T || 3.3, H = 7.7, Lr = 6.15, a0 = R() * TAU, W = o.W || 6.2; s.L = n * gap + 5; s.W = W; s.floor(0, 0, s.L / 2, W, s.L, { look: { pat: 'bridge' } }); s.pend = [];
+    const n = o.n || 4, gap = 6.2, T = o.T || 3.3, H = 7.7, Lr = 6.35, a0 = R() * TAU, W = o.W || 5.6; s.L = n * gap + 5; s.W = W; s.floor(0, 0, s.L / 2, W, s.L, { look: { pat: 'bridge' } }); s.pend = [];
     for (let i = 0; i < n; i++) { const z = 4.4 + i * gap, ph = a0 + i * 1.9 * s.m; s.pend.push(z); s.add({ kind: 'stamp', p: [0, H, z], look: { len: Lr, r: 1.02, h: 1.5, i, H }, parts: [{ s: cyl(1.02, 1.5), p: [0, -Lr, 0], role: 'hit', pow: 1.0 }], move: (t, q) => turnBy(q, Z, Math.sin(t / T * TAU + ph) * 1.02) }); }
     s.frames = s.pend.map((z) => ({ z, H, w: W / 2 + 6.2 }));
   },

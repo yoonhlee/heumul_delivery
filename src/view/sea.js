@@ -44,7 +44,7 @@ export function makeSea(shore, o = {}) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix);
   const m = new T.ShaderMaterial({ uniforms, defines: o.river ? { RIVER: 1 } : {}, side: T.DoubleSide, vertexShader: 'varying vec3 vP; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
     fragmentShader: COMMON + /* glsl */`
-    varying vec3 vP; uniform sampler2D uWave, uShore, uDist; uniform vec4 uBox, uSplash[3];
+    varying vec3 vP; uniform sampler2D uWave, uShore, uDist, uMir; uniform mat4 uMirM; uniform float uMirOn; uniform vec4 uBox, uSplash[3];
     vec2 suv(vec2 p){ return vec2((p.x - uBox.x) * uBox.z, 1.0 - (p.y - uBox.y) * uBox.w); }
     vec3 wv(vec2 p, float s, vec2 v, float rot){ float c = cos(rot), n = sin(rot); mat2 R = mat2(c, n, -n, c); vec4 t = texture2D(uWave, R * p * s + v * uTime); return vec3((t.xy * 2.0 - 1.0) * R, t.w); }
     // 거품 무늬: 크기가 다른 거품 줄을 섞고 휘어서, 한 가지 그물로 보이지 않게 한다
@@ -85,6 +85,8 @@ export function makeSea(shore, o = {}) {
       // 반사: 하늘, 그리고 물가의 절벽과 집
       vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.004; R = normalize(R); vec3 refl = skyRefl(R, clamp(sqrt(rough2) * 0.8 + 0.12, 0.0, 0.5)) * vec3(0.90, 0.98, 1.05);
       if (k > 0.0 && L < 170.0) { vec3 q = vP; float st = 0.55 + 0.35 * hash12(gl_FragCoord.xy); for (int i = 0; i < 9; i++) { q += R * st; st *= 1.42; vec4 h = textureLod(uShore, suv(q.xz), 0.0); if (h.a > q.y && q.y < 24.0) { vec3 lc = h.rgb * (uAmbUp * 0.38 + uSunCol * 0.12); refl = mix(refl, lc, 0.86 * k); break; } } }
+      // 바다 위에 뜬 것(경주 코스)이 물결에 일그러져 비친다. 비스듬히 볼수록 세로로 길게 번진다
+      if (uMirOn > 0.5 && abs(uMirY) < 0.01) { vec2 v2 = normalize(V.xz + 1e-4), dq = -sl * (1.5 + 0.03 * L); float j = hash12(gl_FragCoord.xy + 3.7), sp2 = (0.5 + 0.035 * L) * (0.6 + 0.8 * (1.0 - V.y)); vec4 s = vec4(0.0); float w = 0.0; for (int i = 0; i < 6; i++) { float t = (float(i) + j) / 3.0 - 1.0, g = exp(-t * t * 1.6); vec4 q = uMirM * vec4(vP.x + dq.x + v2.x * t * sp2, 0.0, vP.z + dq.y + v2.y * t * sp2, 1.0); vec2 u = q.xy / q.w; if (u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) s += vec4(min(textureLod(uMir, u, 0.6).rgb, vec3(4.0)), textureLod(uMir, u, 0.6).a) * g; w += g; } s /= w; if (s.a > 0.003) { float ma = clamp(s.a, 0.0, 1.0); refl = mix(refl, s.rgb / s.a, ma * 0.92); F += (1.0 - F) * 0.11 * ma; } }
       float a2 = rough2; vec3 H = normalize(V + uSunDir); float nh = max(dot(N, H), 0.0), vh = max(dot(V, H), 0.0); float nl = max(dot(N, uSunDir), 0.0); float Fs = 0.02 + 0.98 * pow(1.0 - vh, 5.0);
       float spec = Fs * D_GGX(a2, nh) * V_Smith(a2, nv, nl) * nl; 
       float sp = min(spec, 7.0);
