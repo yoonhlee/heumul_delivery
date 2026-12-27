@@ -31,6 +31,8 @@ export class Stage {
     this.camS = new T.OrthographicCamera(-72, 72, 58, -58, 1, 260); this.camD = new T.OrthographicCamera(-11, 11, 11, -11, 1, 90);
     this.depthMat = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide });
   }
+  // 움직이는 그림자가 덮는 넓이: 협동은 좁고 선명하게, 경주는 넓게
+  dynShadow(r = 11, n = 1536) { const c = this.camD; c.left = c.bottom = -r; c.right = c.top = r; if (this.rtD.width !== n) { this.rtD.depthTexture.dispose(); this.rtD.dispose(); this.rtD = this._depthRT(n); U.uShD.value = this.rtD.depthTexture; U.uShDTexel.value = 1 / n; } }
   _aim(cam, target, dist, U_, snap) {
     cam.position.copy(target).addScaledVector(U.uSunDir.value, dist); cam.up.set(0, 1, 0); cam.lookAt(target); cam.updateMatrixWorld();
     if (snap) { // 그림자가 기어가지 않게 텍셀 격자에 맞춘다
@@ -122,7 +124,7 @@ export class Stage {
   render(dynCasters, focus, refractors, jelly) {
     const r = this.r; r.info.reset(); U.uGhost.value = 0; U.uEye.value.copy(this.cam.position); this.scene.updateMatrixWorld();
     this.scene.matrixWorldAutoUpdate = false;
-    this._aim(this.camD, focus, 45, U.uShDM, 1 / 1536); this._shadowPass(dynCasters, this.camD, this.rtD);
+    this._aim(this.camD, focus, 45, U.uShDM, U.uShDTexel.value); this._shadowPass(dynCasters, this.camD, this.rtD);
     // 투명한 것 뒤의 풍경을 반 크기로 먼저 그린다. 젤리는 젤리 없는 풍경을, 유리는 젤리까지 있는 풍경을 비춘다.
     const glass = refractors?.length ? refractors : null, jel = this.fancy && jelly?.length ? jelly : null; U.uPz.value = this.cam.projectionMatrix.elements[5]; U.uJrOn.value = 0; U.uAoOn.value = 0;
     if (this.mirror && this.fancy) this._mirror(); else U.uMirOn.value = 0;
