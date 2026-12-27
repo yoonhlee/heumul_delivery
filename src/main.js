@@ -69,7 +69,7 @@ class App {
 
   // 배달 대회 한 프레임
   raceFrame(rdt) {
-    const inp = this.input, ui = this.ui; if (inp.hit('KeyM')) { this.snd.toggle(); $('#bSnd').classList.toggle('off', this.snd.muted); } if (this.scene === 'home') { const p = inp.padNav(rdt); if (p === 'ok') { const a = document.activeElement; if (a?.closest?.('.nav')) a.click(); else ui.nav(0, 1); } else if (p) ui.nav(...p); if (this.scene !== 'home') { inp.end(); return; } } else { this.padOk = inp.padHit(); if (inp.hit('Escape')) { if (['result', 'crown'].includes(this.race.state)) return this.toTitle(); this.pause(!this.paused); } if (this.paused) { inp.end(); return; } this.touchUI(); }
+    const inp = this.input, ui = this.ui; if (inp.hit('KeyM')) { this.snd.toggle(); $('#bSnd').classList.toggle('off', this.snd.muted); } if (this.scene === 'home') { const p = inp.padNav(rdt); if (p === 'ok') { const a = document.activeElement; if (a?.closest?.('.nav')) a.click(); else ui.nav(0, 1); } else if (p) ui.nav(...p); else if (inp.hit('Space', 'Enter') && !document.activeElement?.closest?.('.nav, button')) { this.snd.play('ui'); this.beginRace(1); } if (this.scene !== 'home') { inp.end(); return; } } else { this.padOk = inp.padHit(); if (inp.hit('Escape')) { if (['result', 'crown'].includes(this.race.state)) return this.toTitle(); this.pause(!this.paused); } if (this.paused) { inp.end(); return; } this.touchUI(); }
     this.cornerT = (this.cornerT ?? 0) - rdt; if (this.cornerT < 0) ui.corner.classList.remove('on'); ui.update(rdt); this.race.frame(rdt, inp); inp.end();
   }
   saveRec() { store.set('rec', this.rec); }

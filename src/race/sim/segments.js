@@ -32,7 +32,14 @@ export const SEG = {
       for (let i = 0; i <= n; i++) s.add({ kind: 'post', p: [(i - n / 2) * w, H / 2 + 0.1, z], look: { h: H + 0.2, r: 0.26 }, parts: [{ s: cap(0.26, H - 0.3), role: 'solid' }] });
       const row = { z, doors: [] }; for (let i = 0; i < n; i++) { const x = (i - n / 2 + 0.5) * w, fake = F.includes(i); const b = s.add({ kind: 'stack', p: [x, H / 2, z], look: { w: w - 0.5, h: H, l: 0.86, fake, seed: Math.floor(R() * 1e6) }, st: { fake, broken: false }, parts: [{ s: box(w - 0.48, H, 0.86), role: 'solid' }] }); row.doors.push({ x, fake, b }); } s.rows.push(row);
     });
-    s.guide = (bot, L) => { const r = s.rows.find((q) => q.z > L.z - 0.9); if (!r) return null; const k = s.i * 10 + s.rows.indexOf(r), M = bot.mem; let d = null, best = 1e9; for (const q of r.doors) if (q.b.dead) { const e = Math.abs(q.x - L.x); if (e < best) { best = e; d = q; } } if (!d || (best > 5 && bot.R() < 0.5 && !M['d' + k])) { if (M['d' + k] === undefined || bot.bumped === r.doors[M['d' + k]].b.id) { const no = (M['n' + k] ||= []); if (bot.bumped >= 0) no.push(M['d' + k]); const c = r.doors.map((_, i) => i).filter((i) => !no.includes(i)); c.sort((a, b) => Math.abs(r.doors[a].x - L.x) - Math.abs(r.doors[b].x - L.x)); M['d' + k] = c[Math.min(c.length - 1, Math.floor(bot.R() * bot.R() * 4))] ?? 2; bot.bumped = -1; } d = r.doors[M['d' + k]]; } const off = Math.abs(L.x - d.x) > 0.95; return [d.x + bot.lane * 0.45, off ? (L.z > r.z - 2.1 ? r.z - 1.9 : Math.max(L.z + 1.5, r.z - 2.2)) : r.z + 2.5]; };
+    // 미리 문 하나를 점찍고 달린다. 막히면(bumped) 뚫린 곳이나 다른 문으로 간다. 앞사람이 뚫은 문을 따라가는 이는 일부뿐
+    s.guide = (bot, L) => {
+      const r = s.rows.find((q) => q.z > L.z - 0.9); if (!r) return null; const k = s.i * 10 + s.rows.indexOf(r), M = bot.mem, D = r.doors, no = (M['n' + k] ||= []); let c = M['d' + k];
+      const open = () => { let b = -1, best = 1e9; D.forEach((q, i) => { const e = Math.abs(q.x - L.x); if (q.b.dead && e < best) { best = e; b = i; } }); return [b, best]; };
+      if (c !== undefined && bot.bumped === D[c].b.id) { if (!no.includes(c)) no.push(c); bot.bumped = -1; const [b] = open(); if (b >= 0 && bot.R() < 0.8) c = b; else { const A = D.map((_, i) => i).filter((i) => !no.includes(i)); A.sort((a, b) => Math.abs(D[a].x - L.x) - Math.abs(D[b].x - L.x)); c = A[Math.floor(bot.R() * Math.min(2, A.length))] ?? Math.max(0, b); } M['d' + k] = c; }
+      if (c === undefined) { const [b, best] = open(); if (b >= 0 && bot.R() < (best < 2.4 ? 0.7 : 0.28)) c = b; else { const A = D.map((_, i) => i); A.sort((a, b) => Math.abs(D[a].x - L.x) - Math.abs(D[b].x - L.x)); c = A[Math.floor(bot.R() * bot.R() * 4)]; } M['d' + k] = c; }
+      const d = D[c], off = Math.abs(L.x - d.x) > 0.95; return [d.x + bot.lane * 0.45, off ? (L.z > r.z - 2.1 ? r.z - 1.9 : Math.max(L.z + 1.5, r.z - 2.2)) : r.z + 2.5];
+    };
   },
   // 2. 컨베이어 거슬러 오르기: 상자가 마주 떠내려온다
   belts(s, o, R) {
@@ -61,6 +68,8 @@ export const SEG = {
   drums(s, o, R) {
     const n = o.n || 5, r = 1.95, gap = 4.32, W = 9.6; s.L = n * gap + 2.75; s.W = W; s.floor(0, 0, 0.6, W, 1.2); s.floor(0, 0, s.L - 0.6, W, 1.2); const e0 = R() < 0.5 ? 1 : -1;
     for (let i = 0; i < n; i++) { const v = (i % 2 ? -1 : 1) * e0 * (1.3 + R() * 1.0 + (o.k || 0) * 0.4), z = 1.2 + 0.32 + r + i * gap; s.add({ kind: 'drum', p: [0, -r + 0.05, z], q: qz(Math.PI / 2), look: { r, w: W, v, i }, parts: [{ s: cyl(r, W), role: 'floor' }], move: (t, q) => { q.q.premultiply(_q.setFromAxisAngle(X, v / r * t)); } }); }
+    // 통 사이 골에 깔린 긴 베개: 골이 깊어 갇히는 일이 없게
+    for (let i = 0; i <= n; i++) { const z = i === n ? s.L - 1.42 : i ? 1.2 + 0.32 + r + (i - 0.5) * gap : 1.42; if (i === 0 || i === n) continue; s.add({ kind: 'rail', p: [0, -1.12, z], q: qz(Math.PI / 2), look: { r: 0.42, l: W - 1.2, c: 2 }, parts: [{ s: cap(0.42, W / 2 - 0.6), role: 'floor' }] }); }
   },
   // 6. 회전판 갈아타기
   discs(s, o, R) {
