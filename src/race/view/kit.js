@@ -78,14 +78,17 @@ void main(){ vec3 p = position, n = normal; vF = vec2(0.0);
     float h = max(lp.y, 0.0), t = uTime * 3.4 + mp.z * 5.0, k = h * h * 0.034; vec2 o = vec2(sin(t - h * 0.75) * k + sin(t * 1.7 - h * 1.3) * k * 0.5, cos(t * 0.8 - h * 0.6) * k * 0.7); p.xz += o; p.y -= dot(o, o) * 0.16 / max(h, 0.6) + h * 0.05 * (0.5 + 0.5 * sin(t * 2.0 - h)); n = normalize(n - vec3(0.0, dot(n.xz, o) * 0.4, 0.0)); }
   vP = p; vN = n; vL = lp; vA = ca; vB = cb; vM = mp; vT = normal; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
 
+// 카메라 코앞의 것은 점점이 사라져서 앞이 늘 보인다
+export const nearOn = { value: 1 }, NEAR = 'if (uNearOn > 0.5) { float nd = distance(vP, cameraPosition), nk = clamp((nd - 3.3) / 1.5, 0.0, 1.0); if (nk < 1.0) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (nk * nk * (3.0 - 2.0 * nk) < ig * 0.985 + 0.01) discard; } }';
 const FRAG = COMMON + AMB + /* glsl */`
-varying vec3 vP, vN, vL, vA, vB, vT; flat varying vec4 vM; varying vec2 vF; uniform sampler2D uAtlas; uniform float uT, uLamp;
+varying vec3 vP, vN, vL, vA, vB, vT; flat varying vec4 vM; varying vec2 vF; uniform sampler2D uAtlas; uniform float uT, uLamp, uNearOn;
 float bx(float x, float a, float b){ float w = fwidth(x) * 0.7 + 1e-4; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 float st(float e, float x){ float w = fwidth(x) * 0.7 + 1e-4; return smoothstep(e - w, e + w, x); }
 float chk(vec2 q){ vec2 w = fwidth(q) + 1e-4, t = abs(fract(q * 0.5) - 0.5), s = clamp((t - 0.25) / w * 2.0 + 0.5, 0.0, 1.0); return s.x * (1.0 - s.y) + s.y * (1.0 - s.x); }
 float rrect(vec2 p, vec2 h, float r){ vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 float chev(vec2 q, float gap, float wd){ float z = q.y + abs(q.x) * 0.62, w = fwidth(z) + 1e-4, f = abs(fract(z / gap) - 0.5) * gap; return 1.0 - smoothstep(wd - w * 0.7, wd + w * 0.7, f); }
 void main(){
+  ${NEAR}
   vec3 N = normalize(vN), V = normalize(uEye - vP); if (!gl_FrontFacing) N = -N; float dist = length(uEye - vP), near = 1.0 - smoothstep(9.0, 34.0, dist), alpha = 1.0; int m = int(vM.x + 0.5), pt = int(vM.y + 0.5); vec3 alb = vA, em = vec3(0.0); float rough = 0.32, f0 = 0.045, tr = 0.0, wr = 0.25, ao = 1.0; vec3 Ng = N;
   if (m == 0) { // 비닐 튜브: 이음매마다 잘록, 주름, 땜질한 띠
     float sg = max(vM.w, 0.4), z = vL.z / sg, c = floor(z), f = fract(z), d = min(f, 1.0 - f) * sg; if (pt == 1) alb = mod(c + vM.z, 2.0) < 0.5 ? vA : vB; else if (pt == 4) alb = mix(vA, vB, bx(fract(vL.x / vM.z), 0.0, 0.5)); else if (pt == 2) { float w = fwidth(vL.z) + 1e-4; alb = mix(vA, vB, bx(fract(vL.z / 1.3 + vL.x * 0.35), 0.0, 0.5)); }
@@ -129,7 +132,7 @@ void main(){
   else if (m == 9) { vec4 t = texture2D(uAtlas, vL.xy); if (pt == 1) { alpha = t.g; if (alpha < 0.05) discard; alb = mix(vB, vA, t.r); } else { alb = mix(vA, vB, t.r); if (pt == 2) em = vB * t.r * 1.6 * uLamp; } rough = 0.5; tr = 0.35; wr = 0.4; }
   else if (m == 10) { // 귤껍질
     vec3 q = vL; float s = vM.w; vec3 w = abs(normalize(q)); w = pow(w, vec3(4.0)); w /= w.x + w.y + w.z; vec3 g = (texture2D(uGrad, q.zy * 0.55).zwz * w.x + texture2D(uGrad, q.xz * 0.55).zwz * w.y + texture2D(uGrad, q.xy * 0.55).zwz * w.z) - 0.50196; float pore = texture2D(uNoise, q.zy * 0.9).g * w.x + texture2D(uNoise, q.xz * 0.9).g * w.y + texture2D(uNoise, q.xy * 0.9).g * w.z; alb = mix(vA, vB, smoothstep(0.35, 0.75, texture2D(uNoise, q.xy * 0.13 + s).r)); alb *= 0.80 + 0.32 * smoothstep(0.25, 0.55, pore); N = normalize(N + g * 0.85 * mix(0.3, 1.0, near)); rough = 0.36; tr = 0.25; wr = 0.3; float ta = length(q.xz); if (abs(q.y) > 0.7) { alb = mix(alb, vec3(0.42, 0.52, 0.16), (1.0 - st(0.10, ta)) * step(0.0, q.y)); alb *= 1.0 - 0.35 * bx(ta, 0.10, 0.16); } }
-  float ndl = dot(N, uSunDir), nl = sat(ndl), nv = sat(dot(N, V)); float sh = min(shadowS(vP, Ng, sat(dot(Ng, uSunDir)), gl_FragCoord.xy), shadowD(vP, Ng, sat(dot(Ng, uSunDir)), gl_FragCoord.xy, 0.03)); vec2 bl = blobs(vP, Ng); ao *= ssao() * bl.x;
+  float ndl = dot(N, uSunDir), nl = sat(ndl), nv = sat(dot(N, V)); float sh = min(shadowS(vP, Ng, sat(dot(Ng, uSunDir)), gl_FragCoord.xy), shadowD(vP, normalize(N + Ng), sat(dot(Ng, uSunDir)), gl_FragCoord.xy, 0.03 + 0.13 * (1.0 - sat(ndl * 2.0)))); vec2 bl = blobs(vP, Ng); ao *= ssao() * bl.x;
   vec3 amb = ambAt(vP, N) * ao; float w = sat((ndl + wr) / (1.0 + wr)); vec3 c = alb * (amb + uSunCol * mix(nl, w * w, 0.6) * mix(sh, max(sh, 0.18), tr) * 0.55);
   // 공기가 든 비닐은 해를 등지면 속에서부터 환해진다
   if (tr > 0.0) { float bk = pow(sat(dot(-V, normalize(uSunDir + N * 0.35))), 2.5) * 0.45 + sat(-ndl) * 0.16; c += alb * alb * uSunCol * bk * tr * mix(0.35, 1.0, sh); }
@@ -137,6 +140,6 @@ void main(){
   gl_FragColor = vec4(fogged(c, vP), alpha);
 }`;
 export function kitMaterial(o = {}) {
-  const u = { uAtlas: { value: o.atlas || null }, uT: o.uT || { value: 0 }, uLamp: o.uLamp || { value: 0 }, ...(o.bodies ? { uBody: { value: o.bodies.tex } } : {}) }, defines = o.bodies ? { DYN: 1 } : {};
+  const u = { uNearOn: nearOn, uAtlas: { value: o.atlas || null }, uT: o.uT || { value: 0 }, uLamp: o.uLamp || { value: 0 }, ...(o.bodies ? { uBody: { value: o.bodies.tex } } : {}) }, defines = o.bodies ? { DYN: 1 } : {};
   const m = mk({ uniforms: u, defines, vertexShader: VERT, fragmentShader: FRAG, side: T.DoubleSide, alphaToCoverage: true }); m.userData.depth = mk({ uniforms: u, defines, vertexShader: VERT, fragmentShader: 'flat varying vec4 vM; void main(){ if (vM.x > 2.5 && vM.x < 3.5 && vM.y > 0.5 && vM.y < 1.5) discard; gl_FragColor = vec4(1.0); }', side: T.DoubleSide, colorWrite: false }); return m;
 }

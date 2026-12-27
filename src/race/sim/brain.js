@@ -25,7 +25,7 @@ export class Brain {
     this._hands(I);
   }
   // 사람보다 한참 앞서면 방심하고, 뒤처지면 집중한다. 속도는 그대로다
-  _lead() { const h = this.race.runners.find((q) => q.human >= 0 && !q.place && !q.out); if (!h) return 1; return clamp(1 + (this.r.L.s - h.L.s) / 34, 0.55, 1.7); }
+  _lead() { const h = this.race.runners.find((q) => q.human >= 0 && !q.place && !q.out); if (!h) return 1; return clamp(1 + (this.r.L.s - h.L.s) / 26, 0.55, 2.3); }
 
   _hands(I) {
     const r = this.r, race = this.race; if (r.actCd > 0 || r.stun > 0 || r.state !== 'run') return; const seg = race.course.segs[r.L.i], g = race.course.goal, d = g.s0 + g.goal - r.L.s;

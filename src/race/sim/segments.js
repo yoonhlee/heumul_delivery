@@ -46,15 +46,15 @@ export const SEG = {
   },
   // 3. 돌아가는 봉 넘기
   sweep(s, o, R) {
-    const r = 8.6, w = (o.w ?? 1.15) * s.m, arms = o.arms || 2, a0 = R() * TAU, up = o.grow ?? 0.012; s.L = r * 2; s.W = 14; s.add({ kind: 'round', p: [0, -0.45, r], look: { r, pat: 'round' }, parts: [{ s: cyl(r, 0.9), role: 'floor' }] });
+    const r = 8.6, w = (o.w ?? 0.92) * s.m, arms = o.arms || 2, a0 = R() * TAU, up = o.grow ?? 0.012; s.L = r * 2; s.W = 14; s.add({ kind: 'round', p: [0, -0.45, r], look: { r, pat: 'round' }, parts: [{ s: cyl(r, 0.9), role: 'floor' }] });
     s.add({ kind: 'hub', p: [0, 0.7, r], look: { r: 1.15, h: 1.4 }, parts: [{ s: cyl(1.15, 1.4), role: 'solid' }] });
-    const len = r - 1.5; s.add({ kind: 'sweeper', p: [0, 0.5, r], look: { len, r: 0.29, arms, r0: 1.15 }, parts: Array.from({ length: arms }, (_, i) => { const a = i / arms * TAU, d = 1.15 + len / 2; return { s: cap(0.29, len - 0.58), p: [Math.sin(a) * d, 0, Math.cos(a) * d], q: qy(a).multiply(qx(Math.PI / 2)), role: 'hit', pow: 1.0 }; }), move: (t, q) => turnBy(q, Y, a0 + w * t * (1 + up * Math.min(t, 60) * 0.5)) });
+    const len = r - 1.5; s.add({ kind: 'sweeper', p: [0, 0.45, r], look: { len, r: 0.27, arms, r0: 1.15 }, parts: Array.from({ length: arms }, (_, i) => { const a = i / arms * TAU, d = 1.15 + len / 2; return { s: cap(0.27, len - 0.54), p: [Math.sin(a) * d, 0, Math.cos(a) * d], q: qy(a).multiply(qx(Math.PI / 2)), role: 'hit', pow: 0.8 }; }), move: (t, q) => turnBy(q, Y, a0 + w * t * (1 + up * Math.min(t, 60) * 0.5)) });
     s.guide = (bot, L) => { const e = bot.lane < 0 ? -1 : 1; return L.z < r + 1 ? [e * (2.6 + Math.abs(bot.lane) * 2.6), r + 0.5] : [bot.lane * 3, s.L + 4]; };
   },
   // 4. 흔들리는 도장 피하기: 좁은 다리 위로 커다란 도장이 오간다
   pend(s, o, R) {
-    const n = o.n || 4, gap = 6.2, T = o.T || 3.0, H = 7.7, Lr = 6.15, a0 = R() * TAU, W = o.W || 5.2; s.L = n * gap + 5; s.W = W; s.floor(0, 0, s.L / 2, W, s.L, { look: { pat: 'bridge' } }); s.pend = [];
-    for (let i = 0; i < n; i++) { const z = 4.4 + i * gap, ph = a0 + i * 1.9 * s.m; s.pend.push(z); s.add({ kind: 'stamp', p: [0, H, z], look: { len: Lr, r: 1.02, h: 1.5, i, H }, parts: [{ s: cyl(1.02, 1.5), p: [0, -Lr, 0], role: 'hit', pow: 1.25 }], move: (t, q) => turnBy(q, Z, Math.sin(t / T * TAU + ph) * 1.02) }); }
+    const n = o.n || 4, gap = 6.2, T = o.T || 3.3, H = 7.7, Lr = 6.15, a0 = R() * TAU, W = o.W || 6.2; s.L = n * gap + 5; s.W = W; s.floor(0, 0, s.L / 2, W, s.L, { look: { pat: 'bridge' } }); s.pend = [];
+    for (let i = 0; i < n; i++) { const z = 4.4 + i * gap, ph = a0 + i * 1.9 * s.m; s.pend.push(z); s.add({ kind: 'stamp', p: [0, H, z], look: { len: Lr, r: 1.02, h: 1.5, i, H }, parts: [{ s: cyl(1.02, 1.5), p: [0, -Lr, 0], role: 'hit', pow: 1.0 }], move: (t, q) => turnBy(q, Z, Math.sin(t / T * TAU + ph) * 1.02) }); }
     s.frames = s.pend.map((z) => ({ z, H, w: W / 2 + 6.2 }));
   },
   // 5. 구르는 통 건너기
@@ -82,15 +82,15 @@ export const SEG = {
   },
   // 9. 굴러오는 귤 거슬러 오르기
   balls(s, o, R) {
-    const L = 38, rise = 9.2, a = Math.atan2(rise, L - 4), W = 13.4, r = 1.08, v = 6.4 + (o.k || 0), sl = (L - 4) / Math.cos(a); s.L = L; s.W = W; s.dy = rise; s.floor(0, 0, 1, W, 2); s.floor(0, rise, L - 1, W, 2); s.floor(0, rise / 2, L / 2, W, sl + 0.1, { rx: -a, look: { pat: 'ramp' } });
-    const yAt = (z) => clamp((z - 2) / (L - 4), 0, 1) * rise; s.rise = yAt; const lanes = [-4.95, -1.65, 1.65, 4.95], per = 4.6 - (o.k || 0) * 0.5; s.pipes = lanes;
+    const L = 38, rise = 9.2, a = Math.atan2(rise, L - 4), W = 13.4, r = 1.08, v = 5.5 + (o.k || 0), sl = (L - 4) / Math.cos(a); s.L = L; s.W = W; s.dy = rise; s.floor(0, 0, 1, W, 2); s.floor(0, rise, L - 1, W, 2); s.floor(0, rise / 2, L / 2, W, sl + 0.1, { rx: -a, look: { pat: 'ramp' } });
+    const yAt = (z) => clamp((z - 2) / (L - 4), 0, 1) * rise; s.rise = yAt; const lanes = [-4.95, -1.65, 1.65, 4.95], per = 5.8 - (o.k || 0) * 0.5; s.pipes = lanes;
     for (const e of [-1, 1]) s.add({ kind: 'rail', p: [e * (W / 2 - 0.05), rise / 2 + 0.25, L / 2], q: qx(Math.PI / 2 - a), look: { r: 0.32, l: sl, c: e > 0 ? 0 : 1 }, parts: [{ s: cap(0.32, sl - 0.64), role: 'solid' }] });
-    lanes.forEach((x, i) => { const off = (i * 0.37 + R() * 0.12) * per; const T = (L + 5) / v + 0.62, N = Math.ceil(T / per); for (let k = 0; k < N; k++) s.add({ kind: 'orange', p: [x, 0, 0], look: { r, seed: i * 10 + k }, parts: [{ s: ball(r), role: 'hit', pow: 1.1 }], move: (t, q) => { const u = (frac((t + off) / (per * N) + k / N)) * per * N, F = 0.62, d = Math.max(0, u - F) * v, z = L - 0.6 - d; q.p.z = z; const over = Math.max(0, 0.4 - z); q.p.y = yAt(z) + r / Math.cos(a) * 1.0 - 0.02 - over * over * 1.6 - (d > L + 4.6 ? 30 : 0) + (u < F ? 4.0 * (1 - (u / F) * (u / F)) : 0); q.q.setFromAxisAngle(X, -d / r); q.p.x += Math.sin(d * 0.21 + i) * 0.12; } }); });
+    lanes.forEach((x, i) => { const off = (i * 0.37 + R() * 0.12) * per; const T = (L + 5) / v + 0.62, N = Math.ceil(T / per); for (let k = 0; k < N; k++) s.add({ kind: 'orange', p: [x, 0, 0], look: { r, seed: i * 10 + k }, parts: [{ s: ball(r), role: 'hit', pow: 0.85 }], move: (t, q) => { const u = (frac((t + off) / (per * N) + k / N)) * per * N, F = 0.62, d = Math.max(0, u - F) * v, z = L - 0.6 - d; q.p.z = z; const over = Math.max(0, 0.4 - z); q.p.y = yAt(z) + r / Math.cos(a) * 1.0 - 0.02 - over * over * 1.6 - (d > L + 4.6 ? 30 : 0) + (u < F ? 4.0 * (1 - (u / F) * (u / F)) : 0); q.q.setFromAxisAngle(X, -d / r); q.p.x += Math.sin(d * 0.21 + i) * 0.12; } }); });
     s.blocks = []; for (const [z, xs] of [[10, [-3.3, 3.3]], [18.5, [0]], [27, [-3.3, 3.3]]]) for (const x of xs) { s.blocks.push([x, z]); s.add({ kind: 'block', p: [x, yAt(z) + 0.6, z], rx: -a, look: { w: 1.05, h: 1.35, l: 0.8 }, parts: [{ s: box(1.05, 1.35, 0.8), role: 'solid' }] }); }
   },
   // 10. 뿅망치 사이 빠져나가기
   hammers(s, o, R) {
-    const n = o.n || 4, gap = 6.0, W = 7.6, T = 3.0 - (o.k || 0) * 0.35, a0 = R(), r = 1.48, h = 2.5, len = 2.95; s.L = n * gap + 4; s.W = W; s.floor(0, 0, s.L / 2, W, s.L);
+    const n = o.n || 4, gap = 6.0, W = 7.6, T = 3.5 - (o.k || 0) * 0.35, a0 = R(), r = 1.48, h = 2.5, len = 2.95; s.L = n * gap + 4; s.W = W; s.floor(0, 0, s.L / 2, W, s.L);
     // 한 바퀴: 들고 있기 → 움찔(예고) → 내려치기 → 눌러 두기 → 천천히 들기
     const ang = (u) => { u *= T; const up = 1.45; if (u < 0.75) return up; if (u < 1.15) return up + 0.16 * Math.sin((u - 0.75) / 0.4 * Math.PI * 0.5); if (u < 1.29) { const k = (u - 1.15) / 0.14; return (up + 0.16) * (1 - k * k); } if (u < 1.75) return 0.035 * Math.exp(-(u - 1.29) * 9) * Math.abs(Math.sin((u - 1.29) * 26)); const k = Math.min(1, (u - 1.75) / Math.max(0.4, T - 1.95)); return up * ease(k); };
     for (let i = 0; i < n; i++) for (const e of [-1, 1]) { const z = 4.6 + i * gap, ph = a0 + i * 0.31 + (e > 0 ? 0.5 : 0), px = e * (len + 1.85); s.add({ kind: 'hammer', p: [px, h / 2, z], look: { e, r, h, len, i, z }, st: { ph, T }, parts: [{ s: cyl(r, h), p: [-e * len, 0, 0], role: 'hit', pow: 1.0, look: { head: 1 } }, { s: cap(0.17, len - r - 0.1), p: [-e * (len - r) / 2, 0, 0], q: qz(Math.PI / 2), role: 'hit', pow: 0.6 }], move: (t, q) => turnBy(q, Z, -e * ang(frac(t / T + ph))) }); }
@@ -123,7 +123,7 @@ export const SEG = {
   // 마지막: 상자 계단 꼭대기의 초인종을 먼저 누르기
   summit(s, o) {
     const n = o.n || 6, st = 0.84, d = 3.2, W = 9.6; s.L = 2 + n * d + 11; s.W = W; s.dy = n * st; s.floor(0, 0, 1, W, 2); for (let i = 0; i < n; i++) { const y = (i + 1) * st; s.floor(0, y, 2 + i * d + d / 2, W - i * 0.25, d + 0.02, { h: st + 0.9, kind: 'step', look: { i, n } }); }
-    const y = n * st, z = 2 + n * d; s.floor(0, y, z + 5.5, W + 1.4, 11, { h: 1.3, look: { pat: 'summit' } }); s.rise = (q) => clamp(Math.ceil((q - 2) / d), 0, n) * st; s.goal = z + 5.8; s.goalR = [0, y, z + 7.6, 1.9]; s.add({ kind: 'house', p: [0, y + 1.9, z + 9.6], look: { w: 7.2, h: 3.8, l: 2.2 }, parts: [{ s: box(7.2, 3.8, 2.2), role: 'solid' }] }); s.house = [0, y, z + 8.5];
+    const y = n * st, z = 2 + n * d; s.floor(0, y, z + 5.5, W + 1.4, 11, { h: 1.3, look: { pat: 'summit' } }); s.rise = (q) => clamp(Math.ceil((q - 2) / d), 0, n) * st; s.goal = z + 5.8; s.goalR = [0, y, z + 7.6, 1.9]; s.add({ kind: 'house', p: [0, y + 1.9, z + 9.6], look: { w: 7.2, h: 3.8, l: 2.2 }, parts: [{ s: box(7.2, 3.8, 2.2), role: 'solid' }] }); s.house = [0, y, z + 8.5]; s.stand = [0, y, z + 5.2]; s.podium = s.add({ kind: 'podium', p: [0, y + 0.45, z + 5.2], look: { r: 1.0, h: 0.9 }, st: { on: 0 }, parts: [{ s: cyl(1.0, 0.9), role: 'floor' }], step() {}, place(q, b) { if (!b.st.on) q.p.y -= 60; } });
     s.guide = (bot, L) => (L.z > z - 1 ? [bot.lane * 0.4, z + 8] : null);
   },
 };

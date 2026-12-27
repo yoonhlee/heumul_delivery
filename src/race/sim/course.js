@@ -31,6 +31,8 @@ class Seg {
 
 export class Course {
   constructor(spec, seed = 1) {
+    // 도착점이 정해진 코스는 한 번 헛돌려 보고 출발점을 거꾸로 구한다: 구간이 바뀌어 길이가 달라져도 결승선은 늘 같은 자리
+    if (spec.goalAt) { const d = new Course({ ...spec, goalAt: null, origin: [0, 0, 0] }, seed), g = spec.goalAt; spec = { ...spec, goalAt: null, origin: [g[0] - d.end.x, g[1] - d.end.y, g[2] - d.end.z] }; }
     this.spec = spec; this.seed = seed; this.R = mulberry32(seed * 7919 + 17); this.bodies = []; this.segs = []; this.cps = []; this.length = 0; this.low = 1e9; this.high = -1e9;
     const at = new Vector3(...spec.origin); let yaw = spec.yaw || 0;
     spec.segs.forEach((e, i) => {

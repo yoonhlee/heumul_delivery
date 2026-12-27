@@ -2,6 +2,7 @@
 import * as T from '../../../vendor/three.module.js';
 import { bodyGeometry } from '../../view/character.js';
 import { jellyMaterial, mk } from '../../view/materials.js';
+import { NEAR, nearOn } from './kit.js';
 import { meshSDF, smin, ell, cone } from '../../view/sdf.js';
 
 export const MAX = 26, TX = 36; // 한 사람당 텍셀 수
@@ -45,9 +46,12 @@ export class Crowd {
     this.data = new Float32Array(MAX * TX * 4); this.tex = new T.DataTexture(this.data, TX, MAX, T.RGBAFormat, T.FloatType); this.tex.magFilter = this.tex.minFilter = T.NearestFilter; this.tex.needsUpdate = true;
     this.geo = geometry(); this.ids = new Float32Array(MAX).map((_, i) => i); this.idA = new T.InstancedBufferAttribute(this.ids, 1); this.geo.setAttribute('aid', this.idA); this.geo.instanceCount = 0;
     const j = jellyMaterial('#ffffff', { face: true }); let F = j.fragmentShader; const cut = (a, b) => { if (!F.includes(a)) throw new Error('젤리 셰이더가 바뀌었어요: ' + a); F = F.replace(a, b); };
+    // 웃는 얼굴: ^ ^ 눈과 활짝 벌린 입 (uFace.y < 0)
+    cut('float d = mix(dot_, sq, step(0.5, uFace.y));', 'if (uFace.y < -0.5) sq = min(seg2(p, c + vec2(0.042, -0.018), c + vec2(0.002, 0.024)), seg2(p, c + vec2(-0.040, -0.018), c + vec2(0.002, 0.024))) - 0.0125; float d = mix(dot_, sq, step(0.5, abs(uFace.y)));'); cut('(1.0 - step(0.5, uFace.y)) * (1.0 - uFace.x)', '(1.0 - step(0.5, abs(uFace.y))) * (1.0 - uFace.x)'); cut('smoothstep(0.1, 0.4, uFace.z); return', 'smoothstep(0.1, 0.4, uFace.z); if (uFace.y < -0.5) { vec2 s = (q.xy - vec2(0.0, 1.168)) / vec2(0.050, 0.064); mk = (1.0 - smoothstep(1.0 - aa * 10.0, 1.0 + aa * 10.0, length(s))) * (1.0 - smoothstep(-aa, aa, q.y - 1.166)); } return');
     cut('uniform vec3 uCol; uniform float uHit, uYaw, uR, uPz, uJrOn; uniform vec4 uFace;', 'flat varying vec3 uCol, vCol2; flat varying vec4 uFace; flat varying float uYaw, uR, uHit, vPat, vNum; uniform float uPz, uJrOn; uniform sampler2D uNum;');
     cut('vec3 col = uCol,', PATTERN + 'vec3 col = base,'); cut('c = mix(c, vec3(1.6, 1.4, 1.2), uHit * 0.5);', VEST + 'c = mix(c, vec3(1.6, 1.4, 1.2), uHit * 0.5);');
-    this.mat = mk({ uniforms: { uBone: { value: this.tex }, uNum: { value: num }, uPz: j.uniforms.uPz, uJr: j.uniforms.uJr, uJrOn: j.uniforms.uJrOn }, defines: { FACE: 1 }, vertexShader: VERT, fragmentShader: F }); this.mat.name = 'crowd';
+    cut('void main(){', 'uniform float uNearOn; void main(){ ' + NEAR);
+    this.mat = mk({ uniforms: { uNearOn: nearOn, uBone: { value: this.tex }, uNum: { value: num }, uPz: j.uniforms.uPz, uJr: j.uniforms.uJr, uJrOn: j.uniforms.uJrOn }, defines: { FACE: 1 }, vertexShader: VERT, fragmentShader: F }); this.mat.name = 'crowd';
     this.mesh = new T.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.name = 'crowd';
     this.mesh.userData.depthMat = mk({ uniforms: { uBone: { value: this.tex } }, vertexShader: VERT, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', colorWrite: false, side: T.DoubleSide }); scene.add(this.mesh); j.dispose();
   }

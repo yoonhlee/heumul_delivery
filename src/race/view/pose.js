@@ -59,9 +59,9 @@ export class Pose {
       else { a.d.copy(h); a.b.copy(sh).addScaledVector(out, 0.17 + 0.10 * clamp(1 - L / 0.7, 0, 1)); a.b.y -= 0.03; _a.copy(_b).normalize(); a.c.copy(h).addScaledVector(_a, -0.22).addScaledVector(out, 0.10); a.c.x -= clamp(hvv.x - r.vel.x, -4, 4) * 0.018; a.c.y -= clamp(hvv.y - r.vel.y, -4, 4) * 0.018 - 0.0; a.c.z -= clamp(hvv.z - r.vel.z, -4, 4) * 0.018; const up = ty > 1.4; n.set(up ? 0 : s, 0, up ? -1 : -0.3).applyQuaternion(c[1].q); }
       _a.subVectors(a.d, a.c).normalize(); n.addScaledVector(_a, -n.dot(_a)); if (n.lengthSq() < 0.01) n.set(-_a.z, 0, _a.x); n.normalize(); a.th += (clamp(Math.pow(0.72 / Math.max(L, 0.3), 0.55), 0.66, 1.08) - a.th) * 0.4; a.cv = cv; }
     // 표정: 눈 깜빡임, > <, 놀람
-    const fc = this.face; this.blinkT -= dt; if (this.blinkT < 0) this.blinkT = 1.8 + ((this.t * 7.31) % 1) * 3.2; this.shock = Math.max(0, this.shock - dt); const S = down || flat || r.stun > 0.15 || (o.cheer || r.cheer ? Math.sin(this.t * 2.6 + this.idx) > -0.4 : false) || o.sad ? 1 : 0, G = this.shock > 0 || (air && r.vel.y < -7) || r.state === 'splash' ? 1 : r.diving ? 0.5 : (o.cheer || r.cheer) ? 0.55 : 0; fc[0] += ((this.blinkT < 0.13 ? 1 : 0) - fc[0]) * 0.6; fc[1] += (S - fc[1]) * 0.35; fc[2] += (G - fc[2]) * 0.35;
+    const fc = this.face; this.blinkT -= dt; if (this.blinkT < 0) this.blinkT = 1.8 + ((this.t * 7.31) % 1) * 3.2; this.shock = Math.max(0, this.shock - dt); const S = down || flat || r.stun > 0.15 || o.sad ? 1 : (o.cheer || r.cheer) ? -1 : 0, G = this.shock > 0 || (air && r.vel.y < -7) || r.state === 'splash' ? 1 : r.diving ? 0.5 : 0; fc[0] += ((this.blinkT < 0.13 ? 1 : 0) - fc[0]) * 0.6; fc[1] += (S - fc[1]) * 0.35; fc[2] += (G - fc[2]) * 0.35;
     if (fresh) { for (let i = 0; i < 7; i++) { pr[i].p.copy(c[i].p); pr[i].q.copy(c[i].q); pr[i].s.copy(c[i].s); } for (let i = 0; i < 2; i++) for (const q of ['a', 'b', 'c', 'd', 'n']) this.ap[i][q].copy(this.ac[i][q]); this.pyaw = this.yaw; this.pcargo.p.copy(cg.p); this.pcargo.q.copy(cg.q); this.pcargo.bx = cg.bx; this.pcargo.bz = cg.bz; }
-    this.gy = feetY; this.bx = px; this.bz = pz;
+    this.gy = flat && r.groundY !== undefined ? r.groundY : feetY; this.bx = px; this.bz = pz;
   }
   squash(v) { this.sqV -= v; }
   // 사이 프레임: al = 앞 틱과 지금 틱 사이

@@ -9,8 +9,8 @@ import { Parcel } from './parcel.js';
 import { Brain } from './brain.js';
 
 export const DT = 1 / 60;
-const S = 1, M = 2, RN = 4, PC = 8, BX = 16, ALL = S | M;
-export const GR = { static: groups(S, RN | PC | BX), mover: groups(M, RN | PC | BX), runner: groups(RN, ALL | RN | BX), ghost: groups(RN, ALL), parcel: groups(PC, ALL | PC), box: groups(BX, ALL | RN | BX), ground: groups(RN, ALL), wallray: groups(BX, S) };
+const S = 1, M = 2, RN = 4, PC = 8, BX = 16, HM = 32, FL = 64, ALL = S | M; // HM 망치 머리: 납작해진 사람(FL)은 그냥 지나간다
+export const GR = { static: groups(S, RN | PC | BX | FL), mover: groups(M, RN | PC | BX | FL), head: groups(HM, RN | PC | BX), runner: groups(RN, ALL | HM | RN | BX), flat: groups(FL, ALL), ghost: groups(RN, ALL), parcel: groups(PC, ALL | HM | PC), box: groups(BX, ALL | HM | RN | BX), ground: groups(RN, ALL), wallray: groups(BX, S) };
 const _n = { x: 0, y: 0, z: 0 }, _o = { x: 0, y: 0, z: 0 }, _p = pose(), _w = pose(), _loc = { x: 0, y: 0, z: 0, i: 0, s: 0 };
 
 export class Race {
@@ -32,7 +32,7 @@ export class Race {
 
   _body(b) {
     const { RP, world } = this; b.pose(0, b.cur); const c = b.cur, D = b.fixed ? RP.RigidBodyDesc.fixed() : RP.RigidBodyDesc.kinematicPositionBased(); b.body = world.createRigidBody(D.setTranslation(c.p.x, c.p.y, c.p.z).setRotation(c.q)); b.dead = false; if (!b.fixed) this.moving.push(b);
-    b.cols = b.parts.map((a) => { if (a.role === 'none') return null; const col = world.createCollider(collider(RP, a.s).setTranslation(a.p.x, a.p.y, a.p.z).setRotation(a.q).setFriction(a.role === 'floor' ? 0.8 : 0.3).setRestitution(0).setCollisionGroups(b.fixed ? GR.static : GR.mover), b.body); this.owner.set(col.handle, { b, a }); return col; });
+    b.cols = b.parts.map((a) => { if (a.role === 'none') return null; const col = world.createCollider(collider(RP, a.s).setTranslation(a.p.x, a.p.y, a.p.z).setRotation(a.q).setFriction(a.role === 'floor' ? 0.8 : 0.3).setRestitution(0).setCollisionGroups(b.fixed ? GR.static : a.look.head ? GR.head : GR.mover), b.body); this.owner.set(col.handle, { b, a }); return col; });
   }
   give(r) { let p = this.parcels.find((q) => q.state === 'off'); if (!p) this.parcels.push(p = new Parcel(this, this.parcels.length)); p.hp = 1; p.hold(r); p.fresh = this.t; return p; }
 
@@ -96,7 +96,12 @@ export class Race {
     if (this.done.length >= this.quota) this.setPhase('over');
   }
   // 통과한 사람은 결승선 뒤에서 자리를 잡고 구경한다
-  _cheer(r) { const g = this.course.goal, k = r.place - 1; let x, z; if (g.goalR) { x = 0; z = g.goalR[2] - 0.4; } else { const per = 6; x = ((k % per) - (per - 1) / 2) * 2.1 + (Math.floor(k / per) % 2 ? 0.9 : 0); z = g.goal + 11.6 - Math.floor(k / per) * 2.1; } const dx = x - r.L.x, dz = z - r.L.z, d = Math.hypot(dx, dz), I = r.input; r.cheer = true; I.act = false; if (d > 0.45 && !r.settled) { const w = Math.min(1, d * 0.7) / d, c = Math.cos(g.yaw), s = Math.sin(g.yaw); I.x = (c * dx + s * dz) * w; I.z = (-s * dx + c * dz) * w; I.jump = false; } else { r.settled = true; I.x = I.z = 0; const a = g.yaw + Math.PI; let e = a - r.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); r.yaw += e * 0.12; I.jump = Math.sin(this.t * 3.4 + r.idx * 1.7) > 0.86; } }
+  // 시상식: 우승자는 단상 위, 나머지는 뒤에 둘러선다
+  ceremony() {
+    const g = this.course.goal, w = this.done[0]; if (!g.stand || !w) return null; g.podium.st.on = 1; for (const p of this.parcels) if (p.state === 'loose') p.kill('end'); this.step([]); this.ev.length = 0; const L = this.runners.filter((r) => r !== w && !r.out).sort((a, b) => b.best - a.best), [x0, y0, z0] = g.stand; const seat = [[-1.75, 0.8], [1.75, 0.8], [-2.9, 0.1], [2.9, 0.1], [-3.95, -0.8], [3.95, -0.8]];
+    for (const r of [w, ...L]) { const k = L.indexOf(r); if (k >= seat.length) { r.out = true; r.body.setTranslation({ x: 0, y: -50 - k * 3, z: 0 }, true); r.body.setGravityScale(0, true); r.body.setLinvel({ x: 0, y: 0, z: 0 }, true); r.parcel?.kill('end'); r.parcel = null; continue; } const [x, y, z] = k < 0 ? [x0, y0 + 0.95, z0] : [x0 + seat[k][0], y0 + 0.05, z0 + seat[k][1]]; r.put(g.toWorld(x, y, z), g.yaw + Math.PI); r.body.setGravityScale(1, true); r.col.setCollisionGroups(GR.ghost); r.state = 'done'; r.stand = true; r.settled = true; r.cheer = true; if (k < 0) { if (!r.parcel) this.give(r); } else if (r.parcel) { r.parcel.kill('end'); r.parcel = null; } } this.ev.length = 0; return w;
+  }
+  _cheer(r) { if (r.stand) { const I = r.input, g = this.course.goal; I.x = I.z = 0; I.act = false; r.yaw = g.yaw + Math.PI; I.jump = r.place !== 1 && Math.sin(this.t * 3.1 + r.idx * 2.1) > 0.9; return; } const g = this.course.goal, k = r.place - 1; let x, z; if (g.goalR) { x = 0; z = g.goalR[2] - 0.4; } else { const per = 6; x = ((k % per) - (per - 1) / 2) * 2.1 + (Math.floor(k / per) % 2 ? 0.9 : 0); z = g.goal + 11.6 - Math.floor(k / per) * 2.1; } const dx = x - r.L.x, dz = z - r.L.z, d = Math.hypot(dx, dz), I = r.input; r.cheer = true; I.act = false; if (d > 0.45 && !r.settled) { const w = Math.min(1, d * 0.7) / d, c = Math.cos(g.yaw), s = Math.sin(g.yaw); I.x = (c * dx + s * dz) * w; I.z = (-s * dx + c * dz) * w; I.jump = false; } else { r.settled = true; I.x = I.z = 0; const a = g.yaw + Math.PI; let e = a - r.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); r.yaw += e * 0.12; I.jump = Math.sin(this.t * 3.4 + r.idx * 1.7) > 0.86; } }
   _back(r) { const s = this.course.segs[r.cp] || this.course.start, k = (r.idx * 7 + r.falls * 3) % 5 - 2; const p = s.cp ? s.toWorld(k * 1.1, 0, s.cp.z + (r.idx % 2 ? 0.6 : -0.6)) : s.toWorld(k * 2, 0, 8 + (r.idx % 3)); p.y += 2.6; r.body.setGravityScale(1, true); r.put(p, s.yaw + (s.turn || 0)); r.safe = 0.9; this.course.locate(r.pos, r.cp, r.L); this.give(r); this.emit({ t: 'back', p: r.idx, pos: p.clone() }); }
 
   // 굴러다니는 물건 줍기, 날아온 물건에 맞기, 결승선에 던져 넣기

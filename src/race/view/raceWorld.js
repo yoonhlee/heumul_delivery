@@ -12,7 +12,7 @@ import { Rig } from './rig.js';
 const V = (...a) => new T.Vector3(...a), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), _v = V(), _q = new T.Quaternion(), DAY = THEMES.hill;
 Object.assign(THEMES, {
   raceDay: { ...DAY, fogK: 0.0022, sunCol: [3.45, 2.95, 2.35], sky: { ...DAY.sky }, grade: { sat: 1.05, vig: 0.7, exp: 0.86, bloom: 0.12 } },
-  raceGold: { ...DAY, sun: [-0.80, 0.42, -0.42], sunCol: [4.3, 2.65, 1.35], up: [0.52, 0.58, 0.88], dn: [0.62, 0.44, 0.34], fog: [0.98, 0.80, 0.66], fogK: 0.0030, fogSun: [1.5, 1.02, 0.62], disc: [10, 7.0, 3.8], sky: { ...DAY.sky, zen: [0.13, 0.25, 0.54], mid: [0.46, 0.50, 0.68], hor: [1.02, 0.78, 0.58], warm: [1.5, 0.86, 0.42], glow: [1.35, 0.80, 0.42], cSun: [1.9, 1.25, 0.78], cLo: [0.50, 0.42, 0.50], cHi: [1.0, 0.78, 0.68] }, grade: { sat: 1.05, vig: 0.8, exp: 0.86, bloom: 0.15 } },
+  raceGold: { ...DAY, sun: [-0.80, 0.42, -0.42], sunCol: [4.3, 2.65, 1.35], up: [0.52, 0.58, 0.88], dn: [0.62, 0.44, 0.34], fog: [0.98, 0.80, 0.66], fogK: 0.0019, fogSun: [1.35, 0.92, 0.58], disc: [10, 7.0, 3.8], sky: { ...DAY.sky, zen: [0.13, 0.25, 0.54], mid: [0.46, 0.50, 0.68], hor: [1.02, 0.78, 0.58], warm: [1.5, 0.86, 0.42], glow: [1.35, 0.80, 0.42], cSun: [1.9, 1.25, 0.78], cLo: [0.50, 0.42, 0.50], cHi: [1.0, 0.78, 0.68] }, grade: { sat: 1.05, vig: 0.8, exp: 0.86, bloom: 0.15 } },
   raceDusk: { ...DAY, sun: [-0.74, 0.30, 0.42], sunCol: [2.3, 1.05, 0.72], up: [0.34, 0.36, 0.74], dn: [0.34, 0.24, 0.36], fog: [0.44, 0.36, 0.60], fogK: 0.0034, fogSun: [1.1, 0.52, 0.42], disc: [7, 3.4, 1.8], sky: { ...DAY.sky, zen: [0.045, 0.065, 0.24], mid: [0.20, 0.17, 0.42], hor: [0.86, 0.42, 0.40], warm: [1.5, 0.52, 0.30], glow: [1.3, 0.50, 0.32], cSun: [1.45, 0.62, 0.50], cLo: [0.16, 0.14, 0.32], cHi: [0.62, 0.38, 0.55] }, grade: { sat: 1.08, vig: 0.9, exp: 0.98, bloom: 0.20 } },
 });
 export const LAMP = { day: 0.12, gold: 0.45, dusk: 1 };
@@ -28,7 +28,7 @@ export class RaceWorld {
   // 새 판: 코스와 물건을 만들고 해를 옮긴다
   load(race, roster) {
     this.drop(); this.race = race; const sp = race.course.spec, st = this.stage, k = { day: 'raceDay', gold: 'raceGold', dusk: 'raceDusk' }[sp.sky]; this.cv = new CourseView(this.G, race.course, sp.pal, { lamp: LAMP[sp.sky] }); this.pv = new Parcels(this.G, st, race.combo); const th = applyTheme(k, st); if (this.sky !== k) { this.sky = k; st.bakeSky(th.sky); }
-    this.looks = roster.map((e) => { const c = new T.Color(e.look[0]), d = new T.Color(e.look[1]); return { c: c.toArray(), c2: d.toArray(), c3: d.toArray(), pat: e.look[2], no: e.no, gear: 0, hex: e.look[0] }; }); this.poses = race.runners.map((r, i) => new Pose(i)); this.hitT.fill(0);
+    this.looks = roster.map((e) => { const c = new T.Color(e.look[0]), d = new T.Color(e.look[1]); return { c: c.toArray(), c2: d.toArray(), c3: d.toArray(), pat: e.look[2], no: e.no, gear: 0, hex: e.look[0] }; }); this.poses = race.runners.map((r, i) => new Pose(i)); this.hitT.fill(0); st.grade.flash = 0;
     { // 정지 그림자: 코스와 마을이 한 장에
       const C = race.course, a = C.start.o, b = C.end, s = U.uSunDir.value, cx = (a.x + b.x) / 2, cz = (a.z + Math.max(b.z, -40)) / 2, len = Math.hypot(b.x - a.x, Math.max(b.z, -40) - a.z) / 2 + 26, sy = s.y, sh = Math.hypot(s.x, s.z), dx = (b.x - a.x), dz = (Math.max(b.z, -40) - a.z), dl = Math.hypot(dx, dz) || 1, along = Math.abs((dx * -s.z + dz * s.x) / sh) / dl, up = Math.sqrt(1 - along * along); st.bakeStaticShadow([...this.w.map.statics, this.cv.stat], [cx, 6, cz], [len * along + 24 * up + 14, (len * up + 24 * along) * sy + 22]); }
     this.rig.course = race.course; this.rig.snap = true; for (const r of race.runners) { this.poses[r.idx].tick(r, 1 / 60, { item: race.item }); } this.prev = race.moving; 
@@ -37,11 +37,18 @@ export class RaceWorld {
     this.time += dt; for (const r of race.runners) { const P = this.poses[r.idx]; P.tick(r, dt, this.opt(r)); if (this.hitT[r.idx] > 0) this.hitT[r.idx] -= dt * 5; if (r.slideK > 0.5 && r.grounded && r.state === 'run' && Math.random() < 0.55) this.spray(r); if (r.state === 'down' && r.stateT > 0.3 && r.grounded && Math.random() < 0.10) this.star(r); }
     this.fx.step(dt); for (const c of this.crowns) c.step(dt); for (const p of race.parcels) { let L = this.loose.get(p.id); if (p.state === 'loose') { if (!L) this.loose.set(p.id, L = { p: V(), q: new T.Quaternion(), pp: V(), pq: new T.Quaternion(), u: 0 }); if (L.on) { L.pp.copy(L.p); L.pq.copy(L.q); L.u = Math.min(1, L.u + dt * 6); } else { const by = p.last && this.poses[p.last.idx]?.cargo; L.on = true; L.u = 0; L.pp.copy(p.pos); L.pq.copy(by ? by.q : p.q); } L.p.copy(p.pos); L.q.copy(p.q); } else if (L) L.on = false; }
   }
-  opt(r) { const o = this._o ||= {}; o.item = this.race.item; o.dance = r.settled; o.cheer = !!r.cheer; o.sad = this.race.phase === 'over' && !r.place; o.wave = false; return o; }
+  ceremony(race) { this.loose.clear(); for (const r of race.runners) { if (r.out) continue; const P = this.poses[r.idx] = new Pose(r.idx); for (let i = 0; i < 30; i++) P.tick(r, 1 / 60, this.opt(r)); } }
+  opt(r) { const o = this._o ||= {}; o.item = this.race.item; o.dance = r.settled && (!r.stand || r.place !== 1); o.cheer = !!r.cheer; o.sad = this.race.phase === 'over' && !r.place; o.wave = false; return o; }
   spray(r) { const s = Math.random() < 0.5 ? 1 : -1, c = Math.cos(r.yaw), n = Math.sin(r.yaw); this.fx.add({ p: V(r.pos.x + c * s * 0.24, r.pos.y - 0.86, r.pos.z - n * s * 0.24), v: V(r.vel.x * 0.55 + c * s * (0.8 + Math.random()), r.vel.y * 0.5 + 1.4 + Math.random() * 1.6, r.vel.z * 0.55 - n * s * (0.8 + Math.random())), g: 11, drag: 0.5, life: 0.5, s0: 0.03 + Math.random() * 0.05, s1: 0.02, kind: 4, c: [0.9, 0.97, 1], a: 0.9 }); }
   star(r) { const a = Math.random() * 6.28; this.fx.add({ p: V(r.pos.x + Math.cos(a) * 0.3, r.pos.y + 0.55, r.pos.z + Math.sin(a) * 0.3), v: V(Math.cos(a) * 0.5, 0.8, Math.sin(a) * 0.5), drag: 1, life: 0.6, s0: 0.10, s1: 0.03, kind: 2, c: [1, 0.85, 0.3], w: 3 }); }
   tint(i, k = 1) { const c = this.looks[i].c; return [0.35 + c[0] * 0.65 * k, 0.35 + c[1] * 0.65 * k, 0.35 + c[2] * 0.65 * k]; }
   crown(p, k) { this.crowns[this.cn = (this.cn + 1) % 3].start(p, k); }
+  // 불꽃: 언덕 위로 솟아올라 터진다
+  firework(c, up, R) {
+    const x = c.x, z = c.z, T0 = 0.9 + Math.random() * 0.3, hue = Math.random(), C = new T.Color().setHSL(hue, 0.95, 0.60), D = new T.Color().setHSL((hue + 0.12) % 1, 1, 0.72); for (let i = 0; i < 16; i++) this.fx.later(i * T0 / 16, { p: V(x + Math.sin(i * 0.8) * 0.15, c.y + up * (1 - Math.pow(1 - i / 16, 2)), z), v: V(0, -1.5, 0), drag: 1, life: 0.55, s0: 0.42, s1: 0.08, kind: 2, c: [1, 0.8, 0.5] });
+    const N = 64, ring = Math.random() < 0.35; for (let i = 0; i < N; i++) { const y = ring ? 0.1 : 1 - 2 * (i + 0.5) / N, a = i * 2.39996, r = Math.sqrt(1 - y * y), q = i % 3 ? C : D, s = R * (ring ? 1 : 0.86 + 0.14 * Math.random()); this.fx.later(T0 + Math.random() * 0.03, { p: V(x, c.y + up, z), v: V(Math.cos(a) * r * s, y * s, Math.sin(a) * r * s), g: 2.4, drag: 1.25, life: 1.5 + Math.random() * 0.6, s0: 0.95, s1: 0.18, kind: 2, c: [q.r * 1.5, q.g * 1.5, q.b * 1.5], w: 2 }); }
+    this.fx.later(T0, { p: V(x, c.y + up, z), drag: 1, life: 0.28, s0: 7, s1: 9, kind: 2, c: [C.r * 1.4, C.g * 1.4, C.b * 1.4] }); return T0;
+  }
   far(p) { return !p || p.distanceToSquared(this.stage.cam.position) > 2600; }
   event(e) {
     const P = this.poses[e.p], fx = this.fx, me = this.rig.who === e.p, far = this.far(e.pos);
