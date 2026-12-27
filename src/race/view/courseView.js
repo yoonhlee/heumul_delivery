@@ -1,11 +1,11 @@
 // 코스의 겉모습. 시뮬레이션이 만든 몸통마다 어울리는 모양을 입히고, 물 위에 떠 있을 부력 기둥·아치·깃발을 세운다.
 import { SeaFeet } from './seaFeet.js';
 import * as T from '../../../vendor/three.module.js';
-import { Kit, Bodies, kitMaterial, M } from './kit.js';
+import { Kit, Bodies, kitMaterial, M, nearOn, meAt } from './kit.js';
 import { rot } from '../sim/shapes.js';
 import { mulberry32 } from '../../sim/rng.js';
 
-const V = (...a) => new T.Vector3(...a), TAU = Math.PI * 2, _o = { x: 0, y: 0, z: 0 };
+const V = (...a) => new T.Vector3(...a), TAU = Math.PI * 2, _o = { x: 0, y: 0, z: 0 }, _q = new T.Quaternion(), _v = new T.Vector3();
 export const PAL = [
   { deck: '#f3e8d2', stripe: '#ff9a3f', side: '#ff7434', side2: '#ffb12e', rail: ['#2472dc', '#f4f0e6'], acc: '#ffc928', hit: ['#f23a36', '#f7f1e6'], post: '#2472dc', pad: ['#fff1cf', '#ffb52b'], belt: ['#39414e', '#ffcf3d'], disc: ['#ffd55a', '#ff8d3a'], water: ['#28a9e6', '#54c4f2'] },
   { deck: '#fbe3d6', stripe: '#ff7c9c', side: '#ee4f7c', side2: '#ff8a5c', rail: ['#0f9a94', '#fff1e2'], acc: '#ffd05a', hit: ['#6d3fe0', '#fff1e2'], post: '#0f9a94', pad: ['#fff0dd', '#ff86a4'], belt: ['#3a3550', '#ffd05a'], disc: ['#ffe0a3', '#ff7f8f'], water: ['#1fb3b0', '#4fd3cb'] },
@@ -136,8 +136,14 @@ export class CourseView {
   _boxes() { const k = this.d, w = (3 - 0.5) / 3; for (let i = 0; i < NB - 1; i++) { k.id = this.bx0 + i; k.push(); k.M.identity(); this._box1(k, w - 0.02, 0.742, 0.86, i * 37 + 11); k.pop(); } }
 
   // 한 프레임: 앞 틱과 지금 틱 사이
-  update(race, al, dt) {
-    const B = this.bodies, d = B.d; this.uT.value = race.t - (1 - al) / 60; for (const b of this.mv) { const p = b.prev.p, c = b.cur.p, q = b.prev.q, r = b.cur.q, o = b.vid * 12; let s = 1; if (q.x * r.x + q.y * r.y + q.z * r.z + q.w * r.w < 0) s = -1; const jump = Math.abs(p.x - c.x) + Math.abs(p.y - c.y) + Math.abs(p.z - c.z) > 1.6, k = b.fixed || jump ? 1 : al; d[o] = p.x + (c.x - p.x) * k; d[o + 1] = p.y + (c.y - p.y) * k; d[o + 2] = p.z + (c.z - p.z) * k; d[o + 3] = b.dead ? 0 : 1; const x = q.x + (r.x * s - q.x) * k, y = q.y + (r.y * s - q.y) * k, z = q.z + (r.z * s - q.z) * k, w = q.w + (r.w * s - q.w) * k, l = 1 / Math.hypot(x, y, z, w); d[o + 4] = x * l; d[o + 5] = y * l; d[o + 6] = z * l; d[o + 7] = w * l;
+  // 덩치 큰 장애물이 카메라나 내 앞을 가리면 한 덩어리로 고르게 비친다. 0 = 그대로, 0.75 = 많이 비침
+  _veil(b, d, o, cam, dt) {
+    const hm = b.kind === 'hammer', st = b.kind === 'stamp', R = hm ? 1.9 : st ? 1.35 : b.kind === 'orange' ? b.look.r : 1.2, lx = hm ? -b.look.e * b.look.len : 0, ly = st ? -b.look.len : 0; _q.set(d[o + 4], d[o + 5], d[o + 6], d[o + 7]); _v.set(lx, ly, 0).applyQuaternion(_q); const c = cam.position, m = meAt.value, X = d[o] + _v.x - c.x, Y = d[o + 1] + _v.y - c.y, Z = d[o + 2] + _v.z - c.z, L = Math.hypot(X, Y, Z), ss = (a, e, x) => { const k = Math.max(0, Math.min(1, (x - a) / (e - a))); return k * k * (3 - 2 * k); };
+    let k = nearOn.value ? ss(R + 0.7, R + 2.4, L) : 1; if (nearOn.value && m.w > 0) { const ax = m.x - c.x, ay = m.y - c.y, az = m.z - c.z, nl = Math.hypot(ax, ay, az) || 1, nt = (X * ax + Y * ay + Z * az) / nl, nr = Math.sqrt(Math.max(0, L * L - nt * nt)); k = Math.min(k, 1 - 0.75 * m.w * (1 - Math.max(ss(R * 0.8, R * 1.2, nr), ss(nl + 0.3, nl + 1.4, nt)))); } const w = 1 - k, p = b._vl || 0; b._vl = p + (w - p) * Math.min(1, dt * 9); d[o + 11] = b._vl < 0.02 ? 0 : b._vl;
+  }
+  update(race, al, dt, cam) {
+    const B = this.bodies, d = B.d; this.uT.value = race.t - (1 - al) / 60; for (const b of this.mv) { const p = b.prev.p, c = b.cur.p, q = b.prev.q, r = b.cur.q, o = b.vid * 12; let s = 1; if (q.x * r.x + q.y * r.y + q.z * r.z + q.w * r.w < 0) s = -1; const jump = Math.abs(p.x - c.x) + Math.abs(p.y - c.y) + Math.abs(p.z - c.z) > 1.6, k = b.fixed || jump ? 1 : al; d[o] = p.x + (c.x - p.x) * k; d[o + 1] = p.y + (c.y - p.y) * k; d[o + 2] = p.z + (c.z - p.z) * k; d[o + 3] = b.dead ? 0 : b.kind === 'hammer' || b.kind === 'stamp' || b.kind === 'orange' ? 2 : 1; /* 2 = 카메라 앞에서 비칠 때 속을 보이지 않는 덩어리 */ const x = q.x + (r.x * s - q.x) * k, y = q.y + (r.y * s - q.y) * k, z = q.z + (r.z * s - q.z) * k, w = q.w + (r.w * s - q.w) * k, l = 1 / Math.hypot(x, y, z, w); d[o + 4] = x * l; d[o + 5] = y * l; d[o + 6] = z * l; d[o + 7] = w * l;
+      if (d[o + 3] === 2 && cam) this._veil(b, d, o, cam, dt);
       if (b.kind === 'hammer') { const u = race.course.segs[b.seg].hamAt(race.t, b); const hit = u > 1.27 && u < 1.72 ? Math.exp(-(u - 1.27) * 7) * 0.30 * (0.6 + 0.4 * Math.cos((u - 1.27) * 40)) : 0; d[o + 9] = Math.max(0, hit); } else if (b.kind === 'tile') d[o + 10] = b.st.t >= 0 && b.st.t < 0.9 ? Math.min(1, b.st.t / 0.3) : 0; else if (b.kind === 'stack' && b.st.fake) d[o + 8] = b.dead ? 0 : (Math.sin(race.t * 2.3 + b.id * 1.7) * 0.5 + Math.sin(race.t * 5.1 + b.id) * 0.25) * 0.045; }
     const L = race.boxes; for (let i = 0; i < NB - 1; i++) { const o = (this.bx0 + i) * 12, x = L[i]; if (!x) { d[o + 3] = 0; d[o + 1] = -50; continue; } const a = x.prev, b = x.cur, sh = x.t > 6.2 ? Math.max(0, 1 - (x.t - 6.2) / 0.7) : 1; d[o] = a.p.x + (b.p.x - a.p.x) * al; d[o + 1] = a.p.y + (b.p.y - a.p.y) * al - (1 - sh) * 0.8; d[o + 2] = a.p.z + (b.p.z - a.p.z) * al; d[o + 3] = sh > 0.02 ? 1 : 0; let s = 1; if (a.q.x * b.q.x + a.q.y * b.q.y + a.q.z * b.q.z + a.q.w * b.q.w < 0) s = -1; const X = a.q.x + (b.q.x * s - a.q.x) * al, Y = a.q.y + (b.q.y * s - a.q.y) * al, Z = a.q.z + (b.q.z * s - a.q.z) * al, w = a.q.w + (b.q.w * s - a.q.w) * al, l = 1 / Math.hypot(X, Y, Z, w); d[o + 4] = X * l; d[o + 5] = Y * l; d[o + 6] = Z * l; d[o + 7] = w * l; }
     { const o = (this.bx0 + NB - 1) * 12; d[o] = d[o + 1] = d[o + 2] = 0; d[o + 3] = 1; d[o + 4] = d[o + 5] = d[o + 6] = 0; d[o + 7] = 1; } B.tex.needsUpdate = true; void dt; void rot;

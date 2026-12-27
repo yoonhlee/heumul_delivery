@@ -82,7 +82,7 @@ export class RaceWorld {
 
   // al: 앞 틱과 지금 틱 사이, who: 카메라가 따라가는 사람
   render(al, rdt, water) {
-    const race = this.race, st = this.stage, cam = st.cam; U.uTime.value = water; this.rig.update(rdt, race, this.poses, al, st.w / st.h); this.cv.update(race, al, rdt); const eye = cam.position, ids = []; cam.updateMatrixWorld(); const near = this._near ||= []; near.length = 0; const F = this.rig.focus;
+    const race = this.race, st = this.stage, cam = st.cam; U.uTime.value = water; this.rig.update(rdt, race, this.poses, al, st.w / st.h); this.cv.update(race, al, rdt, cam); const eye = cam.position, ids = []; cam.updateMatrixWorld(); const near = this._near ||= []; near.length = 0; const F = this.rig.focus;
     for (const r of race.runners) { if (r.state === 'splash' || r.out) continue; const P = this.poses[r.idx], b = P.cur[1].p, d = b.distanceToSquared(eye); if (d > 32000) continue; P.render(al, this.crowd, r.idx, this.looks[r.idx], Math.max(0, this.hitT[r.idx])); ids.push(r.idx); near.push([b.distanceToSquared(F), r.idx]); }
     this.crowd.show(ids); const pv = this.pv; pv.begin(); for (const r of race.runners) if (r.parcel && ids.includes(r.idx)) { const c = this.poses[r.idx].cargoAt(al, this.cg), t = r.parcel.t; pv.put(c.p, c.q, { bx: c.bx, bz: c.bz, crack: r.parcel.hp < 1 ? 0.3 + 0.6 * (1 - r.parcel.hp) : 0, id: r.idx, s: t < 0.18 ? 0.6 + 0.4 * t / 0.18 : 1 }); }
     for (const p of race.parcels) if (p.state === 'loose') { const L = this.loose.get(p.id); if (L?.on) pv.put(_v.copy(L.pp).lerp(L.p, al), _q.copy(L.pq).slerp(L.q, al), { loose: L.u, crack: p.hp < 1 ? 0.3 + 0.6 * (1 - p.hp) : 0, id: p.id }); }

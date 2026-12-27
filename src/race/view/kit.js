@@ -63,18 +63,18 @@ export class Bodies {
 }
 
 const VERT = /* glsl */`
-attribute vec3 lp, ca, cb; attribute vec4 mp; varying vec3 vP, vN, vL, vA, vB, vT; flat varying vec4 vM; varying vec2 vF;
+attribute vec3 lp, ca, cb; attribute vec4 mp; varying vec3 vP, vN, vL, vA, vB, vT; flat varying vec4 vM; flat varying float vHit; varying vec2 vF;
 #ifdef DYN
 attribute float bid; uniform highp sampler2D uBody; vec3 rq(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 #endif
 uniform float uTime;
 vec3 danceC(float h, float sd){ float t = uTime * 3.4 + sd, k = h * h * 0.036 / (1.0 + h * 0.03); vec2 o = vec2(sin(t - h * 0.75) * k + sin(t * 1.7 - h * 1.5) * k * 0.55, cos(t * 0.8 - h * 0.6) * k * 0.75); return vec3(o.x, h * (1.0 - 0.05 * (0.5 + 0.5 * sin(t * 2.0 - h))) - dot(o, o) * 0.17 / max(h, 0.6), o.y); }
-void main(){ vec3 p = position, n = normal; vF = vec2(0.0);
+void main(){ vec3 p = position, n = normal; vF = vec2(0.0); vHit = 0.0;
 #ifdef DYN
   int b = int(bid + 0.5); vec4 a = texelFetch(uBody, ivec2(0, b), 0), q = texelFetch(uBody, ivec2(1, b), 0), k = texelFetch(uBody, ivec2(2, b), 0); vF = k.zw;
   if (k.x != 0.0 && p.y > -1.4) p.x += k.x * (p.y + 1.5) * (p.y + 1.5) * 0.11; // 빈 상자벽은 바람에 살랑인다
   if (k.y != 0.0) { float s = 1.0 - k.y; p.y *= s; n = normalize(n / vec3(1.0, s, 1.0)); } // 뿅망치 주름통이 눌린다
-  p = rq(q, p) * step(0.5, a.w) + a.xyz; n = rq(q, n);
+  p = rq(q, p) * step(0.5, a.w) + a.xyz; n = rq(q, n); vHit = step(1.5, a.w);
 #endif
   if (mp.x > 2.5 && mp.x < 3.5 && mp.y > 1.5 && mp.y < 2.5) { float t = uTime * 3.1 + p.x * 0.9 + p.z * 0.7, w = mp.w * lp.y; p.z += sin(t) * 0.10 * w; p.x += cos(t * 0.8) * 0.07 * w; n = normalize(n + vec3(cos(t), 0.0, sin(t)) * 0.3 * w); } // 펄럭이는 깃발
   if (mp.x < 0.5 && mp.y > 8.5 && mp.y < 9.5) { // 춤추는 풍선 인형: 바람이 아래에서 위로 훑고 지나간다. 몸통을 따라 휜 자리의 방향으로 살을 돌려 붙인다
@@ -90,16 +90,16 @@ export const nearOn = { value: 1 }, meAt = { value: new T.Vector4() }; // meAt: 
 const NEAR_K = /* glsl */`float nearK(vec3 w, float a, float b, float slack){ vec3 nq = w - cameraPosition; float k = clamp((length(nq) - a) / b, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k); if (uMe.w > 0.0) { vec3 na = uMe.xyz - cameraPosition; float nl = length(na), nt = dot(nq, na / nl), nr = length(nq - na / nl * nt); k = min(k, mix(1.0, mix(0.25, 1.0, max(smoothstep(0.75 + slack, 1.35 + slack, nr), smoothstep(nl - 1.7, nl - 0.95, nt))), uMe.w)); } return k; }`;
 export const nearVert = 'uniform float uNearOn; uniform vec4 uMe; flat varying float vNk;\n' + NEAR_K;
 export const nearify = (F, me) => { const i = F.lastIndexOf('}'), obj = me === 'obj'; return (F.slice(0, i) + ' gl_FragColor.a *= gNear; }').replace('void main(){', `uniform float uNearOn; uniform vec4 uMe; float gNear = 1.0; ${obj ? 'flat varying float vNk;' : NEAR_K}
-void main(){ if (uNearOn > 0.5) { float nk = ${obj ? 'vNk' : 'nearK(vP, 3.3, 1.5, 0.0)'};
-  if (nk < 0.999) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (uMsN > 1.5) { gNear = floor(clamp(nk + (ig - 0.5) / uMsN * ${obj ? '0.0' : '0.5'}, 0.0, 1.0) * uMsN + 0.5) / uMsN; if (gNear < 0.5 / uMsN) discard; } else if (nk < ig * 0.985 + 0.01) discard; } }`); };
+void main(){ if (uNearOn > 0.5) { float nk = ${obj ? 'vNk' : 'vHit > 0.5 ? 1.0 - vF.y : nearK(vP, 3.3, 1.5, 0.0)'};
+  if (nk < 0.999) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (uMsN > 1.5) { gNear = floor(clamp(nk + (ig - 0.5) / uMsN * ${obj ? '0.0' : '(vHit > 0.5 ? 0.0 : 0.5)'}, 0.0, 1.0) * uMsN + 0.5) / uMsN; if (gNear < 0.5 / uMsN) discard; } else if (nk < ig * 0.985 + 0.01) discard; } }`); };
 const FRAG = COMMON + AMB + /* glsl */`
-varying vec3 vP, vN, vL, vA, vB, vT; flat varying vec4 vM; varying vec2 vF; uniform sampler2D uAtlas; uniform float uT, uLamp;
+varying vec3 vP, vN, vL, vA, vB, vT; flat varying vec4 vM; flat varying float vHit; varying vec2 vF; uniform sampler2D uAtlas; uniform float uT, uLamp;
 float bx(float x, float a, float b){ float w = fwidth(x) * 0.7 + 1e-4; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 float st(float e, float x){ float w = fwidth(x) * 0.7 + 1e-4; return smoothstep(e - w, e + w, x); }
 float chk(vec2 q){ vec2 w = fwidth(q) + 1e-4, t = abs(fract(q * 0.5) - 0.5), s = clamp((t - 0.25) / w * 2.0 + 0.5, 0.0, 1.0); return s.x * (1.0 - s.y) + s.y * (1.0 - s.x); }
 float rrect(vec2 p, vec2 h, float r){ vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 float chev(vec2 q, float gap, float wd){ float z = q.y + abs(q.x) * 0.62, w = fwidth(z) + 1e-4, f = abs(fract(z / gap) - 0.5) * gap; return 1.0 - smoothstep(wd - w * 0.7, wd + w * 0.7, f); }
-void main(){ if (uMirPass > 0.5 && vP.y < 0.0) discard;
+void main(){ if (uMirPass > 0.5 && vP.y < 0.0) discard; if (vHit > 0.5 && !gl_FrontFacing && length(vP - cameraPosition) < 11.0) discard;
   vec3 N = normalize(vN), V = normalize(uEye - vP); if (!gl_FrontFacing) N = -N; float dist = length(uEye - vP), near = 1.0 - smoothstep(9.0, 34.0, dist), alpha = 1.0; int m = int(vM.x + 0.5), pt = int(vM.y + 0.5); vec3 alb = vA, em = vec3(0.0); float rough = 0.32, f0 = 0.045, tr = 0.0, wr = 0.25, ao = 1.0; vec3 Ng = N;
   if (m == 0) { // 비닐 튜브: 이음매마다 잘록, 주름, 땜질한 띠
     float sg = max(vM.w, 0.4), z = vL.z / sg, c = floor(z), f = fract(z), d = min(f, 1.0 - f) * sg; if (pt == 1) alb = mod(c + vM.z, 2.0) < 0.5 ? vA : vB; else if (pt == 4) alb = mix(vA, vB, bx(fract(vL.x / vM.z), 0.0, 0.5)); else if (pt == 2) { float w = fwidth(vL.z) + 1e-4; alb = mix(vA, vB, bx(fract(vL.z / 1.3 + vL.x * 0.35), 0.0, 0.5)); }

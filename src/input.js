@@ -19,8 +19,8 @@ export class Input {
       out.push(o); }
     return out;
   }
-  padHit() { let r = false; const g = this.pads(); this._pb ||= {}; for (const p of g) { const b = p.buttons[0]?.pressed || p.buttons[9]?.pressed; if (b && !this._pb[p.index]) r = true; this._pb[p.index] = b; const x = p.buttons[3]?.pressed; if (x && !this._px) this.padAlt = true; this._px = x; const y = p.buttons[1]?.pressed; if (y && !this._py) this.padB = true; this._py = y; } return r; }
+  padHit() { let r = false; const g = this.pads(); this._pb ||= {}; for (const p of g) { const b = p.buttons[0]?.pressed || p.buttons[9]?.pressed; if (b && !this._pb[p.index]) r = true; this._pb[p.index] = b; const x = p.buttons[3]?.pressed; if (x && !this._px) this.padAlt = true; this._px = x; const y = p.buttons[1]?.pressed; if (y && !this._py) this.padB = true; this._py = y; const z = p.buttons[9]?.pressed; if (z && !this._ps) this.padS = true; this._ps = z; } return r; }
   // 첫 화면에서 패드로 고르기: 방향은 누르고 있으면 되풀이된다
   padNav(dt) { const p = this.pads()[0]; if (!p) return null; const b = (k) => p.buttons[k]?.pressed, ax = p.axes[0] || 0, ay = p.axes[1] || 0, x = (b(15) || ax > 0.55 ? 1 : 0) - (b(14) || ax < -0.55 ? 1 : 0), y = (b(13) || ay > 0.55 ? 1 : 0) - (b(12) || ay < -0.55 ? 1 : 0), k = `${x},${y}`, ok = b(0) || b(9); if (ok && !this._no) { this._no = true; this.last = 'pad'; return 'ok'; } this._no = ok; if (!x && !y) { this._nk = ''; return null; } if (k !== this._nk) { this._nk = k; this._nt = 0.42; return x ? [x, 0] : [0, y]; } this._nt -= dt; if (this._nt < 0) { this._nt = 0.16; return x ? [x, 0] : [0, y]; } return null; }
-  end() { this.pressed.clear(); this.padAlt = this.padB = false; }
+  end() { this.pressed.clear(); this.padAlt = this.padB = this.padS = false; }
 }
