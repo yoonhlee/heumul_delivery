@@ -68,6 +68,7 @@ attribute vec3 lp, ca, cb; attribute vec4 mp; varying vec3 vP, vN, vL, vA, vB, v
 attribute float bid; uniform highp sampler2D uBody; vec3 rq(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 #endif
 uniform float uTime;
+vec3 danceC(float h, float sd){ float t = uTime * 3.4 + sd, k = h * h * 0.036 / (1.0 + h * 0.03); vec2 o = vec2(sin(t - h * 0.75) * k + sin(t * 1.7 - h * 1.5) * k * 0.55, cos(t * 0.8 - h * 0.6) * k * 0.75); return vec3(o.x, h * (1.0 - 0.05 * (0.5 + 0.5 * sin(t * 2.0 - h))) - dot(o, o) * 0.17 / max(h, 0.6), o.y); }
 void main(){ vec3 p = position, n = normal; vF = vec2(0.0);
 #ifdef DYN
   int b = int(bid + 0.5); vec4 a = texelFetch(uBody, ivec2(0, b), 0), q = texelFetch(uBody, ivec2(1, b), 0), k = texelFetch(uBody, ivec2(2, b), 0); vF = k.zw;
@@ -76,8 +77,11 @@ void main(){ vec3 p = position, n = normal; vF = vec2(0.0);
   p = rq(q, p) * step(0.5, a.w) + a.xyz; n = rq(q, n);
 #endif
   if (mp.x > 2.5 && mp.x < 3.5 && mp.y > 1.5 && mp.y < 2.5) { float t = uTime * 3.1 + p.x * 0.9 + p.z * 0.7, w = mp.w * lp.y; p.z += sin(t) * 0.10 * w; p.x += cos(t * 0.8) * 0.07 * w; n = normalize(n + vec3(cos(t), 0.0, sin(t)) * 0.3 * w); } // 펄럭이는 깃발
-  if (mp.x < 0.5 && mp.y > 8.5 && mp.y < 9.5) { // 춤추는 풍선 인형: 바람이 아래에서 위로 훑고 지나간다
-    float h = max(lp.y, 0.0), t = uTime * 3.4 + mp.z * 5.0, k = h * h * 0.034; vec2 o = vec2(sin(t - h * 0.75) * k + sin(t * 1.7 - h * 1.3) * k * 0.5, cos(t * 0.8 - h * 0.6) * k * 0.7); p.xz += o; p.y -= dot(o, o) * 0.16 / max(h, 0.6) + h * 0.05 * (0.5 + 0.5 * sin(t * 2.0 - h)); n = normalize(n - vec3(0.0, dot(n.xz, o) * 0.4, 0.0)); }
+  if (mp.x < 0.5 && mp.y > 8.5 && mp.y < 9.5) { // 춤추는 풍선 인형: 바람이 아래에서 위로 훑고 지나간다. 몸통을 따라 휜 자리의 방향으로 살을 돌려 붙인다
+    float h = lp.y, by = mp.w - 100.0, sd = floor(mp.z) * 5.0; vec3 off = vec3(lp.x, p.y - by - h, lp.z); vec2 ax = p.xz - lp.xz; float fl = max(0.0, length(vec2(length(lp.xz), max(0.0, off.y))) - (h > 4.6 ? 0.06 : 0.36));
+    vec3 A = danceC(h - 0.04, sd), B = danceC(h + 0.04, sd), Tn = normalize(B - A); if (h > 4.6) Tn = normalize(danceC(4.6, sd) - danceC(4.4, sd));
+    float t = uTime * 7.4 + sd, sg = fract(mp.z) > 0.4 ? 1.0 : -1.0; off.y += sin(t - fl * 2.6 + sg * 1.1) * fl * fl * 0.30 + sin(t * 1.63 - fl * 4.0) * fl * 0.10; off += cross(vec3(0.0, 1.0, 0.0), off) * sin(t * 0.8 - fl * 3.0 + sg) * 0.20 * min(fl, 1.0);
+    vec3 v = vec3(Tn.z, 0.0, -Tn.x); float c = Tn.y, kk = 1.0 / (1.0 + c); off = off * c + cross(v, off) + v * dot(v, off) * kk; n = n * c + cross(v, n) + v * dot(v, n) * kk; vec3 C = danceC(h, sd); p = vec3(ax.x, by, ax.y) + C + off; }
   vP = p; vN = n; vL = lp; vA = ca; vB = cb; vM = mp; vT = normal; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
 
 // 카메라 코앞의 것은 점점이 사라져서 앞이 늘 보인다
