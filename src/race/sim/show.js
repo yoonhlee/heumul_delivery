@@ -21,7 +21,7 @@ export class Show {
   get cur() { return this.rounds[this.round]; }
   alive() { return this.roster.filter((r) => !r.out); }
   next() { // 다음 판에 필요한 것
-    this.round++; const r = this.cur, L = this.alive(), final = this.round === this.rounds.length - 1; this.course = new Course(COURSES[r.id], (this.seed + this.round * 7919) >>> 0); return { course: this.course, combo: this.combos[this.round], quota: Math.min(r.q, L.length), final, seed: (this.seed * 3 + this.round * 101 + 1) >>> 0, runners: L.map((e) => ({ name: e.name, human: e.human, skill: (e.skill ?? 0.8) * [0.7, 0.62, 0.6][Math.min(2, this.round + 3 - this.rounds.length)], spite: e.spite, id: e.id })) };
+    this.round++; const r = this.cur, L = this.alive(), final = this.round === this.rounds.length - 1; this.course = new Course(COURSES[r.id], (this.seed + this.round * 7919) >>> 0); return { course: this.course, combo: this.combos[this.round], quota: Math.min(r.q, L.length), final, seed: (this.seed * 3 + this.round * 101 + 1) >>> 0, runners: L.map((e) => ({ name: e.name, human: e.human, skill: (e.skill ?? 0.8) * [0.62, 0.6, 0.6][Math.min(2, this.round + 3 - this.rounds.length)], spite: e.spite, id: e.id })) };
   }
   end(race) { const res = race.runners.map((r) => ({ id: r.info.id, place: r.place, time: r.time, s: r.L.s })).sort((a, b) => (a.place || 99) - (b.place || 99) || b.s - a.s); res.forEach((q, i) => { q.rank = i + 1; const e = this.roster[q.id]; e.places.push(q.rank); if (!q.place) { e.out = true; e.outAt = this.round; e.rank = q.rank; } else if (this.round === this.rounds.length - 1) e.rank = 1; }); return res; }
 }

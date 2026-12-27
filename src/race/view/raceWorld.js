@@ -68,7 +68,7 @@ export class RaceWorld {
       case 'crash': if (!far) { fx.dust(e.pos, 16, 1.9, [0.86, 0.72, 0.52]); for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28; fx.add({ p: V(e.pos.x, e.pos.y + Math.random() * 1.6, e.pos.z), v: V(Math.cos(a) * 3, 2 + Math.random() * 3, Math.sin(a) * 3), g: 6, drag: 1.2, life: 1.4, s0: 0.07, s1: 0.06, kind: 3, c: [0.78, 0.58, 0.36], w: 9 }); } } if (me) this.rig.shake(0.3); break;
       case 'splash': if (e.pos.distanceToSquared(this.stage.cam.position) < 9000) { fx.splash(e.pos, 0.6); this.crown(e.pos, 0.6); } if (me) this.rig.shake(0.3); break;
       case 'dip': if (!far) fx.splash(e.pos, e.k * 0.5); break;
-      case 'back': if (!far) fx.spark(e.pos, 14, [0.7, 0.9, 1]); break;
+      case 'back': if (e.p === this.rig.who && this.rig.mode === 'race') this.rig.snap = true; if (!far) fx.spark(e.pos, 14, [0.7, 0.9, 1]); break;
       case 'dispense': if (!far) fx.spark(_v.set(e.pos.x, e.pos.y + 1, e.pos.z), 10, [1, 0.9, 0.5]); P.squash(-2); break;
       case 'steal': if (!far) fx.spark(_v.set(e.pos.x, e.pos.y + 1, e.pos.z), 12, [1, 0.6, 0.8]); this.poses[e.from].shock = 0.8; P.squash(-2); break;
       case 'finish': fx.confetti(V(e.pos.x, e.pos.y + 1.2, e.pos.z), e.pos.y - 0.9); break;
@@ -83,7 +83,7 @@ export class RaceWorld {
   // al: 앞 틱과 지금 틱 사이, who: 카메라가 따라가는 사람
   render(al, rdt, water) {
     const race = this.race, st = this.stage, cam = st.cam; U.uTime.value = water; this.rig.update(rdt, race, this.poses, al, st.w / st.h); this.cv.update(race, al, rdt, cam); const eye = cam.position, ids = []; cam.updateMatrixWorld(); const near = this._near ||= []; near.length = 0; const F = this.rig.focus;
-    for (const r of race.runners) { if (r.state === 'splash' || r.out) continue; const P = this.poses[r.idx], b = P.cur[1].p, d = b.distanceToSquared(eye); if (d > 32000) continue; P.render(al, this.crowd, r.idx, this.looks[r.idx], Math.max(0, this.hitT[r.idx])); ids.push(r.idx); near.push([b.distanceToSquared(F), r.idx]); }
+    for (const r of race.runners) { if (r.out) continue; const P = this.poses[r.idx], b = P.cur[1].p, d = b.distanceToSquared(eye); if (d > 32000) continue; P.render(al, this.crowd, r.idx, this.looks[r.idx], Math.max(0, this.hitT[r.idx])); ids.push(r.idx); near.push([b.distanceToSquared(F), r.idx]); }
     this.crowd.show(ids); const pv = this.pv; pv.begin(); for (const r of race.runners) if (r.parcel && ids.includes(r.idx)) { const c = this.poses[r.idx].cargoAt(al, this.cg), t = r.parcel.t; pv.put(c.p, c.q, { bx: c.bx, bz: c.bz, crack: r.parcel.hp < 1 ? 0.3 + 0.6 * (1 - r.parcel.hp) : 0, id: r.idx, s: t < 0.18 ? 0.6 + 0.4 * t / 0.18 : 1 }); }
     for (const p of race.parcels) if (p.state === 'loose') { const L = this.loose.get(p.id); if (L?.on) pv.put(_v.copy(L.pp).lerp(L.p, al), _q.copy(L.pq).slerp(L.q, al), { loose: L.u, crack: p.hp < 1 ? 0.3 + 0.6 * (1 - p.hp) : 0, id: p.id }); }
     // 받침대 위의 새 물건

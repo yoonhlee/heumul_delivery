@@ -20,9 +20,19 @@ export const SEG = {
     s.arch = 14.6;
   },
   // 쉬는 자리: 여기를 지나면 다시 떨어져도 여기서 시작한다. 양옆 상자에서 새 물건을 꺼낼 수 있다
+  // 앞뒤 구간의 폭에 맞춘 널찍한 광장 둘을 꺾어 붙이고 가에 난간을 둘렀다: 쉬는 자리에서는 그냥 달리다가 빠질 일이 없다
   pad(s, o) {
-    s.L = 9.6; s.W = 11.6; s.turn = o.turn || 0; s.add({ kind: 'pad', p: [0, -0.45, 4.8], look: { r: 6.0 }, parts: [{ s: cyl(6.0, 0.9), role: 'floor' }] });
-    s.cp = { z: 4.8 }; s.course.cps.push(s); s.boxes = [-1, 1].map((e) => { const x = e * 4.35, z = 5.1; s.add({ kind: 'dispenser', p: [x, 0.95, z], ry: -e * 0.5, look: { e }, parts: [{ s: box(1.5, 1.9, 1.3), role: 'solid' }] }); return [x - e * 1.0, z - 0.7]; }); s.arch = 4.8;
+    s.L = 11; s.turn = o.turn || 0; const c = s.L / 2; s.W = 12; s.cp = { z: c }; s.course.cps.push(s); s.arch = c;
+    s.seal = (wi, wo, ni, no) => { // wi·wo: 들머리와 날머리 폭, ni·no: 이웃 구간 입구의 폭
+      const t = s.turn, W = Math.min(wi, wo), D = Math.max(wi, wo) / 2 * Math.tan(Math.abs(t) / 2) + 0.05, S = Math.sin(t), K = Math.cos(t), out = (x, z) => [x * K + z * S, c - x * S + z * K]; s.W = W; s.hw = [wi, wo];
+      s.floor(0, 0, (c + D) / 2, wi, c + D, { look: { apron: 1 } }); { const [x, z] = out(0, (c - D) / 2); s.floor(x, -0.012, z, wo, c + D, { ry: t, look: { apron: 1 } }); }
+      s.add({ kind: 'pad', p: [0, 0.03 - 0.17, c], look: { r: 4.3, h: 0.34 }, parts: [{ s: cyl(4.3, 0.34), role: 'floor' }] });
+      const bar = (a, b, kind = 'rail', col = 0) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.5) return; s.add({ kind, p: [(a[0] + b[0]) / 2, 0.24, (a[1] + b[1]) / 2], q: qy(Math.atan2(dx, dz)).multiply(qx(Math.PI / 2)), look: { r: 0.3, l: l + 0.3, c: col }, parts: [{ s: cap(0.3, l - 0.3), role: 'solid' }] }); };
+      for (const e of [-1, 1]) { const g = e * Math.sign(t) >= 0 ? 1 : -1, x0 = e * (wi / 2 - 0.06), x1 = e * (wo / 2 - 0.06), P2 = [x0, c - g * D - 0.7], P3 = out(x1, g * D + 0.7), C1 = e > 0 ? 0 : 1; bar([x0, 0], P2, 'rail', C1); bar(P2, P3, 'rail', C1); bar(P3, out(x1, c), 'rail', C1);
+        // 다음 구간의 입구가 좁으면 그만큼 앞을 막아 준다
+        if (wo - no > 1) bar(out(e * (no / 2 + 0.32), c - 0.36), out(e * (wo / 2 - 0.36), c - 0.36), 'guard', 1 - C1); if (wi - ni > 1) bar([e * (ni / 2 + 0.32), 0.36], [e * (wi / 2 - 0.36), 0.36], 'guard', 1 - C1); }
+      const bx = W / 2 - 1.5; s.boxes = [-1, 1].map((e) => { const x = e * bx; s.add({ kind: 'dispenser', p: [x, 0.95, c], ry: -e * 0.5, look: { e }, parts: [{ s: box(1.5, 1.9, 1.3), role: 'solid' }] }); return [x - e * 1.0, c - 0.7]; });
+    };
   },
   // 1. 가짜 벽 뚫기: 상자 벽 다섯 칸 가운데 빈 상자로 쌓은 것만 무너진다
   doors(s, o, R) {
@@ -46,14 +56,14 @@ export const SEG = {
     s.L = 32; s.W = 14.4; const w = 4.6, half = [[3, 14.4], [17.6, 29]]; s.floor(0, 0, 1.5, s.W, 3); s.floor(0, 0, 16, s.W, 3.2); s.floor(0, 0, 30.5, s.W, 3); rails(s, 0, s.L, s.W); s.lanes = [];
     half.forEach(([a, b], h) => {
       const fast = (Math.floor(R() * 2) * 2 + h) % 3; const row = []; for (let i = 0; i < 3; i++) { const v = i === fast ? 3.4 : -(2.6 + R() * 0.9), x = (i - 1) * (w + 0.15); s.floor(x, 0, (a + b) / 2, w, b - a, { kind: 'belt', belt: [0, 0, v], look: { v, pat: 'belt' } }); row.push({ x, v });
-        if (v < 0) { const gap = 5.8, len = b - a + 2.6, N = Math.max(1, Math.floor(len / gap)), g = len / N, off = R() * g; for (let k = 0; k < N; k++) { const sz = 1.25 + R() * 0.35, dx = (R() - 0.5) * (w - sz - 0.5), ry = (R() - 0.5) * 0.5; s.add({ kind: 'crate', p: [x + dx, 0, 0], ry, look: { w: sz, h: sz * 0.86, l: sz, seed: Math.floor(R() * 1e6) }, parts: [{ s: box(sz, sz * 0.86, sz), role: 'hit', pow: 0.85, soft: 5.2 }], move: (t, q) => { const u = frac((v * t + off + k * g) / len) * len, z = a - 1.3 + u, e = Math.min(z - a + 0.35, b - z + 0.35); q.p.z = z; q.p.y = sz * 0.43 + 0.01 - Math.max(0, 0.9 - e) * 1.7; } }); } }
+        if (v < 0) { const gap = 5.8, len = b - a + 2.6, N = Math.max(1, Math.floor(len / gap)), g = len / N, off = R() * g; for (let k = 0; k < N; k++) { const sz = 1.25 + R() * 0.35, dx = (R() - 0.5) * (w - sz - 0.5), ry = (R() - 0.5) * 0.5; s.add({ kind: 'crate', p: [x + dx, 0, 0], ry, look: { w: sz, h: sz * 0.86, l: sz, seed: Math.floor(R() * 1e6) }, parts: [{ s: box(sz, sz * 0.86, sz), role: 'hit', pow: 0.85, soft: 5.2 }], move: (t, q) => { const u = frac((v * t + off + k * g) / len) * len, z = a - 1.3 + u, zi = a + 0.55, zo = b - 0.55, e = clamp(1 - (z - zi) / 1.05, 0, 1.6), f = clamp(1 - (zo - z) / 1.05, 0, 1.6), h = Math.max(e, f), n = Math.min(1, h); q.p.z = clamp(z, zi, zo); q.p.y = sz * 0.43 + 0.01 - n * n * sz * 1.05 - Math.max(0, h - 1) * 4; turnBy(q, X, (f > e ? 1 : -1) * n * 1.15); /* 끝에서 고꾸라지며 투입구 솔 사이로 빠지고, 처음에 솔을 비집고 올라온다 */ } }); } }
       } s.lanes.push({ a, b, row });
     });
     s.guide = (bot, L) => { const h = L.z < 15.8 ? s.lanes[0] : s.lanes[1], k = 'b' + s.i + (h === s.lanes[0] ? 0 : 1); const f = h.row.findIndex((q) => q.v > 0); bot.mem[k] ??= bot.R() < 0.35 + 0.5 * bot.skill ? f : Math.floor(bot.R() * 3); return [h.row[bot.mem[k]].x + bot.lane * 1.3, L.z + 5]; };
   },
   // 3. 돌아가는 봉 넘기
   sweep(s, o, R) {
-    const r = 8.6, w = (o.w ?? 0.92) * s.m, arms = o.arms || 2, a0 = R() * TAU, up = o.grow ?? 0.012; s.L = r * 2; s.W = 14; s.add({ kind: 'round', p: [0, -0.45, r], look: { r, pat: 'round' }, parts: [{ s: cyl(r, 0.9), role: 'floor' }] });
+    const r = 8.6, w = (o.w ?? 0.92) * s.m, arms = o.arms || 2, a0 = R() * TAU, up = o.grow ?? 0.012; s.L = r * 2; s.W = 14; s.in = 11.6; for (const z of [1.7, s.L - 1.7]) s.floor(0, -0.03, z, s.in, 3.4); s.add({ kind: 'round', p: [0, -0.45, r], look: { r, pat: 'round' }, parts: [{ s: cyl(r, 0.9), role: 'floor' }] });
     s.add({ kind: 'hub', p: [0, 0.7, r], look: { r: 1.15, h: 1.4 }, parts: [{ s: cyl(1.15, 1.4), role: 'solid' }] });
     const len = r - 1.5; s.add({ kind: 'sweeper', p: [0, 0.45, r], look: { len, r: 0.27, arms, r0: 1.15 }, parts: Array.from({ length: arms }, (_, i) => { const a = i / arms * TAU, d = 1.15 + len / 2; return { s: cap(0.27, len - 0.54), p: [Math.sin(a) * d, 0, Math.cos(a) * d], q: qy(a).multiply(qx(Math.PI / 2)), role: 'hit', pow: 0.8 }; }), move: (t, q) => turnBy(q, Y, a0 + w * t * (1 + up * Math.min(t, 60) * 0.5)) });
     s.guide = (bot, L) => { const e = bot.lane < 0 ? -1 : 1; return L.z < r + 1 ? [e * (2.6 + Math.abs(bot.lane) * 2.6), r + 0.5] : [bot.lane * 3, s.L + 4]; };
@@ -73,7 +83,7 @@ export const SEG = {
   },
   // 6. 회전판 갈아타기
   discs(s, o, R) {
-    const r = 5.1, g = 11.3, n = o.n || 3; s.L = n * g + 2.4; s.W = 11; s.floor(0, 0, 0.45, 8, 0.9); s.floor(0, 0, s.L - 0.45, 8, 0.9);
+    const r = 5.1, g = 11.3, n = o.n || 3; s.L = n * g + 2.4; s.W = 11; s.floor(0, 0, 0.45, 11, 0.9); s.floor(0, 0, s.L - 0.45, 11, 0.9);
     for (let i = 0; i < n; i++) { const z = 1.2 + g / 2 + i * g, w = (i % 2 ? -1 : 1) * s.m * (0.72 + i * 0.1 + (o.k || 0) * 0.2), a0 = R() * TAU, m = i === 1 ? 3 : 4; const parts = [{ s: cyl(r, 0.7), p: [0, -0.35, 0], role: 'floor' }, { s: cyl(0.95, 0.9), p: [0, 0.45, 0], role: 'solid', look: { hub: 1 } }]; for (let k = 0; k < m; k++) { const a = k / m * TAU, d = 3.15; parts.push({ s: cap(0.42, 0.75), p: [Math.sin(a) * d, 0.72, Math.cos(a) * d], role: 'bump', pow: 0.55 }); } s.add({ kind: 'disc', p: [0, 0, z], look: { r, w, i, m }, parts, move: (t, q) => turnBy(q, Y, a0 + w * t) }); }
   },
   // 7. 시소: 먼저 간 사람들이 기울여 놓는다
@@ -95,6 +105,7 @@ export const SEG = {
     const yAt = (z) => clamp((z - 2) / (L - 4), 0, 1) * rise; s.rise = yAt; const lanes = [-4.95, -1.65, 1.65, 4.95], per = 5.8 - (o.k || 0) * 0.5; s.pipes = lanes;
     for (const e of [-1, 1]) s.add({ kind: 'rail', p: [e * (W / 2 - 0.05), rise / 2 + 0.25, L / 2], q: qx(Math.PI / 2 - a), look: { r: 0.32, l: sl, c: e > 0 ? 0 : 1 }, parts: [{ s: cap(0.32, sl - 0.64), role: 'solid' }] });
     lanes.forEach((x, i) => { const off = (i * 0.37 + R() * 0.12) * per; const T = (L + 5) / v + 0.62, N = Math.ceil(T / per); for (let k = 0; k < N; k++) s.add({ kind: 'orange', p: [x, 0, 0], look: { r, seed: i * 10 + k }, parts: [{ s: ball(r), role: 'hit', pow: 0.85 }], move: (t, q) => { const u = (frac((t + off) / (per * N) + k / N)) * per * N, F = 0.62, d = Math.max(0, u - F) * v, z = L - 0.6 - d; q.p.z = z; const over = Math.max(0, 0.4 - z); q.p.y = yAt(z) + r / Math.cos(a) * 1.0 - 0.02 - over * over * 1.6 - (d > L + 4.6 ? 30 : 0) + (u < F ? 4.0 * (1 - (u / F) * (u / F)) : 0); q.q.setFromAxisAngle(X, -d / r); q.p.x += Math.sin(d * 0.21 + i) * 0.12; } }); });
+    rails(s, 0, 2.5, W); rails(s, L - 2.5, L, W, { y: rise }); // 비탈 위아래 끝까지 난간을 잇는다
     s.blocks = []; for (const [z, xs] of [[10, [-3.3, 3.3]], [18.5, [0]], [27, [-3.3, 3.3]]]) for (const x of xs) { s.blocks.push([x, z]); s.add({ kind: 'block', p: [x, yAt(z) + 0.6, z], rx: -a, look: { w: 1.05, h: 1.35, l: 0.8 }, parts: [{ s: box(1.05, 1.35, 0.8), role: 'solid' }] }); }
   },
   // 10. 뿅망치 사이 빠져나가기

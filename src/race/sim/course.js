@@ -37,12 +37,17 @@ export class Course {
     const at = new Vector3(...spec.origin); let yaw = spec.yaw || 0;
     spec.segs.forEach((e, i) => {
       let [kind, o = {}] = e; if (Array.isArray(kind)) kind = kind[Math.floor(this.R() * kind.length)]; o = { ...o }; if (o.mirror === undefined) o.mirror = this.R() < 0.5;
-      const s = new Seg(this, i, kind, o, yaw); s.o.copy(at); s.s0 = this.length; this.segs.push(s); SEG[kind](s, o, this.R, spec);
+      const s = new Seg(this, i, kind, o, yaw); s.o.copy(at); s.s0 = this.length; this.segs.push(s); SEG[kind](s, o, this.R, spec); this._seal(i - 1);
       // 다음 구간의 들머리
       if (s.turn) { const c = s.toWorld(0, s.dy, s.L / 2); yaw += s.turn; at.set(c.x + Math.sin(yaw) * s.L / 2, c.y, c.z + Math.cos(yaw) * s.L / 2); } else s.toWorld(0, s.dy, s.L, at);
       this.length += s.L; this.low = Math.min(this.low, s.o.y, at.y); this.high = Math.max(this.high, s.o.y, at.y);
     });
     this.goal = this.segs[this.segs.length - 1]; this.start = this.segs[0]; this.end = at.clone();
+  }
+  // 앞 구간의 끝을 이번 구간의 폭에 맞춰 마무리한다. 좁아지는 자리에는 막이 튜브를 놓아서 앞만 보고 달리다 빠지지 않게
+  _seal(i) {
+    const s = this.segs[i], n = this.segs[i + 1], p = this.segs[i - 1]; if (!s || !n) return; const w = (q) => Math.max(11.6, Math.min(15.4, q.in ?? q.W)); if (s.seal) return s.seal(w(p), w(n), p.in ?? p.W, n.in ?? n.W);
+    if (!n.seal && s.W - n.W > 1) for (const e of [-1, 1]) { const a = n.W / 2 + 0.32, b = s.W / 2 - 0.36; s.add({ kind: 'guard', p: [e * (a + b) / 2, 0.24 + s.dy, s.L - 0.36], q: qe(0, Math.PI / 2, 0).multiply(qe(Math.PI / 2)), look: { r: 0.3, l: b - a + 0.3, c: e > 0 ? 1 : 0 }, parts: [{ s: { k: 'cap', r: 0.3, hh: (b - a - 0.3) / 2, R: 0.3 + (b - a) / 2 }, role: 'solid' }] }); }
   }
   // 어느 구간의 어디쯤인지. 가까운 구간만 차례로 넘겨 본다
   locate(p, i, out) {

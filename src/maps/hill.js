@@ -24,7 +24,7 @@ export const L = {
 };
 
 // 언덕 지형 높이 (길 바깥). 떨어진 것들이 닿는 바닥이자 화면 속 산비탈.
-export function terrain(x, z) {
+function slope(x, z) {
   // 큰 비탈: 바다(-z)로 내려가고 산(+z)으로 올라간다
   let h = 13.2 + z * 0.42;
   if (z > 18) h += (z - 18) * 0.22;
@@ -43,6 +43,15 @@ export function terrain(x, z) {
     const t = 1 - sm(w * 0.55, w + 2.6, d);
     h = h * (1 - t) + Math.min(h, floor) * t;
   }
+  return h;
+}
+
+// 먼발치에서 보이는 산의 생김새: 울룩불룩한 등성이, 양옆 바다로 흘러내리는 곶, 물이 깎은 골. 길이 있는 가까운 땅(-52 < x < 96, z < 34)은 건드리지 않는다
+export function terrain(x, z) {
+  let h = slope(x, z);
+  if (z > 34) { const u = sm(34, 58, z), r = 45 + 12 * Math.sin(x * 0.029 + 0.9) + 6.5 * Math.sin(x * 0.067 + 2.2) + 2.4 * Math.sin(x * 0.151 + z * 0.02) + 60 * (1 - u) - Math.max(0, z - 96) * 0.42, k = 10, d = Math.max(k - Math.abs(h - r), 0) / k; for (const [gx, gw, gd] of [[-34, 7, 7], [44, 8, 8], [84, 6, 6]]) { const c = (x - gx - 7 * Math.sin(z * 0.06 + gx)) / gw; h -= gd * u * Math.exp(-c * c); } h = Math.min(h, r) - d * d * k * 0.25; }
+  const l = -72 - 14 * Math.sin(z * 0.045 + 0.6) - 5 * Math.sin(z * 0.13), r = 118 + 13 * Math.sin(z * 0.05 + 2) + 6 * Math.sin(z * 0.11 + 1);
+  if (x < l || x > r) { const e = x < l ? l - x : x - r, t = sm(0, 74, e); h = h * (1 - t) - 7 * t + (2.2 * Math.sin(x * 0.12 + z * 0.07) + 1.2 * Math.sin(x * 0.23 - z * 0.19)) * t * (1 - t) * 4; }
   return h;
 }
 

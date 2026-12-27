@@ -73,6 +73,8 @@ void main(){ vec3 p = position, n = normal; vF = vec2(0.0); vHit = 0.0;
 #ifdef DYN
   int b = int(bid + 0.5); vec4 a = texelFetch(uBody, ivec2(0, b), 0), q = texelFetch(uBody, ivec2(1, b), 0), k = texelFetch(uBody, ivec2(2, b), 0); vF = k.zw;
   if (k.x != 0.0 && p.y > -1.4) p.x += k.x * (p.y + 1.5) * (p.y + 1.5) * 0.11; // 빈 상자벽은 바람에 살랑인다
+  if (k.w != 0.0 && a.w < 1.5) p.z += k.w * (p.y + 1.5) * (p.y + 1.5) * 0.11; // 꽉 찬 상자벽은 들이받으면 출렁하고 버틴다
+  if (mp.x > 8.5 && mp.x < 9.5 && mp.y > 4.5 && mp.y < 5.5) p.xy = mp.zw + (p.xy - mp.zw) * k.z; // 들이받은 자리에 찍히는 도장
   if (k.y != 0.0) { float s = 1.0 - k.y; p.y *= s; n = normalize(n / vec3(1.0, s, 1.0)); } // 뿅망치 주름통이 눌린다
   p = rq(q, p) * step(0.5, a.w) + a.xyz; n = rq(q, n); vHit = step(1.5, a.w);
 #endif
@@ -141,7 +143,7 @@ void main(){ if (uMirPass > 0.5 && vP.y < 0.0) discard; if (vHit > 0.5 && !gl_Fr
   else if (m == 7) { // 물미끄럼틀: 매끈한 비닐 위로 물막이 흐른다
     vec2 q = vL.xz; vec2 u = vec2(q.x * 0.55, q.y * 0.16 - uTime * 1.05), u2 = vec2(q.x * 0.9 + 0.3, q.y * 0.23 - uTime * 1.5); float a = texture2D(uNoise, u).r, b = texture2D(uNoise, u2).g; float k = abs(fract((q.x / vM.z + 1.0) * 3.0) - 0.5); alb = mix(vA, vB, st(0.25, k)); vec4 g = texture2D(uGrad, u) + texture2D(uGrad, u2) - 1.00392; N = normalize(N + vec3(g.x * 0.8 + g.z * 0.5, 0.0, g.y * 0.35) * mix(0.25, 1.0, near)); float fo = smoothstep(0.60, 0.80, a * 0.6 + b * 0.55) * 0.65 + smoothstep(0.72, 1.0, abs(q.x) / vM.z) * smoothstep(0.35, 0.65, b) * 0.7; alb = mix(alb, vec3(0.92, 0.97, 1.0), sat(fo)); rough = mix(0.07, 0.4, sat(fo)); tr = 0.4; f0 = 0.05; }
   else if (m == 8) { float n = texture2D(uNoise, vL.xz * 1.9 + vL.y * 1.3).b; alb *= 0.80 + 0.30 * smoothstep(0.05, 0.35, n); rough = 0.95; wr = 0.3; }
-  else if (m == 9) { vec4 t = texture2D(uAtlas, vL.xy); if (pt == 1) { alpha = t.g; if (alpha < 0.05) discard; alb = mix(vB, vA, t.r); } else { alb = mix(vA, vB, t.r); if (pt == 2) em = vB * t.r * 1.6 * uLamp; } rough = 0.5; tr = 0.35; wr = 0.4; }
+  else if (m == 9) { vec4 t = texture2D(uAtlas, vL.xy); if (pt == 1 || pt == 5) { alpha = t.g; if (alpha < 0.05) discard; alb = mix(vB, vA, t.r); } else { alb = mix(vA, vB, t.r); if (pt == 2) em = vB * t.r * 1.6 * uLamp; } rough = 0.5; tr = 0.35; wr = 0.4; }
   else if (m == 10) { // 귤껍질
     vec3 q = vL; float s = vM.w; vec3 w = abs(normalize(q)); w = pow(w, vec3(4.0)); w /= w.x + w.y + w.z; vec3 g = (texture2D(uGrad, q.zy * 0.55).zwz * w.x + texture2D(uGrad, q.xz * 0.55).zwz * w.y + texture2D(uGrad, q.xy * 0.55).zwz * w.z) - 0.50196; float pore = texture2D(uNoise, q.zy * 0.9).g * w.x + texture2D(uNoise, q.xz * 0.9).g * w.y + texture2D(uNoise, q.xy * 0.9).g * w.z; alb = mix(vA, vB, smoothstep(0.35, 0.75, texture2D(uNoise, q.xy * 0.13 + s).r)); alb *= 0.80 + 0.32 * smoothstep(0.25, 0.55, pore); N = normalize(N + g * 0.85 * mix(0.3, 1.0, near)); rough = 0.36; tr = 0.25; wr = 0.3; float ta = length(q.xz); if (abs(q.y) > 0.7) { alb = mix(alb, vec3(0.42, 0.52, 0.16), (1.0 - st(0.10, ta)) * step(0.0, q.y)); alb *= 1.0 - 0.35 * bx(ta, 0.10, 0.16); } }
   float ndl = dot(N, uSunDir), nl = sat(ndl), nv = sat(dot(N, V)); float sh = min(shadowS(vP, Ng, sat(dot(Ng, uSunDir)), gl_FragCoord.xy), shadowD(vP, normalize(N + Ng), sat(dot(Ng, uSunDir)), gl_FragCoord.xy, 0.03 + 0.13 * (1.0 - sat(ndl * 2.0)))); vec2 bl = blobs(vP, Ng); ao *= ssao() * bl.x;

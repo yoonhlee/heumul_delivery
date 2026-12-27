@@ -44,7 +44,8 @@ export class Runner {
   step(dt) {
     const b = this.body, r = this.race, it = r.item, t = b.translation(), v = b.linvel(), inp = this.input, held = !!this.parcel; this.pos.set(t.x, t.y, t.z); this.pv.copy(this.vel); this.vel.set(v.x, v.y, v.z); this.stateT += dt;
     for (const k of ['jumpCd', 'actCd', 'pickCd', 'hitCd', 'stun', 'guard', 'safe', 'shoveT', 'jumpBuf', 'throwT', 'reachT']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
-    if (this.state === 'gone' || this.state === 'splash') return;
+    if (this.state === 'gone') return;
+    if (this.state === 'splash') { const u = this.stateT, y = r.sea + (u < 0.22 ? -0.7 : 0.36 + 0.07 * Math.sin(u * 9)); this.grounded = false; b.setLinvel({ x: 0, y: clamp((y - t.y) * 11, -7, 6), z: 0 }, true); if (this.tilt.w < 0.99999) this.tilt.slerp(_q.identity(), 0.2); return; } // 퐁당 빠졌다가 떠올라 허우적거린다
     const g = held ? it.g : 21; b.setGravityScale(g / 21, false);
     const jp = inp.jump && !this.pj, ap = inp.act && !this.pa; this.pj = inp.jump; this.pa = inp.act;
     if (this.state === 'flat') { b.setLinvel({ x: v.x * 0.8 + this.groundVel.x * 0.2, y: Math.min(v.y, 0), z: v.z * 0.8 + this.groundVel.z * 0.2 }, true); if (this.stateT > 1.05) { this.state = 'run'; this.stateT = 0; this.safe = 0.5; this.col.setCollisionGroups(r.GR.runner); b.setLinvel({ x: 0, y: 3.4, z: 0 }, true); r.emit({ t: 'unflat', p: this.idx }); } this._probe(v, dt, false); return; }

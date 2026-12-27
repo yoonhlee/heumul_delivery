@@ -24,7 +24,7 @@ function buildTown() {
   // ── 지형 ──
   const tg = new Geo();
   { // 가까운 땅은 촘촘히
-    const xs = [], zs = []; for (let x = -130; x <= 190;) { xs.push(x); x += x > 17 && x < 40 ? 0.5 : x > -30 && x < 62 ? 1 : x > -60 && x < 100 ? 2.5 : 5; } for (let z = -78; z <= 110;) { zs.push(z); z += z > -47 && z < -14 ? 0.6 : z > -60 && z < 18 ? 1.1 : 4; }
+    const xs = [], zs = []; for (let x = -160; x <= 210;) { xs.push(x); x += x > 17 && x < 40 ? 0.5 : x > -30 && x < 62 ? 1 : x > -60 && x < 100 ? 2.5 : 5; } for (let z = -78; z <= 126;) { zs.push(z); z += z > -47 && z < -14 ? 0.6 : z > -60 && z < 18 ? 1.1 : 4; }
     tg.begin(); const c = new T.Color('#6f7f3c'), hh = (x, z) => terrainCut(x, z) + 0.22 * Math.sin(x * 1.1 + z * 0.7) * Math.sin(z * 0.9) + 0.07 * Math.sin(x * 2.9 + z * 1.3 + 1) * Math.sin(z * 2.6 - x * 0.8) + 0.035 * Math.sin(x * 5.3 - z * 3.1) * Math.sin(z * 4.7 + x * 2.2);
     for (const z of zs) for (const x of xs) { const e2 = 0.35, n = new T.Vector3(hh(x - e2, z) - hh(x + e2, z), 2 * e2, hh(x, z - e2) - hh(x, z + e2)).normalize(); const steep = n.y < 0.6 || (x > 18 && x < 38 && z < -22 && z > -46 && n.y < 0.86); tg.vert(x, hh(x, z), z, n.x, n.y, n.z, c, steep ? MAT.rock : MAT.grass); }
     const X = xs.length; for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < X - 1; i++) { const a = j * X + i, b = a + 1, d = a + X, f = d + 1; tg.i.push(a, d, b, b, d, f); }
@@ -33,12 +33,17 @@ function buildTown() {
 
   warehouse(g, R, lamps);
 
+  // 어느 쪽에서 봐도 떠 보이지 않게: 네모난 밑동 아래의 가장 낮은 땅
+  const lowest = (x0, x1, z0, z1) => { let m = 1e9; const nx = Math.max(1, Math.ceil((x1 - x0) / 1.2)), nz = Math.max(1, Math.ceil((z1 - z0) / 1.2)); for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) m = Math.min(m, terrainCut(x0 + (x1 - x0) * i / nx, z0 + (z1 - z0) * j / nz)); return m - 0.45; };
+  // y0에서 끊긴 담 밑에 돌축대를 땅속까지 받친다
+  const footing = (x0, x1, z0, z1, y0, o = 0.05) => { const lo = lowest(x0 - 0.2, x1 + 0.2, z0 - 0.2, z1 + 0.2); if (lo < y0 - 0.05) g.box((x0 + x1) / 2, (lo + y0 + 0.02) / 2, (z0 + z1) / 2, x1 - x0 + o * 2, y0 + 0.02 - lo, z1 - z0 + o * 2, '#a59d90', MAT.stone, { r: 0.04, seg: 1.2, skip: '-y' }); };
+
   // ── 길 ──
   const pave = '#c9c1b2', edge = '#ddd6c8';
   const P = (x0, x1, y, z0, z1, c = pave, m = MAT.path, th = 0.5) => g.box((x0 + x1) / 2, y - th / 2, (z0 + z1) / 2, x1 - x0, th, z1 - z0, c, m, { r: 0.03, seg: 0.9, skip: '-y' });
   const t = L.top; P(t.x0, t.x1, t.y, t.z0, -0.25);
   // 축대 옹벽 (서쪽 낭떠러지)
-  const ret = (x, y1, y0, z0, z1, n) => g.box(x, (y0 + y1) / 2, (z0 + z1) / 2, 0.5, y1 - y0, z1 - z0, '#a59d90', MAT.stone, { r: 0.05, seg: 1.1 });
+  const ret = (x, y1, y0, z0, z1, n) => { y0 = Math.min(y0, lowest(x - 0.3, x + 0.3, z0, z1)); g.box(x, (y0 + y1) / 2, (z0 + z1) / 2, 0.5, y1 - y0, z1 - z0, '#a59d90', MAT.stone, { r: 0.05, seg: 1.1 }); };
   ret(t.x0 + 0.25, 11.75, 5, t.z0, 0.3); g.box(t.x0 - 0.15, 12.1, -1.8, 0.3, 0.8, 3.6, '#e8e2d4', MAT.plaster, { r: 0.04 }); g.box(0, 9, -0.1, 14, 5.4, 0.4, '#a59d90', MAT.stone, { r: 0.05 });
   g.box(t.x0 + 0.1, 12.004, -4.5, 0.2, 0.012, 1.9, '#fff', HAZ, { r: 0, skip: '-y' });
   // 계단: 챌면마다 무지개 파스텔
@@ -58,27 +63,27 @@ function buildTown() {
   g.box(4.8, 10.9, -7, 0.4, 7, 14, '#b9ad9c', MAT.stone, { r: 0.05, seg: 1.1 }); g.box(4.8, 14.45, -7, 0.56, 0.14, 14.1, edge, MAT.concrete, { r: 0.03 }); g.box(4.8, 9.2, -16.7, 0.4, 3.6, 5.4, '#b9ad9c', MAT.stone, { r: 0.05, seg: 1.1 }); g.box(4.8, 11.0, -16.7, 0.56, 0.12, 5.5, edge, MAT.concrete, { r: 0.03 });
   const m = L.mid; P(m.x0, m.x1, m.y, m.z0, m.z1); ret(m.x0 + 0.25, m.y - 0.25, 2.6, m.z0, m.z1); g.box(m.x0 + 0.14, m.y + 0.004, (m.z0 + m.z1) / 2, 0.26, 0.012, m.z1 - m.z0 - 0.1, '#fff', HAZ, { r: 0, skip: '-y' });
   // 골목
-  const a1 = L.alley1, wallCap = (x0, x1, y0, y1, z0, z1, c, m2 = MAT.plaster) => { g.box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c, m2, { r: 0.04, seg: 0.9 }); g.box((x0 + x1) / 2, y1 + 0.05, (z0 + z1) / 2, x1 - x0 + 0.14, 0.12, z1 - z0 + 0.14, edge, MAT.concrete, { r: 0.03, seg: 1.4 }); };
+  const a1 = L.alley1, wallCap = (x0, x1, y0, y1, z0, z1, c, m2 = MAT.plaster) => { footing(x0, x1, z0, z1, y0); g.box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c, m2, { r: 0.04, seg: 0.9 }); g.box((x0 + x1) / 2, y1 + 0.05, (z0 + z1) / 2, x1 - x0 + 0.14, 0.12, z1 - z0 + 0.14, edge, MAT.concrete, { r: 0.03, seg: 1.4 }); };
   wallCap(a1.x1, m.x1 + 0.4, 6.4, m.y + 2.0, m.z0 - 0.35, m.z0, '#f0cdb0'); wallCap(m.x0, a1.x0, 5, m.y + 1.4, m.z0 - 0.35, m.z0, '#bfe0d2');
   { const len = Math.hypot(11, 1.2), ang = Math.atan2(1.2, 11); g.tf([0, 7.8 - 0.25, -24.5], [-ang, 0, 0], () => { g.box(0, 0, 0, 3.3, 0.5, len, pave, MAT.path, { r: 0.0, seg: 0.8, skip: '-y' }); for (const sx of [-1.42, 1.42]) g.box(sx, 0.252, 0, 0.3, 0.01, len, '#a8a093', MAT.concrete, { r: 0, skip: '-y' }); }); }
   wallCap(a1.x0 - 0.35, a1.x0, 3.5, 9.5, L.corner.z0 - 0.35, a1.z1 - 0.3, '#a9d6d8'); wallCap(a1.x1, a1.x1 + 0.35, 5, 10.1, L.alley2.z1 + 0.1, a1.z1 - 0.3, '#f3c7c9');
   P(L.corner.x0, L.corner.x1, 7.2, L.corner.z0, L.corner.z1); P(L.alley2.x0, L.alley2.x1, 7.2, L.alley2.z0, L.alley2.z1); g.box(9, 7.204, L.alley2.z1 - 0.24, 14.4, 0.01, 0.34, '#a8a093', MAT.concrete, { r: 0, skip: '-y' });
   wallCap(L.corner.x0 - 0.0, L.alley2.x1, 3.5, 8.8, L.alley2.z0 - 0.35, L.alley2.z0, '#f3dfa6'); wallCap(L.alley2.x0 + 0.35, L.alley2.x1, 5, 9.6, L.alley2.z1, L.alley2.z1 + 0.35, '#cbbfe4');
   { // 대문 기둥과 지붕
-    const G = L.gate, z0 = L.alley2.z0, z1 = L.alley2.z1; for (const z of [z0 - 0.35, z1 + 0.35]) { { const lo = z < L.bridge.z ? 2.6 : 7.1; g.box(G.x, (lo + 10.4) / 2, z, 0.75, 10.4 - lo, 0.62, '#e8ddc8', MAT.plaster, { r: 0.05 }); } g.box(G.x, 7.45, z, 0.85, 0.5, 0.72, '#9d9486', MAT.stone, { r: 0.04 }); }
-    for (const z of [z0 - 1.35, z1 + 1.35]) { const lo = z < L.bridge.z ? 2.6 : 7.1; g.box(G.x, (lo + 9.7) / 2, z, 0.2, 9.7 - lo, 1.9, '#e8ddc8', MAT.plaster, { r: 0.04 }); } g.box(G.x, 10.5, (z0 + z1) / 2, 0.6, 0.42, z1 - z0 + 1.6, '#8c5a3c', MAT.wood, { r: 0.04 });
+    const G = L.gate, z0 = L.alley2.z0, z1 = L.alley2.z1; for (const z of [z0 - 0.35, z1 + 0.35]) { { const lo = z < L.bridge.z ? Math.min(2.6, lowest(G.x - 0.4, G.x + 0.4, z - 0.35, z + 0.35)) : 7.1; g.box(G.x, (lo + 10.4) / 2, z, 0.75, 10.4 - lo, 0.62, '#e8ddc8', MAT.plaster, { r: 0.05 }); } g.box(G.x, 7.45, z, 0.85, 0.5, 0.72, '#9d9486', MAT.stone, { r: 0.04 }); }
+    for (const z of [z0 - 1.35, z1 + 1.35]) { const lo = z < L.bridge.z ? Math.min(2.6, lowest(G.x - 0.1, G.x + 0.1, z - 0.95, z + 0.95)) : 7.1; g.box(G.x, (lo + 9.7) / 2, z, 0.2, 9.7 - lo, 1.9, '#e8ddc8', MAT.plaster, { r: 0.04 }); } g.box(G.x, 10.5, (z0 + z1) / 2, 0.6, 0.42, z1 - z0 + 1.6, '#8c5a3c', MAT.wood, { r: 0.04 });
     for (const s2 of [-1, 1]) g.tf([G.x + s2 * 0.48, 10.92, (z0 + z1) / 2], [0, 0, -s2 * 0.42], () => { g.box(0, 0, 0, 1.16, 0.1, z1 - z0 + 2.2, '#4c5b66', MAT.tile, { r: 0.02 }); for (let i = 0; i <= 18; i++) g.tf([0, 0.05, -2.7 + i * 0.3], [0, 0, Math.PI / 2], () => { g.cyl(0, -0.58, 0, 0.06, 1.16, '#4c5b66', MAT.tile, 6, { open: true, seg: 3 }); }); }); g.box(G.x, 11.17, (z0 + z1) / 2, 0.22, 0.18, z1 - z0 + 2.3, '#3e4b55', MAT.tile, { r: 0.05 });
     for (const zz of [z0 - 0.02, z1 + 0.02]) g.box(G.x, 7.215, zz > -31 ? z1 - 0.02 : z0 + 0.02, 0.16, 0.02, 0.04, '#777', MAT.metal, { r: 0 }); g.box(G.x, 7.206, (z0 + z1) / 2, 0.2, 0.014, z1 - z0, '#6e6a64', MAT.metal, { r: 0, skip: '-y' });
     g.box(G.x - 0.75, 7.204, (z0 + z1) / 2, 0.35, 0.012, z1 - z0 - 0.1, '#fff', HAZ, { r: 0, skip: '-y' }); g.box(G.x + 0.75, 7.204, (z0 + z1) / 2, 0.35, 0.012, z1 - z0 - 0.1, '#fff', HAZ, { r: 0, skip: '-y' });
   }
   const rail = (x0, x1, z0, z1, y0, y1, c = '#e8e2d4', m2 = MAT.plaster) => wallCap(Math.min(x0, x1), Math.max(x0, x1), y0, y1, Math.min(z0, z1), Math.max(z0, z1), c, m2);
-  const p = L.plaza; P(p.x0, p.x1, 7.2, p.z0, p.z1); rail(p.x0, p.x1 - 0.4, p.z0 - 0.35, p.z0, 1.4, 8.0); rail(p.x0, p.x1 - 0.4, p.z1, p.z1 + 0.35, 1.4, 8.75, '#f0b9a8'); g.box(p.x1 - 0.15, 3.3, -31.65, 0.7, 7.3, 6.6, '#9d9486', MAT.stone, { r: 0.06, seg: 1 });
-  const br = L.bridge, f = L.far; P(f.x0, f.x1, 7.2, f.z0, f.z1); rail(f.x0 + 0.35, f.x1, f.z0 - 0.35, f.z0, 1.4, 8.0); rail(f.x0 + 0.35, f.x1, f.z1, f.z1 + 0.35, 1.4, 8.75, '#b9d9e8'); g.box(f.x0 + 0.15, 3.3, -31.65, 0.7, 7.3, 6.4, '#9d9486', MAT.stone, { r: 0.06, seg: 1 });
+  const p = L.plaza; P(p.x0, p.x1, 7.2, p.z0, p.z1); rail(p.x0, p.x1 - 0.4, p.z0 - 0.35, p.z0, 1.4, 8.0); rail(p.x0, p.x1 - 0.4, p.z1, p.z1 + 0.35, 1.4, 8.75, '#f0b9a8'); g.box(p.x1 - 0.15, 3.3, -31.65, 0.7, 7.3, 6.6, '#9d9486', MAT.stone, { r: 0.06, seg: 1 }); footing(p.x1 - 0.5, p.x1 + 0.2, -34.95, -28.35, -0.35);
+  const br = L.bridge, f = L.far; P(f.x0, f.x1, 7.2, f.z0, f.z1); rail(f.x0 + 0.35, f.x1, f.z0 - 0.35, f.z0, 1.4, 8.0); rail(f.x0 + 0.35, f.x1, f.z1, f.z1 + 0.35, 1.4, 8.75, '#b9d9e8'); g.box(f.x0 + 0.15, 3.3, -31.65, 0.7, 7.3, 6.4, '#9d9486', MAT.stone, { r: 0.06, seg: 1 }); footing(f.x0 - 0.2, f.x0 + 0.5, -34.85, -28.45, -0.35);
   for (const [x, z1x] of [[p.x1 - 0.18, p.z1], [f.x0 + 0.18, f.z1]]) for (const [za, zb] of [[br.z + br.open, z1x], [p.z0, br.z - br.open]]) g.box(x, 7.72, (za + zb) / 2, 0.36, 1.05, zb - za, '#fff', HAZ, { r: 0.04 });
   for (const x of [p.x1 - 0.18, f.x0 + 0.18]) for (const sz of [-1, 1]) { const z = br.z + sz * (br.open + 0.2); g.cyl(x, 7.1, z, 0.17, 2.7, '#8a5f3f', MAT.wood, 26, { r1: 0.14 }); g.lathe(x, 9.77, z, [[0.13, 0], [0.165, 0.004], [0.184, 0.02], [0.192, 0.045], [0.188, 0.075], [0.172, 0.11], [0.146, 0.145], [0.108, 0.175], [0.06, 0.194], [0.001, 0.2]], '#c9654d', MAT.paint, 36); for (let i = 0; i < 4; i++) g.lathe(x, 8.95 + i * 0.07, z, [[0.158, -0.002], [0.180, 0.006], [0.194, 0.022], [0.198, 0.036], [0.194, 0.050], [0.180, 0.066], [0.158, 0.074]], '#c8ad80', MAT.cloth, 30); }
   { // 현관 비탈
     const S = L.slope, len = Math.hypot(8, 2.2), ang = Math.atan2(2.2, 8); g.tf([43 + 0.3 * Math.sin(ang), 8.3 - 0.3 * Math.cos(ang), -31.65], [0, 0, ang], () => { g.box(0, 0, 0, len + 0.04, 0.6, S.z1 - S.z0, '#d6cbb8', MAT.path, { r: 0, seg: 0.8, skip: '-y' }); for (let i = -7; i <= 7; i++) g.box(i * 0.55, 0.303, 0, 0.07, 0.012, S.z1 - S.z0 - 0.5, '#b6ab9a', MAT.concrete, { r: 0, skip: '-y' }); });
-    for (const z of [S.z0 - 0.175, S.z1 + 0.175]) for (let i = 0; i < 4; i++) { const x0 = S.x0 + i * 2.05, y1 = 8.05 + i * 0.55; g.box(x0 + 1.03, (y1 + 5) / 2, z, 2.06, y1 - 5, 0.35, i % 2 ? '#f4d9a0' : '#f0b9a8', MAT.plaster, { r: 0.04, seg: 1 }); g.box(x0 + 1.03, y1 + 0.04, z, 2.12, 0.1, 0.48, edge, MAT.concrete, { r: 0.03 }); }
+    for (const z of [S.z0 - 0.175, S.z1 + 0.175]) for (let i = 0; i < 4; i++) { const x0 = S.x0 + i * 2.05, y1 = 8.05 + i * 0.55; footing(x0, x0 + 2.06, z - 0.18, z + 0.18, 5); g.box(x0 + 1.03, (y1 + 5) / 2, z, 2.06, y1 - 5, 0.35, i % 2 ? '#f4d9a0' : '#f0b9a8', MAT.plaster, { r: 0.04, seg: 1 }); g.box(x0 + 1.03, y1 + 0.04, z, 2.12, 0.1, 0.48, edge, MAT.concrete, { r: 0.03 }); }
     rail(f.x1 - 0.2, f.x1 + 0.35, S.z1 + 0.35, f.z1, 6.4, 8.75, '#b9d9e8'); rail(f.x1 - 0.2, f.x1 + 0.35, f.z0, S.z0 - 0.35, 6.4, 8.3);
     const O = L.porch; P(O.x0, O.x1 + 0.4, O.y, O.z0, O.z1, '#d9cfbd'); rail(O.x0 + 0.35, O.x1, O.z0 - 0.35, O.z0, 6, 10.2); rail(O.x0 + 0.35, O.x1, O.z1, O.z1 + 0.35, 7, 10.7, '#f0b9a8'); rail(O.x0 - 0.05, O.x0 + 0.35, O.z0, S.z0 - 0.35, 7, 10.2); rail(O.x0 - 0.05, O.x0 + 0.35, S.z1 + 0.35, O.z1, 7, 10.2);
   }
@@ -86,7 +91,7 @@ function buildTown() {
   // ── 손님 집 ──
   {
     const x0 = 51.6, y = 9.4, z = -31.65; { const C = '#f7d774', o = { r: 0, seg: 1.1 }; g.box(x0 + 4.2, y + 2.9, z, 3.6, 5.8, 7.4, C, MAT.plaster, { r: 0.06, seg: 1.1, skip: '-y' }); // 문 안쪽은 진짜 현관이 보이게 비워 둔다
-      for (const s2 of [-1, 1]) { g.box(x0 + 1.25, y + 2.9, z + s2 * 2.75, 2.5, 5.8, 1.9, C, MAT.plaster, o); g.box(x0 + 0.15, y + 1.375, z + s2 * 1.525, 0.3, 2.75, 0.55, C, MAT.plaster, o); } g.box(x0 + 1.25, y + 4.275, z, 2.5, 3.05, 3.6, C, MAT.plaster, o); } g.box(x0 + 3, y - 1.5, z, 6.2, 3, 7.6, '#a59d90', MAT.stone, { r: 0.05, skip: '-y+y' });
+      for (const s2 of [-1, 1]) { g.box(x0 + 1.25, y + 2.9, z + s2 * 2.75, 2.5, 5.8, 1.9, C, MAT.plaster, o); g.box(x0 + 0.15, y + 1.375, z + s2 * 1.525, 0.3, 2.75, 0.55, C, MAT.plaster, o); } g.box(x0 + 1.25, y + 4.275, z, 2.5, 3.05, 3.6, C, MAT.plaster, o); } g.box(x0 + 3, y - 1.5, z, 6.2, 3, 7.6, '#a59d90', MAT.stone, { r: 0.05, skip: '-y+y' }); footing(x0 - 0.05, x0 + 6.05, z - 3.75, z + 3.75, y - 2.98);
     const e2 = 0.6, rh = 2.0; for (const s2 of [-1, 1]) { const len = Math.hypot(3.7 + e2, rh), an = Math.atan2(rh, 3.7 + e2); g.tf([x0 + 3, y + 5.8 + rh / 2 + 0.06, z + s2 * (3.7 + e2) / 2], [s2 * an, 0, 0], () => { g.box(0, 0, 0, 6 + e2 * 2, 0.14, len, '#e06a52', MAT.tile, { r: 0.03, seg: 1.4 }); for (let i = 0; i <= 22; i++) g.tf([-3.5 + i * 0.32, 0.07, 0], [Math.PI / 2, 0, 0], () => { g.cyl(0, -len / 2, 0, 0.075, len, '#e06a52', MAT.tile, 7, { open: true, seg: 3 }); }); }); }
     g.tf([x0 - 0.7, y + 7.92, z], [0, 0, -Math.PI / 2], () => { g.cyl(0, 0, 0, 0.16, 7.4, '#c5543f', MAT.tile, 10, { seg: 2 }); }); g.begin(); g.quad([x0 + 0.02, y + 5.78, z - 3.7], [x0 + 0.02, y + 5.78, z + 3.7], [x0 + 0.02, y + 7.8, z], [x0 + 0.02, y + 7.8, z], '#f7d774', MAT.plaster, 1, 1); g.box(x0 - 0.02, y + 6.6, z, 0.12, 0.9, 0.9, '#f7f3e6', MAT.paint, { r: 0.03 }); g.box(x0 - 0.05, y + 6.6, z, 0.12, 0.66, 0.66, '#1f3850', MAT.glass, { r: 0 });
     g.push(new T.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x0, y, z)); // 앞면
@@ -105,7 +110,7 @@ function buildTown() {
   const boxes = [[-9.5, 9.5, -1, 17.5], [-9, 5.4, -20, 1], [-2.6, 2.6, -36, -18], [-2, 22, -36.2, -28.2], [20, 36.5, -60, -8], [34, 41, -36, -27.4], [38, 58.5, -36.8, -27]];
   const free = (x, z, r) => boxes.every((b) => x + r < b[0] || x - r > b[1] || z + r < b[2] || z - r > b[3]);
   const placed = []; let lastWall = -1;
-  const put = (o) => { placed.push(o); house(g, o, R, ctx); };
+  const put = (o) => { placed.push(o); { const c = Math.abs(Math.cos(o.ry || 0)), n = Math.abs(Math.sin(o.ry || 0)), hx = (o.w * c + o.d * n) / 2, hz = (o.d * c + o.w * n) / 2; o.base = Math.max(o.base ?? 1.2, o.y - lowest(o.x - hx, o.x + hx, o.z - hz, o.z + hz)); } house(g, o, R, ctx); };
   const pickWall = () => { let i; do { i = Math.floor(R() * WALLS.length); } while (i === lastWall); lastWall = i; return WALLS[i]; };
   // 길가 집: 직접 놓는다
   const near = [
@@ -123,11 +128,13 @@ function buildTown() {
   ];
   near.forEach(put);
   for (let row = -45; row < 82; row += 7.1 + (row > 20 ? 0.8 : 0)) {
-    let x = -92 + R() * 5; while (x < 132) {
+    let x = -118 + R() * 5; while (x < 160) {
       const w = 5 + R() * 2.6, d = 5 + R() * 1.6, cx = x + w / 2, cz = row + (R() - 0.5) * 1.6; x += w + 0.7 + (R() < 0.13 ? 3.6 : R() * 0.7);
       if (!free(cx, cz, Math.max(w, d) / 2 + 0.4)) continue; if (placed.some((q2) => Math.abs(q2.x - cx) < (q2.w + w) / 2 + 0.35 && Math.abs(q2.z - cz) < (q2.d + d) / 2 + 0.35)) continue;
       const hs = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => terrain(cx + a * w / 2, cz + b * d / 2)), lo = Math.min(...hs), hi = Math.max(...hs); if (lo < 2.0 || hi - lo > 7) { if (lo > 2 && R() < 0.8) trees.push({ x: cx, z: cz, k: 'pine', s: 1 + R() * 0.5 }); continue; }
-      const far = Math.hypot(cx - 18, cz + 20); if (far > 52 && R() < 0.2) { trees.push({ x: cx, z: cz, k: R() < 0.5 ? 'broad' : 'pine', s: 1 + R() * 0.4 }); continue; } if (R() < 0.055) { trees.push({ x: cx, z: cz, k: R() < 0.65 ? 'cherry' : 'broad', s: 0.95 + R() * 0.3 }); continue; }
+      { // 집은 골목을 따라 뭉쳐 있고, 골짜기와 등성이는 솔숲이다
+        const dn = Math.sin(cx * 0.055 + cz * 0.022 + 0.4) + 0.62 * Math.sin(cx * 0.121 - cz * 0.052 + 1.7); if (cz > 12 && (dn < -0.72 || lo > 36 + 5 * Math.sin(cx * 0.09 + 1))) { for (const [ox, oz] of [[-1.9, -1.2], [2.1, 1.4]]) if (R() < 0.86) trees.push({ x: cx + ox, z: cz + oz, k: R() < 0.82 ? 'pine' : 'broad', s: 0.95 + R() * 0.6 }); continue; } }
+      const far = Math.hypot(cx - 18, cz + 20); if (far > 52 && R() < 0.12) { trees.push({ x: cx, z: cz, k: R() < 0.5 ? 'broad' : 'pine', s: 1 + R() * 0.4 }); continue; } if (R() < 0.055) { trees.push({ x: cx, z: cz, k: R() < 0.65 ? 'cherry' : 'broad', s: 0.95 + R() * 0.3 }); continue; }
       const camClear = cx < 2 && cx > -20 && cz < 0 && cz > -40, fl = camClear ? 1 : R() < 0.5 ? 2 : R() < 0.75 ? 1 : 3;
       put({ x: cx, z: cz, y: lo + (hi - lo) * 0.42, w, d, floors: fl, wall: pickWall(), roof: ROOFS[Math.floor(R() * ROOFS.length)], ry: (R() - 0.5) * 0.16, det: far < 34 ? 1 : 0, base: hi - lo + 1.6, gable: R() < 0.16 ? ['#5a6b78', '#c4705a', '#4c5b66'][Math.floor(R() * 3)] : null, door: 1 });
     }
@@ -163,7 +170,7 @@ function buildTown() {
   }
   // ── 나무 ──
   for (const [x, z, k, s2] of [[-7.4, -15.8, 'cherry', 1.05], [14.9, -19.2, 'broad', 1.1], [3.4, -37.6, 'pine', 1.15], [19.0, -37.4, 'pine', 0.95], [21.6, -18.2, 'cherry', 1.15], [38.0, -38.0, 'pine', 1.2], [51.6, -39.2, 'pine', 1.0], [35.6, -23.0, 'pine', 1.0], [57.2, -31.4, 'broad', 1.0], [-8.4, 4.6, 'pine', 1.2], [9.4, 3.6, 'cherry', 1.2], [-9.8, -30.0, 'broad', 0.8], [28.5, -10, 'broad', 1.2], [36.8, -15, 'cherry', 1.2], [20.4, -13.6, 'pine', 1.1]]) trees.push({ x, z, k, s: s2, hand: 1 });
-  for (let i = 0; i < 240; i++) { const x = -110 + R() * 270, z = -56 + R() * 150; if (!free(x, z, 1.8) || placed.some((h) => Math.abs(h.x - x) < h.w / 2 + 1.5 && Math.abs(h.z - z) < h.d / 2 + 1.5)) continue; const h = terrain(x, z); if (h < 2.2) continue; if (trees.some((q2) => Math.hypot(q2.x - x, q2.z - z) < 3.4)) continue; if (x > -12 && x < 0 && z < 0 && z > -34) continue; trees.push({ x, z, k: R() < 0.5 ? 'pine' : R() < 0.55 ? 'broad' : 'cherry', s: 0.8 + R() * 0.5 }); }
+  for (let i = 0; i < 420; i++) { const x = -140 + R() * 330, z = -56 + R() * 165; if (!free(x, z, 1.8) || placed.some((h) => Math.abs(h.x - x) < h.w / 2 + 1.5 && Math.abs(h.z - z) < h.d / 2 + 1.5)) continue; const h = terrain(x, z); if (h < 2.2) continue; if (trees.some((q2) => Math.hypot(q2.x - x, q2.z - z) < 3.4)) continue; if (x > -12 && x < 0 && z < 0 && z > -34) continue; trees.push({ x, z, k: R() < 0.5 ? 'pine' : R() < 0.55 ? 'broad' : 'cherry', s: 0.8 + R() * 0.5 }); }
   { // 나무끼리 파고들지 않게: 손으로 심은 나무를 먼저 두고 겹치는 나무는 뺀다
     const hand = trees.filter((o) => o.hand), rest = trees.filter((o) => !o.hand), keep = []; for (const o of [...hand, ...rest]) if (!keep.some((q2) => Math.hypot(q2.x - o.x, q2.z - o.z) < 2.15 * (q2.s + o.s))) keep.push(o); trees.length = 0; trees.push(...keep); }
   for (const o of trees) { o.y = terrainCut(o.x, o.z) - 0.15; o.seed = Math.floor(R() * 1e6); }
