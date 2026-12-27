@@ -69,7 +69,7 @@ export const SEG = {
     const n = o.n || 5, r = 1.95, gap = 4.32, W = 9.6; s.L = n * gap + 2.75; s.W = W; s.floor(0, 0, 0.6, W, 1.2); s.floor(0, 0, s.L - 0.6, W, 1.2); const e0 = R() < 0.5 ? 1 : -1;
     for (let i = 0; i < n; i++) { const v = (i % 2 ? -1 : 1) * e0 * (1.3 + R() * 1.0 + (o.k || 0) * 0.4), z = 1.2 + 0.32 + r + i * gap; s.add({ kind: 'drum', p: [0, -r + 0.05, z], q: qz(Math.PI / 2), look: { r, w: W, v, i }, parts: [{ s: cyl(r, W), role: 'floor' }], move: (t, q) => { q.q.premultiply(_q.setFromAxisAngle(X, v / r * t)); } }); }
     // 통 사이 골에 깔린 긴 베개: 골이 깊어 갇히는 일이 없게
-    for (let i = 0; i <= n; i++) { const z = i === n ? s.L - 1.42 : i ? 1.2 + 0.32 + r + (i - 0.5) * gap : 1.42; if (i === 0 || i === n) continue; s.add({ kind: 'rail', p: [0, -1.12, z], q: qz(Math.PI / 2), look: { r: 0.42, l: W - 1.2, c: 2 }, parts: [{ s: cap(0.42, W / 2 - 0.6), role: 'floor' }] }); }
+    for (let i = 0; i <= n; i++) { const end = i === 0 || i === n, z = i === n ? s.L - 1.42 : i ? 1.2 + 0.32 + r + (i - 0.5) * gap : 1.42, q = end ? 0.36 : 0.42; s.add({ kind: 'rail', p: [0, end ? -0.86 : -1.12, z], q: qz(Math.PI / 2), look: { r: q, l: W - 1.2, c: 2 }, parts: [{ s: cap(q, W / 2 - 0.6), role: 'floor' }] }); }
   },
   // 6. 회전판 갈아타기
   discs(s, o, R) {

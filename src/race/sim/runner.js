@@ -1,7 +1,7 @@
 // 달리는 흐물이. 사람과 경쟁자가 똑같은 몸을 쓴다: 달리기, 점프, 몸 날리기, 던지기, 가로채기.
 import { Vector3, Quaternion, clamp, wrapPi, V } from '../../sim/mathx.js';
 
-export const P = { mass: 50, r: 0.34, half: 0.26, ride: 0.3, run: 6.5, empty: 6.95, acc: 46, air: 17, wet: 7.5 };
+export const P = { mass: 50, r: 0.34, half: 0.26, ride: 0.3, run: 6.5, acc: 46, air: 17, wet: 7.5 };
 const _q = new Quaternion(), UP = V(0, 1, 0);
 
 export class Runner {
@@ -55,22 +55,25 @@ export class Runner {
     if (this.tilt.w < 0.99999) this.tilt.slerp(_q.identity(), 1 - Math.exp(-dt * 12));
 
     this._probe(v, dt, true); const wet = this.grounded && this.wet;
+    // 틈에 낀 몸: 발밑 광선은 비었는데 떨어지지도 않는다. 무언가 받치고 있으니 뛸 수 있다
+    this.propT = !this.grounded && Math.abs(v.y) < 1.4 && v.y - this.pv.y > -0.45 * g * dt ? (this.propT || 0) + dt : 0; const prop = this.propT > 0.1;
     let ix = inp.x, iz = inp.z; const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; } const wish = Math.min(1, il);
     // 몸 날리기: 배로 미끄러지는 동안에는 방향만 조금 튼다
+    if (this.diving && this.propT > 0.16) { this.diving = false; this.stun = 0.12; this.upT = 0.3; r.emit({ t: 'getup', p: this.idx }); }
     if (this.diving) {
       const h = Math.hypot(v.x - this.groundVel.x, v.z - this.groundVel.z); if (this.grounded && this.stateT > 0.08) { this.bellyT = (this.bellyT || 0) + dt; const f = wet ? 0 : 12 * dt / Math.max(h, 0.1), k = Math.max(0, 1 - f); b.setLinvel({ x: this.groundVel.x + (v.x - this.groundVel.x) * k, y: v.y, z: this.groundVel.z + (v.z - this.groundVel.z) * k }, true); if (this.bellyT > (wet ? 0.5 : 0.24) && (h < 3.2 || this.bellyT > 0.5) && !(wet && h > 5)) { this.diving = false; this.stun = 0.2; this.upT = 0.3; r.emit({ t: 'getup', p: this.idx }); } }
       const px = Math.cos(this.yaw), pz = -Math.sin(this.yaw), side = ix * px + iz * pz; b.applyImpulse({ x: px * side * 9 * P.mass * dt, y: 0, z: pz * side * 9 * P.mass * dt }, true); if (wet) this._slope(dt, 0.9); this._after(dt, v); return;
     }
     // 달리기
-    let sp = (held ? P.run * it.speed : P.empty); if (this.stun > 0) sp *= 0.32; if (this.info.pace) sp *= this.info.pace; const acc = this.stun > 0 || this.shoveT > 0 ? 12 : wet ? P.wet : this.grounded ? P.acc : P.air, tx = ix * sp + this.groundVel.x, tz = iz * sp + this.groundVel.z; let dx = (tx - v.x) / 0.075, dz = (tz - v.z) / 0.075;
+    let sp = P.run * it.speed * (held ? 1 : 1.05); /* 빈손이 조금 빠르지만, 버리고 달리는 게 이득일 만큼은 아니다 */ if (this.stun > 0) sp *= 0.32; if (this.info.pace) sp *= this.info.pace; const acc = this.stun > 0 || this.shoveT > 0 ? 12 : wet ? P.wet : this.grounded ? P.acc : P.air, tx = ix * sp + this.groundVel.x, tz = iz * sp + this.groundVel.z; let dx = (tx - v.x) / 0.075, dz = (tz - v.z) / 0.075;
     if (wet) { const n = this.groundN, hs = Math.hypot(n.x, n.z) || 1, dnx = n.x / hs, dnz = n.z / hs, along = dx * dnx + dz * dnz; if (hs > 0.05 && along < 0 && (ix * dnx + iz * dnz) >= -0.1) { dx -= along * dnx; dz -= along * dnz; } this._slope(dt, 0.82); const vv = Math.hypot(v.x, v.z); if (vv > 13.5) b.setLinvel({ x: v.x * 13.5 / vv, y: v.y, z: v.z * 13.5 / vv }, true); }
     if (!this.grounded && this.shoveT <= 0) { const vv = Math.hypot(v.x, v.z); if (vv > sp + 0.3) { const ux = v.x / vv, uz = v.z / vv, al = dx * ux + dz * uz; if (al < 0 && ix * ux + iz * uz > 0.1) { dx -= al * ux * 0.92; dz -= al * uz * 0.92; } } } // 뜬 동안에는 달려온 기세가 남는다
     const dl = Math.hypot(dx, dz); if (dl > acc) { dx *= acc / dl; dz *= acc / dl; } b.applyImpulse({ x: dx * P.mass * dt, y: 0, z: dz * P.mass * dt }, true);
     this.slideK += ((wet && Math.hypot(v.x, v.z) > 6 ? 1 : 0) - this.slideK) * Math.min(1, dt * 7);
     if (wish > 0.12) { const w = Math.atan2(ix, iz), k = wrapPi(w - this.yaw), top = 13.5 * dt; this.yaw = wrapPi(this.yaw + clamp(k, -top, top)); }
     // 점프, 공중에서 한 번 더 누르면 몸 날리기
-    if (jp) { if (!this.grounded && this.air > 0.12 && this.stun <= 0 && !(v.y < -3 && this.gap < 0.8)) this.dive(); else this.jumpBuf = 0.15; } // 땅에 닿기 직전에 누른 것은 다음 점프로 받아 준다
-    if (this.jumpBuf > 0 && (this.grounded || this.air < 0.1) && this.jumpCd <= 0 && this.stun < 0.1) { const vj = held ? it.vJ : 7.15; b.setLinvel({ x: v.x, y: Math.max(v.y, 0) * 0.3 + vj + Math.max(0, this.groundVel.y) * 0.6, z: v.z }, true); this.grounded = false; this.air = 0.11; this.jumpBuf = 0; this.jumpCd = 0.18; this.jumped = true; r.emit({ t: 'jump', p: this.idx, pos: this.pos.clone() }); }
+    if (jp) { if (!this.grounded && !prop && this.air > 0.12 && this.stun <= 0 && !(v.y < -3 && this.gap < 0.8)) this.dive(); else this.jumpBuf = 0.15; } // 땅에 닿기 직전에 누른 것은 다음 점프로 받아 준다
+    if (this.jumpBuf > 0 && (this.grounded || prop || this.air < 0.1) && this.jumpCd <= 0 && this.stun < 0.1) { const vj = held ? it.vJ : 7.15; b.setLinvel({ x: v.x, y: Math.max(v.y, 0) * 0.3 + vj + Math.max(0, this.groundVel.y) * 0.6, z: v.z }, true); this.grounded = false; this.air = 0.11; this.jumpBuf = 0; this.jumpCd = 0.18; this.jumped = true; r.emit({ t: 'jump', p: this.idx, pos: this.pos.clone() }); }
     // 살짝 누르면 낮게
     if (this.jumped && !inp.jump && v.y > 3.2 && !this.grounded) { b.setLinvel({ x: v.x, y: v.y - 26 * dt, z: v.z }, true); }
     if (ap && this.actCd <= 0 && this.stun <= 0) { if (held) this.throwIt(); else this.snatch(); }
