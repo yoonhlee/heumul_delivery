@@ -28,12 +28,12 @@ vec4 tx(int k){ return texelFetch(uBone, ivec2(k, int(aid + 0.5)), 0); }
 float bell(float x){ return exp(-x * x); }
 // 낱말이 몸을 바꾼다 (뼈에 붙이기 전, 서 있는 몸의 좌표에서). w: 낱말, s: 세기 0~2, f: 팔딱 방향, t: 시간
 vec3 wdef(vec3 q, float w, float s, float f, float t){ float y = q.y, k = 1.0;
-  if (w < 0.5) { k = 1.0 + s * (0.20 * bell((y - 0.46) / 0.30) + 0.03); q.y = y * (1.0 - 0.050 * s) - 0.02 * s * bell((y - 0.9) / 0.3); } // 무거운: 아랫배가 축 처진다
-  else if (w < 1.5) { k = 1.0 + s * (0.19 * bell((y - 0.94) / 0.36) - 0.05 * (1.0 - smoothstep(0.1, 0.5, y))); q.y += s * 0.035 * smoothstep(0.4, 1.4, y); } // 둥둥: 위가 풍선처럼 부푼다
-  else if (w < 2.5) { float a = atan(q.x, q.z); k = 1.0 - 0.045 * s * smoothstep(0.3, 0.9, y) + s * 0.022 * sin(y * 15.0 + t * 5.0 + sin(a * 3.0) * 1.4) * smoothstep(1.25, 0.95, y); q.y += s * 0.03 * smoothstep(0.5, 1.5, y); } // 미끌: 물줄기가 흘러내린다
+  if (w < 0.5) { k = 1.0 + s * (0.30 * bell((y - 0.42) / 0.27) - 0.05 * smoothstep(0.85, 1.2, y) + 0.03); q.y = y * (1.0 - 0.085 * s) - 0.03 * s * bell((y - 0.9) / 0.3); } // 무거운: 아랫배가 축 처진다
+  else if (w < 1.5) { k = 1.0 + s * (0.27 * bell((y - 0.98) / 0.36) - 0.13 * (1.0 - smoothstep(0.15, 0.62, y))); q.y += s * 0.060 * smoothstep(0.4, 1.4, y); } // 둥둥: 위가 풍선처럼 부푼다
+  else if (w < 2.5) { float a = atan(q.x, q.z); k = 1.0 - 0.095 * s * smoothstep(0.3, 0.9, y) + 0.07 * s * bell((y - 0.16) / 0.16) + s * 0.024 * sin(y * 15.0 + t * 5.0 + sin(a * 3.0) * 1.4) * smoothstep(1.25, 0.95, y); q.y += s * 0.085 * smoothstep(0.4, 1.5, y); } // 미끌: 물줄기가 흘러내린다
   else if (w < 3.5) { q += s * 0.006 * vec3(sin(t * 61.0 + y * 9.0), sin(t * 53.0), sin(t * 71.0 + y * 7.0)) * smoothstep(0.1, 0.6, y); } // 깨질라: 바들바들
-  else if (w < 4.5) { q.x += s * 0.050 * sin(y * 5.2 - t * 10.0) * smoothstep(0.1, 1.2, y) + f * 0.13 * sin(y * 2.1) * smoothstep(0.0, 1.4, y); k = 1.0 + s * 0.05 * bell((y - 0.75) / 0.25); } // 팔딱: 물고기처럼 몸을 꼰다
-  else { float rg = sin(y * 27.0); k = 1.0 + s * 0.050 * rg * smoothstep(0.42, 0.55, y) * smoothstep(1.10, 0.98, y) + 0.04 * s; q.y += s * 0.040 * sin(t * 9.5) * y; } // 출렁: 용수철 주름
+  else if (w < 4.5) { q.x += s * 0.085 * sin(y * 5.2 - t * 10.0) * smoothstep(0.1, 1.0, y) + f * 0.13 * sin(y * 2.1) * smoothstep(0.0, 1.4, y); k = 1.0 + s * 0.05 * bell((y - 0.75) / 0.25); } // 팔딱: 물고기처럼 몸을 꼰다
+  else { float rg = sin(y * 24.0); k = 1.0 + s * 0.085 * rg * smoothstep(0.36, 0.50, y) * smoothstep(1.10, 0.98, y) + 0.03 * s; q.y += s * 0.055 * sin(t * 9.5) * y; } // 출렁: 용수철 주름
   q.xz *= k; return q; }
 void main(){
   vec3 p, n; vec4 inf = tx(31), a = tx(32), b = tx(33); uFace = vec4(inf.xyz, 1.0); uYaw = inf.w; uCol = a.rgb; vPat = a.a; vCol2 = b.rgb; uHit = b.a; vNum = tx(34).x; vSty = tx(34).z; vM = 0.0; vC = vec3(1.0); vO = position; uR = 0.31; vec4 mu = tx(36); vWd = tx(37);
