@@ -1,6 +1,6 @@
 // 배달 대회의 글자판. 전부 택배 종이로 만든다: 송장, 도장, 배송 결과표, 수령증, 그리고 접은 말딱지.
 import { TAG } from './view/atlas.js';
-import { SHORT, KO } from './sim/item.js';
+import { SHORT, KO, MINE, FOE } from './sim/item.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), $ = (s, r) => r.querySelector(s);
 const bars = (seed, n = 34) => { let x = 0, s = (seed >>> 0) || 7, o = ''; for (let i = 0; i < n; i++) { s = (Math.imul(s, 1103515245) + 12345) >>> 0; const w = 1 + ((s >>> 16) % 3); if (!(i & 1)) o += `M${x} 0h${w}v20h-${w}z`; x += w; } return `<svg class="bc" viewBox="0 0 ${x} 20" preserveAspectRatio="none"><path d="${o}"/></svg>`; };
@@ -48,7 +48,7 @@ export class RaceUI {
   // 내 송장
   item(o) { const w = this.w; $('.av', w).textContent = o.adv; $('.aj', w).innerHTML = chip(o.id, o.lv); $('.nn', w).textContent = o.noun; $('.g', w).textContent = o.broke ? '이어 붙이는 중' : o.good; $('.b', w).textContent = o.broke ? '' : o.bad; w.classList.toggle('stk', o.tag); w.classList.toggle('broke', o.broke); w.classList.remove('hit'); void w.offsetWidth; w.classList.add('hit'); }
   left(k) { this.w.style.setProperty('--t', k.toFixed(3)); this.w.classList.toggle('end', k > 0 && k < 0.2); }
-  hand(adj, a, b) { this.h.classList.toggle('on', !!adj); if (!adj) return; $('.c', this.h).innerHTML = chip(adj); $('.ks', this.h).innerHTML = `<span><kbd>${a}</kbd>던지기</span><span><kbd>${b}</kbd>내게 붙이기</span>`; this.h.classList.remove('hit'); void this.h.offsetWidth; this.h.classList.add('hit'); }
+  hand(adj, a, b) { this.h.classList.toggle('on', !!adj); if (!adj) return; $('.c', this.h).innerHTML = chip(adj); $('.ks', this.h).innerHTML = `<span><kbd>${a}</kbd>던지기<em class="n">${FOE[adj]}</em></span><span><kbd>${b}</kbd>내게 붙이기<em>${MINE[adj]}</em></span>`; this.h.classList.remove('hit'); void this.h.offsetWidth; this.h.classList.add('hit'); }
   say(t, hex, cls = '') { const d = document.createElement('div'); d.className = `ln ${cls}`; d.innerHTML = `${hex ? `<i style="background:${hex}"></i>` : ''}<span>${t}</span>`; this.feed.append(d); while (this.feed.children.length > 4) this.feed.firstChild.remove(); this.after(3.4, () => d.classList.add('off')); this.after(3.8, () => d.remove()); }
   hint(t) { if (t === this._h) return; this._h = t; if (t) this.tipE.innerHTML = t; this.tipE.classList.toggle('on', !!t); }
   // 소개: 송장 한 장이 미끄러져 들어오고, 품명이 도장처럼 찍힌다

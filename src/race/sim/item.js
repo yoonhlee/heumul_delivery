@@ -10,6 +10,10 @@ const S = [0, 0.5, 1.1, 2.0];
 export const GOOD = { heavy: '바람에도 끄떡없고 다 부숴요', floaty: '한 번에 멀리 뛰어요', slippery: '빠르게 미끄러져요', fragile: '몸이 가벼워 빨라요', flopping: '옆 사람을 쳐내요', bouncy: '높이 튀어 올라요' };
 export const BAD = { heavy: '느리고 낮게 뛰어요', floaty: '바람에 날아가요', slippery: '잘 못 꺾어요', fragile: '부딪히면 와장창', flopping: '제멋대로 튀어요', bouncy: '쉴 새 없이 튀어요' };
 
+// 손에 든 딱지 옆에 적는 짧은 말: 내게 붙이면 / 앞사람에게 던지면
+export const MINE = { heavy: '다 부숴요', floaty: '멀리 뛰어요', slippery: '빨라져요', fragile: '가볍고 빨라요', flopping: '옆을 쳐내요', bouncy: '높이 뛰어요' };
+export const FOE = { heavy: '느려져요', floaty: '바람에 날려요', slippery: '못 꺾어요', fragile: '잘 깨져요', flopping: '멋대로 튀어요', bouncy: '계속 튀어요' };
+
 const memo = {};
 export function tune(adj, lv) {
   const k = adj + lv; if (memo[k]) return memo[k];
