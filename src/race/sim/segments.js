@@ -132,11 +132,11 @@ export const SEG = {
   },
   // 13. 수박 비탈: 과일 트럭에서 굴러떨어지는 수박을 거슬러 오른다. 무거우면 박살 낸다
   melons(s, o, R) {
-    s.want = ['heavy', 'fragile']; const L = 38, rise = 9.2, a = Math.atan2(rise, L - 4), W = 13.4, r = 1.08, v = 5.5 + (o.k || 0), sl = (L - 4) / Math.cos(a); s.L = L; s.W = W; s.dy = rise; roof(s, 0, 0, 1, W, 2); roof(s, 0, rise, L - 1, W, 2); s.add({ kind: 'ramp', p: [0, rise / 2 - 0.45 / Math.cos(a), L / 2], rx: -a, look: { w: W, h: 0.9, l: sl + 0.1 }, parts: [{ s: box(W, 0.9, sl + 0.1), role: 'floor' }] });
-    const yAt = (z) => clamp((z - 2) / (L - 4), 0, 1) * rise; s.rise = yAt; const lanes = [-4.95, -1.65, 1.65, 4.95], per = 5.8 - (o.k || 0) * 0.5; s.pipes = lanes;
+    s.want = ['heavy', 'fragile']; const L = 38, rise = 9.2, a = Math.atan2(rise, L - 4), W = 13.4, r = 1.08, v = 4.9 + (o.k || 0), sl = (L - 4) / Math.cos(a); s.L = L; s.W = W; s.dy = rise; roof(s, 0, 0, 1, W, 2); roof(s, 0, rise, L - 1, W, 2); s.add({ kind: 'ramp', p: [0, rise / 2 - 0.45 / Math.cos(a), L / 2], rx: -a, look: { w: W, h: 0.9, l: sl + 0.1 }, parts: [{ s: box(W, 0.9, sl + 0.1), role: 'floor' }] });
+    const yAt = (z) => clamp((z - 2) / (L - 4), 0, 1) * rise; s.rise = yAt; const lanes = [-5.1, -1.7, 1.7, 5.1], per = 7.4 - (o.k || 0) * 0.5; s.pipes = lanes;
     for (const e of [-1, 1]) s.add({ kind: 'bank', p: [e * (W / 2 - 0.1), rise / 2 + 0.3, L / 2], rx: -a, look: { w: 0.3, h: 0.9, l: sl, e, wall: 1 }, parts: [{ s: box(0.3, 0.9, sl), role: 'solid' }] });
     lanes.forEach((x, i) => { const off = (i * 0.37 + R() * 0.12) * per; const T = (L + 5) / v + 0.62, N = Math.ceil(T / per); for (let k = 0; k < N; k++) s.add({ kind: 'melon', p: [x, 0, 0], look: { r, seed: i * 10 + k }, st: { gone: -9 }, parts: [{ s: ball(r), role: 'hit', pow: 0.85 }], live: (b) => b.st.gone < 0, step(b, race, dt) { if (b.st.gone > 0) b.st.gone -= dt; }, place: (q, b, t) => { const u = (frac((t + off) / (per * N) + k / N)) * per * N, F = 0.62, d = Math.max(0, u - F) * v, z = L - 0.6 - d; q.p.z = z; const over = Math.max(0, 0.4 - z); q.p.y = yAt(z) + r / Math.cos(a) * 1.0 - 0.02 - over * over * 1.6 - (d > L + 4.6 ? 30 : 0) + (u < F ? 4.0 * (1 - (u / F) * (u / F)) : 0); q.q.setFromAxisAngle(X, -d / r); q.p.x += Math.sin(d * 0.21 + i) * 0.12; } }); });
-    s.blocks = []; for (const [z, xs] of [[10, [-3.3, 3.3]], [18.5, [0]], [27, [-3.3, 3.3]]]) for (const x of xs) { s.blocks.push([x, z]); s.add({ kind: 'block', p: [x, yAt(z) + 0.6, z], rx: -a, look: { w: 1.05, h: 1.35, l: 0.8 }, parts: [{ s: box(1.05, 1.35, 0.8), role: 'solid' }] }); }
+    s.blocks = []; for (const [z, xs] of [[10, [-3.4, 3.4]], [18.5, [0]], [27, [-3.4, 3.4]]]) for (const x of xs) { s.blocks.push([x, z]); s.add({ kind: 'block', p: [x, yAt(z) + 0.6, z], rx: -a, look: { w: 1.05, h: 1.35, l: 0.8 }, parts: [{ s: box(1.05, 1.35, 0.8), role: 'solid' }] }); }
   },
   // 14. 떡메 사이 빠져나가기: 맞으면 납작해진다
   mallets(s, o, R) {

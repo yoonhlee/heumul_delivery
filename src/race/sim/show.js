@@ -11,6 +11,9 @@ const NAMES = ['달려라두부', '1등아니면안가', '느긋한감자', '배
 const LOOKS = [['#ffb300', '#fff3cf', 1], ['#16b86a', '#ffe14d', 2], ['#8a4dff', '#ffffff', 5], ['#ff7a1a', '#7a2a00', 6], ['#00b3c7', '#ffffff', 4], ['#ff5fa8', '#fff0f6', 2], ['#c7d92a', '#2f6b1c', 1], ['#5a6cff', '#ffd23f', 3], ['#f4f1e6', '#262a33', 6], ['#b0672f', '#ffe3b8', 4], ['#efb48c', '#ffffff', 7], ['#2fd0a0', '#1b4d7a', 3], ['#e04bd8', '#ffe14d', 1], ['#7fc4ff', '#ffffff', 2], ['#3a4256', '#ff9a2e', 5], ['#ffd76b', '#d9480f', 7], ['#9be15d', '#ffffff', 5], ['#84305f', '#ffd9e6', 4], ['#a78bfa', '#3b1f7a', 2], ['#38bdf8', '#0b3b66', 1]];
 export const MINE = [['#ff4b3e', '#ff4b3e', 0], ['#1f9bff', '#1f9bff', 0]];
 
+// 판마다 [경쟁자 솜씨 곱, 걸음 곱]. 첫판은 처음 온 사람이 셋 중 둘은 넘어가게, 결승은 다섯 번에 한 번쯤 이기게 맞췄다 (사람 흉내로 잰 값)
+const EASE = [[0.60, 0.935], [0.60, 0.935], [0.46, 0.85]];
+
 export class Show {
   constructor(o) { // { seed, humans: ['이름', …], rounds, mine: [{ noun, adj }] }
     this.seed = o.seed >>> 0; const R = this.R = mulberry32(this.seed ^ 0x5bd1e995), pick = (l) => l.splice(Math.floor(R() * l.length), 1)[0], nm = [...NAMES], lk = [...LOOKS], no = Array.from({ length: 98 }, (_, i) => i + 1); this.humans = o.humans; this.round = -1; this.n = 20;
@@ -24,7 +27,7 @@ export class Show {
   get cur() { return this.rounds[this.round]; }
   alive() { return this.roster.filter((r) => !r.out); }
   next() { // 다음 판에 필요한 것
-    this.round++; const r = this.cur, L = this.alive(), final = this.round === this.rounds.length - 1; this.course = new Course(COURSES[r.id], (this.seed + this.round * 7919) >>> 0); return { course: this.course, quota: Math.min(r.q, L.length), final, seed: (this.seed * 3 + this.round * 101 + 1) >>> 0, runners: L.map((e) => ({ name: e.name, human: e.human, noun: e.noun, adj: e.adj, skill: (e.skill ?? 0.8) * [0.62, 0.6, 0.6][Math.min(2, this.round + 3 - this.rounds.length)], spite: e.spite, id: e.id })) };
+    this.round++; const r = this.cur, L = this.alive(), final = this.round === this.rounds.length - 1; this.course = new Course(COURSES[r.id], (this.seed + this.round * 7919) >>> 0); return { course: this.course, quota: Math.min(r.q, L.length), final, seed: (this.seed * 3 + this.round * 101 + 1) >>> 0, runners: L.map((e) => ({ name: e.name, human: e.human, noun: e.noun, adj: e.adj, skill: (e.skill ?? 0.8) * EASE[Math.min(2, this.round + 3 - this.rounds.length)][0], pace: e.human >= 0 ? 1 : EASE[Math.min(2, this.round + 3 - this.rounds.length)][1] + 0.05 * (e.skill ?? 0.8), spite: e.spite, id: e.id })) };
   }
   end(race) { const res = race.runners.map((r) => ({ id: r.info.id, place: r.place, time: r.time, s: r.L.s, falls: r.falls, stats: r.stats })).sort((a, b) => (a.place || 99) - (b.place || 99) || b.s - a.s); res.forEach((q, i) => { q.rank = i + 1; const e = this.roster[q.id]; e.places.push(q.rank); if (!q.place) { e.out = true; e.outAt = this.round; e.rank = q.rank; } else if (this.round === this.rounds.length - 1) e.rank = 1; }); return res; }
 }
