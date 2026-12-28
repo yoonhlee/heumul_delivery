@@ -34,9 +34,11 @@ export class Runner {
   }
   throwIt() { const a = this.hand, to = this.aim(); this.hand = null; this.pickCd = 0.35; this.actCd = 0.45; this.throwT = 0.34; this.stats.thrown++; this.race.fling(this, a, to); if (to) { const w = Math.atan2(to.pos.x - this.pos.x, to.pos.z - this.pos.z); this.faceT = 0.2; this.face = w; } }
   // 빈손: 코앞 사람의 딱지를 떼어 내 손에 쥔다
+  near() {
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let best = null, bd = 1.9; for (const o of this.race.runners) { if (o === this || !o.tag || o.state === 'done' || o.out || o.safe > 0) continue; const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(o.pos.y - this.pos.y) < 1.2 && (dx * s + dz * c) / (d || 1) > 0.2) { bd = d; best = o; } } return best;
+  }
   snatch() {
-    this.actCd = 0.5; this.slapT = 0.3; const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let best = null, bd = 1.9; for (const o of this.race.runners) { if (o === this || !o.tag || o.state === 'done' || o.out || o.safe > 0) continue; const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(o.pos.y - this.pos.y) < 1.2 && (dx * s + dz * c) / (d || 1) > 0.2) { bd = d; best = o; } }
-    this.race.emit({ t: 'reach', p: this.idx, ok: !!best }); if (!best) return false; const a = best.peel('taken'); this.hand = a; this.pickCd = 0.3; this.stats.peel++; this.race.emit({ t: 'taken', p: this.idx, from: best.idx, adj: a, pos: best.pos.clone() }); return true;
+    this.actCd = 0.5; this.slapT = 0.3; const best = this.near(); this.race.emit({ t: 'reach', p: this.idx, ok: !!best }); if (!best) return false; const a = best.peel('taken'); this.hand = a; this.pickCd = 0.3; this.stats.peel++; this.race.emit({ t: 'taken', p: this.idx, from: best.idx, adj: a, pos: best.pos.clone() }); return true;
   }
 
   // ── 맞기 ──

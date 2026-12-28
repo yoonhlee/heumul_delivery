@@ -23,3 +23,6 @@ export function tune(adj, lv) {
   o.vJ = 7.15 * o.jump; o.g = GRAV * o.grav; return (memo[k] = o);
 }
 export const say = (w, noun = '') => `${ADV[w.lv]} ${KO[w.adj]}${noun ? ' ' + noun : ''}`;
+export const THING = { giraffe: '기린', cake: '케이크', sloth: '나무늘보', fridge: '냉장고', fish: '물고기', glass: '유리잔' };
+// 세 낱말로 나눈다: 부사, 형용사, 명사
+export const words = (w, noun) => ({ adv: { id: ADVID[w.lv], ko: ADV[w.lv] }, adj: { id: w.adj, ko: KO[w.adj] }, noun: { id: noun, ko: THING[noun] }, name: say(w, THING[noun]) });

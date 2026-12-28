@@ -5,7 +5,7 @@ import { jellyMaterial, mk } from '../../view/materials.js';
 import { nearify, nearVert, nearOn, meAt } from './kit.js';
 import { meshSDF, smin, ell, cone } from '../../view/sdf.js';
 
-export const MAX = 26, TX = 36; // 한 사람당 텍셀 수
+export const MAX = 26, TX = 40; // 한 사람당 텍셀 수
 const REST = [[0, 0.46, 0], [0, 0.72, 0], [0, 1.06, 0.01], [0.15, 0.44, 0], [0.155, 0.075, 0.03], [-0.15, 0.44, 0], [-0.155, 0.075, 0.03]];
 const INV = REST.map((r) => new T.Matrix4().makeTranslation(-r[0], -r[1], -r[2]));
 
@@ -23,14 +23,29 @@ function geometry() {
 const VERT = /* glsl */`
 uniform highp sampler2D uBone; uniform sampler2D uTint; attribute vec4 bi, bw; attribute float part, aid;
 ${nearVert}
-varying vec3 vP, vN, vC, vO; varying float vM; flat varying vec3 uCol, vCol2; flat varying vec4 uFace; flat varying float uYaw, uR, uHit, vPat, vNum, vSty;
+varying vec3 vP, vN, vC, vO; varying float vM; flat varying vec4 vWd; flat varying vec3 uCol, vCol2; flat varying vec4 uFace; flat varying float uYaw, uR, uHit, vPat, vNum, vSty;
 vec4 tx(int k){ return texelFetch(uBone, ivec2(k, int(aid + 0.5)), 0); }
+float bell(float x){ return exp(-x * x); }
+// 낱말이 몸을 바꾼다 (뼈에 붙이기 전, 서 있는 몸의 좌표에서). w: 낱말, s: 세기 0~2, f: 팔딱 방향, t: 시간
+vec3 wdef(vec3 q, float w, float s, float f, float t){ float y = q.y, k = 1.0;
+  if (w < 0.5) { k = 1.0 + s * (0.20 * bell((y - 0.46) / 0.30) + 0.03); q.y = y * (1.0 - 0.050 * s) - 0.02 * s * bell((y - 0.9) / 0.3); } // 무거운: 아랫배가 축 처진다
+  else if (w < 1.5) { k = 1.0 + s * (0.19 * bell((y - 0.94) / 0.36) - 0.05 * (1.0 - smoothstep(0.1, 0.5, y))); q.y += s * 0.035 * smoothstep(0.4, 1.4, y); } // 둥둥: 위가 풍선처럼 부푼다
+  else if (w < 2.5) { float a = atan(q.x, q.z); k = 1.0 - 0.045 * s * smoothstep(0.3, 0.9, y) + s * 0.022 * sin(y * 15.0 + t * 5.0 + sin(a * 3.0) * 1.4) * smoothstep(1.25, 0.95, y); q.y += s * 0.03 * smoothstep(0.5, 1.5, y); } // 미끌: 물줄기가 흘러내린다
+  else if (w < 3.5) { q += s * 0.006 * vec3(sin(t * 61.0 + y * 9.0), sin(t * 53.0), sin(t * 71.0 + y * 7.0)) * smoothstep(0.1, 0.6, y); } // 깨질라: 바들바들
+  else if (w < 4.5) { q.x += s * 0.050 * sin(y * 5.2 - t * 10.0) * smoothstep(0.1, 1.2, y) + f * 0.13 * sin(y * 2.1) * smoothstep(0.0, 1.4, y); k = 1.0 + s * 0.05 * bell((y - 0.75) / 0.25); } // 팔딱: 물고기처럼 몸을 꼰다
+  else { float rg = sin(y * 27.0); k = 1.0 + s * 0.050 * rg * smoothstep(0.42, 0.55, y) * smoothstep(1.10, 0.98, y) + 0.04 * s; q.y += s * 0.040 * sin(t * 9.5) * y; } // 출렁: 용수철 주름
+  q.xz *= k; return q; }
 void main(){
-  vec3 p, n; vec4 inf = tx(31), a = tx(32), b = tx(33); uFace = vec4(inf.xyz, 1.0); uYaw = inf.w; uCol = a.rgb; vPat = a.a; vCol2 = b.rgb; uHit = b.a; vNum = tx(34).x; vSty = tx(34).z; vM = 0.0; vC = vec3(1.0); vO = position; uR = 0.31;
+  vec3 p, n; vec4 inf = tx(31), a = tx(32), b = tx(33); uFace = vec4(inf.xyz, 1.0); uYaw = inf.w; uCol = a.rgb; vPat = a.a; vCol2 = b.rgb; uHit = b.a; vNum = tx(34).x; vSty = tx(34).z; vM = 0.0; vC = vec3(1.0); vO = position; uR = 0.31; vec4 mu = tx(36); vWd = tx(37);
   if (part < 0.5) {
-    p = vec3(0.0); n = vec3(0.0); for (int i = 0; i < 4; i++) { float w = i == 0 ? bw.x : i == 1 ? bw.y : i == 2 ? bw.z : bw.w; if (w <= 0.0) continue; int k = int((i == 0 ? bi.x : i == 1 ? bi.y : i == 2 ? bi.z : bi.w) + 0.5) * 3; vec4 r0 = tx(k), r1 = tx(k + 1), r2 = tx(k + 2), q = vec4(position, 1.0); p += w * vec3(dot(r0, q), dot(r1, q), dot(r2, q)); n += w * vec3(dot(r0.xyz, normal), dot(r1.xyz, normal), dot(r2.xyz, normal)); }
+    vec3 bp = position, bn = normal; if (vWd.y > 0.01) { bp = wdef(position, vWd.x, vWd.y, vWd.z, vWd.w); vec3 t1 = normalize(abs(normal.y) < 0.9 ? cross(normal, vec3(0.0, 1.0, 0.0)) : cross(normal, vec3(1.0, 0.0, 0.0))), t2 = cross(normal, t1); vec3 A = wdef(position + t1 * 0.012, vWd.x, vWd.y, vWd.z, vWd.w) - bp, B = wdef(position + t2 * 0.012, vWd.x, vWd.y, vWd.z, vWd.w) - bp; bn = cross(A, B); bn = normalize(bn) * sign(dot(bn, normal) + 1e-9); }
+    p = vec3(0.0); n = vec3(0.0); for (int i = 0; i < 4; i++) { float w = i == 0 ? bw.x : i == 1 ? bw.y : i == 2 ? bw.z : bw.w; if (w <= 0.0) continue; int k = int((i == 0 ? bi.x : i == 1 ? bi.y : i == 2 ? bi.z : bi.w) + 0.5) * 3; vec4 r0 = tx(k), r1 = tx(k + 1), r2 = tx(k + 2), q = vec4(bp, 1.0); p += w * vec3(dot(r0, q), dot(r1, q), dot(r2, q)); n += w * vec3(dot(r0.xyz, bn), dot(r1.xyz, bn), dot(r2.xyz, bn)); }
     { float sy = tx(25).w, sx = 1.0 + 0.39 * (1.0 - sy); n /= vec3(sx * sx, sy * sy, sx * sx); } // 납작해진 몸의 법선
     n = normalize(n);
+    if (mu.w > 0.001) { // 녹기: 머리는 웅덩이 한가운데로, 발은 가장자리로 흘러 퍼진다
+      vec4 S = tx(38), G = tx(39); float h = clamp(position.y / 1.52, 0.0, 1.0), m = smoothstep(0.0, 1.0, clamp(mu.w * 1.55 - (1.0 - h) * 0.0 - h * 0.55, 0.0, 1.0)), u = 1.0 - h; float cy = cos(uYaw), sy = sin(uYaw), rr = length(position.xz), an = atan(position.x, position.z); vec2 o = rr > 1e-4 ? position.xz / rr : vec2(0.0, 1.0); float rf = mix(0.30, 0.19, smoothstep(0.88, 1.0, h)), in_ = min(1.0, rr / rf);
+      float Rm = mix(0.70, 0.98, S.w), Hm = mix(0.30, 0.15, S.w), q = pow(u, 0.52) * in_, wob = 1.0 + 0.09 * sin(an * 3.0 + vWd.w * 3.1) + 0.06 * sin(an * 5.0 - vWd.w * 4.3 + 1.0) + S.w * 0.10 * sin(an * 9.0 + 2.0); float r = Rm * q * mix(1.0, wob, q); float y = Hm * (1.0 - pow(q, 2.8)) + 0.012 * sin(q * 14.0 - vWd.w * 11.0) * (1.0 - q);
+      vec2 w = vec2(cy * o.x + sy * o.y, cy * o.y - sy * o.x) * r; float al = dot(w, S.xy); w += S.xy * al * S.z - S.xy * S.z * 0.10; float sl = -(G.x * w.x + G.z * w.y) / max(G.y, 0.5); vec3 pp = vec3(mu.x + w.x, mu.y + max(y, 0.0) + 0.008 + sl, mu.z + w.y); float dy = Hm * 2.8 * pow(max(q, 0.0), 1.8) / Rm; vec3 pn = normalize(vec3(w.x, 0.0, w.y) / max(length(w), 1e-3) * dy + vec3(G.x, G.y, G.z)); p = mix(p, pp, m); n = normalize(mix(n, pn, m)); }
   } else {
     int o = 21 + ((part < 1.5 || (part > 2.5 && part < 3.5)) ? 0 : 5); vec4 A = tx(o), B = tx(o + 1), C = tx(o + 2), D = tx(o + 3), E = tx(o + 4); uR = 0.085; vO = vec3(0.0, -9.0, -9.0); if (abs(vPat - 3.0) < 0.5 && o == 21) uCol = vCol2; /* 반반 무늬는 팔도 제 쪽 색 */
     if (part < 2.5) {
@@ -44,7 +59,7 @@ void main(){
 }`;
 
 export class Crowd {
-  constructor(scene, num) {
+  constructor(scene) {
     this.data = new Float32Array(MAX * TX * 4); this.tex = new T.DataTexture(this.data, TX, MAX, T.RGBAFormat, T.FloatType); this.tex.magFilter = this.tex.minFilter = T.NearestFilter; this.tex.needsUpdate = true;
     this.geo = geometry(); this.ids = new Float32Array(MAX).map((_, i) => i); this.idA = new T.InstancedBufferAttribute(this.ids, 1); this.geo.setAttribute('aid', this.idA); this.geo.instanceCount = 0;
     const j = jellyMaterial('#ffffff', { face: true }); let F = j.fragmentShader; const cut = (a, b) => { if (!F.includes(a)) throw new Error('젤리 셰이더가 바뀌었어요: ' + a); F = F.replace(a, b); };
@@ -59,21 +74,21 @@ export class Crowd {
         else if (st < 4.5) { md = arcD(m, 0.036, 8.0) - 0.0078; float tg = (length((m - vec2(0.014, -0.016)) / vec2(0.014, 0.020)) - 1.0) * 0.014; pk = (1.0 - smoothstep(-aa * 0.5, aa * 0.5, tg)) * step(m.y, -0.002); } // 메롱
         else md = min((length((m - vec2(0.0, -0.004)) / vec2(0.013, 0.016)) - 1.0) * 0.013, seg2(p, c + vec2(-0.034, 0.098), c + vec2(0.034, 0.084)) - 0.0095); // 멍한 얼굴
         float mm = (1.0 - smoothstep(-aa * 0.5, aa * 0.5, md)) * max(calm, step(0.5, uFace.y)); mk = max(mk, mm); pk *= calm; if (st < 0.5 || (st > 2.5 && st < 3.5)) pk = max(pk, 0.42 * calm * smoothstep(1.0, 0.2, length((p - vec2(0.178, 1.176)) / vec2(0.034, 0.022)))); } if (uFace.y > -0.5) return vec3(max(k, mk), gl * k, pk); return`);
-    cut('uniform vec3 uCol; uniform float uHit, uYaw, uR, uPz, uJrOn; uniform vec4 uFace;', 'flat varying vec3 uCol, vCol2; flat varying vec4 uFace; flat varying float uYaw, uR, uHit, vPat, vNum, vSty; uniform float uPz, uJrOn; uniform sampler2D uNum;');
-    cut('vec3 col = uCol,', PATTERN + 'vec3 col = base,'); cut('c = mix(c, vec3(1.6, 1.4, 1.2), uHit * 0.5);', VEST + 'c = mix(c, vec3(1.6, 1.4, 1.2), uHit * 0.5);');
+    cut('uniform vec3 uCol; uniform float uHit, uYaw, uR, uPz, uJrOn; uniform vec4 uFace;', 'flat varying vec4 vWd; flat varying vec3 uCol, vCol2; flat varying vec4 uFace; flat varying float uYaw, uR, uHit, vPat, vNum, vSty; uniform float uPz, uJrOn;');
+    cut('float nv = sat(dot(N, V)), nl = dot(N, Lc);', SKIN_N + 'float nv = sat(dot(N, V)), nl = dot(N, Lc);'); cut('vec3 col = uCol,', PATTERN + 'vec3 col = base,'); cut('vec3 fc = face(vO);', SKIN + 'vec3 fc = face(vO);');
     cut('// 얼굴: 점 눈 두 개.', 'float arcD(vec2 p, float w, float k){ float x = clamp(p.x, -w, w); for (int i = 0; i < 3; i++) { float g = k * (x * x - w * w * 0.5) - p.y; x = clamp(x - ((x - p.x) + 2.0 * k * x * g) / (1.0 + 4.0 * k * k * x * x), -w, w); } return length(p - vec2(x, k * (x * x - w * w * 0.5))); }\n    // 얼굴: 점 눈 두 개.');
     cut('c = mix(c, vec3(1.35), fc.y);', 'c = mix(c, vec3(1.35), fc.y); c = mix(c, vec3(0.92, 0.22, 0.24) * (amb * 0.8 + uSunCol * 0.22 * mix(0.4, 1.0, sh)), fc.z);');
     cut('smoothstep(0.1, 0.9, len)); }', 'smoothstep(0.1, 0.9, len)); if (uR < 0.2) clr *= 0.7; }'); // 팔은 가늘어서 몸보다 너무 맑아 보이므로 속을 채운다
     F = nearify(F, 'obj');
-    this.mat = mk({ uniforms: { uNearOn: nearOn, uMe: meAt, uBone: { value: this.tex }, uNum: { value: num }, uPz: j.uniforms.uPz, uJr: j.uniforms.uJr, uJrOn: j.uniforms.uJrOn }, alphaToCoverage: true, defines: { FACE: 1 }, vertexShader: VERT, fragmentShader: F }); this.mat.name = 'crowd';
+    this.mat = mk({ uniforms: { uNearOn: nearOn, uMe: meAt, uBone: { value: this.tex }, uPz: j.uniforms.uPz, uJr: j.uniforms.uJr, uJrOn: j.uniforms.uJrOn }, alphaToCoverage: true, defines: { FACE: 1 }, vertexShader: VERT, fragmentShader: F }); this.mat.name = 'crowd';
     this.mesh = new T.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.name = 'crowd';
     this.mesh.userData.depthMat = mk({ uniforms: { uBone: { value: this.tex } }, vertexShader: VERT, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', colorWrite: false, side: T.DoubleSide }); scene.add(this.mesh); j.dispose();
   }
   // 한 사람: M = 뼈 행렬 7개(세상 좌표), arms = [{ a, b, c, d, n, th, cv }] 둘, sy = 납작한 정도
-  write(i, M, arms, sy, face, yaw, look, hit) {
+  write(i, M, arms, sy, face, yaw, look, hit, ex) {
     const d = this.data, r0 = i * TX * 4; let o = r0; for (let k = 0; k < 7; k++) { const e = _m.multiplyMatrices(M[k], INV[k]).elements; for (let r = 0; r < 3; r++) { d[o++] = e[r]; d[o++] = e[4 + r]; d[o++] = e[8 + r]; d[o++] = e[12 + r]; } }
     const put = (v, w) => { d[o++] = v.x; d[o++] = v.y; d[o++] = v.z; d[o++] = w; }; for (const a of arms) { put(a.a, a.th); put(a.b, 1); put(a.c, a.cv); put(a.d, 0); put(a.n, sy); }
-    d[o++] = face[0]; d[o++] = face[1]; d[o++] = face[2]; d[o++] = yaw; d[o++] = look.c[0]; d[o++] = look.c[1]; d[o++] = look.c[2]; d[o++] = look.pat; d[o++] = look.c2[0]; d[o++] = look.c2[1]; d[o++] = look.c2[2]; d[o++] = hit || 0; d[o++] = look.no; d[o++] = look.gear; d[o++] = look.sty || 0; d[o++] = 0; d[o++] = look.c3[0]; d[o++] = look.c3[1]; d[o++] = look.c3[2]; d[o++] = 0;
+    d[o++] = face[0]; d[o++] = face[1]; d[o++] = face[2]; d[o++] = yaw; d[o++] = look.c[0]; d[o++] = look.c[1]; d[o++] = look.c[2]; d[o++] = look.pat; d[o++] = look.c2[0]; d[o++] = look.c2[1]; d[o++] = look.c2[2]; d[o++] = hit || 0; d[o++] = look.no; d[o++] = look.gear; d[o++] = look.sty || 0; d[o++] = 0; d[o++] = look.c3[0]; d[o++] = look.c3[1]; d[o++] = look.c3[2]; d[o++] = 0; for (let k = 0; k < 16; k++) d[o++] = ex[k];
   }
   show(ids) { ids.forEach((v, i) => { this.ids[i] = v; }); this.idA.needsUpdate = true; this.geo.instanceCount = ids.length; this.onShow?.(ids.length); this.mesh.visible = ids.length > 0; this.tex.needsUpdate = true; }
   dispose() { this.geo.dispose(); this.mat.dispose(); this.mesh.userData.depthMat.dispose(); this.tex.dispose(); this.mesh.removeFromParent(); }
@@ -89,7 +104,17 @@ const PATTERN = /* glsl */`vec3 base = uCol; if (vO.y > -1.0 && vPat > 0.5) { fl
   else if (vPat < 6.5) { float s = texture2D(uNoise, o.xy * 0.55 + o.z * 0.31 + 0.2).r; m = smoothstep(0.50 - w, 0.50 + w, s) ; if (o.z > 0.12 && o.y > 1.08 && o.y < 1.42) m = 0.0; }
   else { float a = atan(o.x, o.z) * 1.9099; m = smoothstep(0.24, 0.26, abs(fract(a) - 0.5)) * step(o.y, 1.0); }
   base = mix(uCol, vCol2, m); } `;
-// 등번호 조끼: 앞뒤로 흰 천을 댄다. 젤리 위에 천을 얹은 것이라 비치지 않는다
-const VEST = /* glsl */`if (vNum > -0.5 && vO.y > -1.0) { vec2 q = vec2(vO.z < 0.0 ? -vO.x : vO.x, vO.y - 0.735); vec2 h = vO.z < 0.0 ? vec2(0.205, 0.165) : vec2(0.15, 0.115); if (vO.z > 0.0) q.y += 0.0; vec2 dq = abs(q) - h + 0.045; float d = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0) - 0.045, w = fwidth(vO.y) + fwidth(vO.x) + 1e-4, k = (1.0 - smoothstep(-w * 0.5, w * 0.5, d)) * step(0.10, abs(vO.z)); if (k > 0.0) { vec2 u = q / h * 0.5 + 0.5; float t = floor(vNum / 10.0 + 0.01), o = mod(vNum + 0.01, 10.0); t = floor(t); o = floor(o); float a = 0.0; vec2 g = vec2(fract(u.x * 2.0 * 0.86 + 0.14), u.y); float cell = u.x < 0.5 ? t : o; g.x = u.x < 0.5 ? (u.x - 0.08) / 0.42 : (u.x - 0.5) / 0.42; g.y = (u.y - 0.12) / 0.76; if (g.x > 0.0 && g.x < 1.0 && g.y > 0.0 && g.y < 1.0) a = textureGrad(uNum, vec2((cell + g.x) * 0.1, g.y), dFdx(u) * vec2(0.24, 1.3), dFdy(u) * vec2(0.24, 1.3)).r;
-      float hem = 1.0 - smoothstep(0.0065 - w * 0.4, 0.0065 + w * 0.4, abs(d + 0.0165)); vec3 fab = mix(vec3(0.93, 0.92, 0.88), uCol * 0.75, hem * 0.8); fab = mix(fab, vec3(0.075, 0.085, 0.14), a); vec3 cl = fab * (0.95 + 0.08 * texture2D(uNoise, vO.xy * 6.0).g) * (amb * 0.95 + uSunCol * sat(nl) * sh * 0.55); c = mix(c, cl, k); } }
+// 낱말의 살갗. 무거운 = 쇳빛, 둥둥 = 풍선 테두리빛, 미끌 = 흐르는 물막, 깨질라 = 잔금 간 도자기, 팔딱 = 비늘, 출렁 = 주름
+const SKIN_N = /* glsl */`float cel = 0.0, crk = 0.0, scl = 0.0; if (vO.y > -1.0 && vWd.y > 0.02) { float s = min(vWd.y, 2.0), an = atan(vO.x, vO.z), fc_ = smoothstep(0.24, 0.15, length((vO.xy - vec2(0.0, 1.22)) * vec2(0.9, 1.0))) * step(0.0, vO.z);
+  if (vWd.x > 1.5 && vWd.x < 2.5) { vec4 g = texture2D(uGrad, vec2(an * 0.32, vO.y * 0.30 + uTime * 0.16)) + texture2D(uGrad, vec2(an * 0.16 + 0.4, vO.y * 0.17 + uTime * 0.10)) - 1.00392; N = normalize(N + (vec3(g.x, 0.0, g.x) + vec3(0.0, g.y, 0.0)) * 0.55 * s); }
+  else if (vWd.x > 2.5 && vWd.x < 3.5) { vec3 q = vO * 6.2, id = floor(q), b1 = vec3(0.0); float d1 = 9.0, d2 = 9.0; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) { vec3 c = id + vec3(float(i), float(j), float(k)), h = fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453), e = c + h - q; float d = dot(e, e); if (d < d1) { d2 = d1; d1 = d; b1 = h; } else if (d < d2) d2 = d; } float e = sqrt(d2) - sqrt(d1), w = fwidth(vO.y) * 6.2 + 1e-3; crk = (1.0 - smoothstep(0.03 * s, 0.03 * s + w, e)) * (1.0 - fc_); cel = b1.x; N = normalize(N + (b1 - 0.5) * 0.42 * min(s, 1.3) * (1.0 - fc_)); }
+  else if (vWd.x > 3.5 && vWd.x < 4.5) { vec2 q = vec2(an * 2.8648, vO.y * 9.5); float r = floor(q.y); q.x += mod(r, 2.0) * 0.5; vec2 f = vec2(fract(q.x) - 0.5, fract(q.y)); float d = length(vec2(f.x, f.y - 1.0) * vec2(1.0, 0.95)) - 0.62; scl = (1.0 - smoothstep(0.0, 0.14 + fwidth(q.y), abs(d))) * step(vO.y, 1.05) * step(0.3, vO.y) * (1.0 - fc_) * min(1.0, s); N = normalize(N + vec3(0.0, 0.5 - f.y, 0.0) * 0.35 * min(s, 1.0) * step(vO.y, 1.05)); } }
+`;
+const SKIN = /* glsl */`if (vO.y > -1.0 && vWd.y > 0.02) { float s = min(vWd.y, 2.0), k = min(s, 1.4) / 1.4; vec3 lit = amb * 0.9 + uSunCol * sat(nl) * sh * 0.5;
+  if (vWd.x < 0.5) { float l = dot(col, vec3(0.3, 0.6, 0.1)); vec3 ir = (col * 0.30 + vec3(0.10, 0.105, 0.12) * (0.6 + l)) * lit; c = mix(c, ir, 0.62 * k); c += skyRefl(reflect(-V, N), 0.38) * envBRDF(vec3(0.30), 0.38, nv) * 0.8 * k; c += sunSpec(N, V, 0.34, vec3(0.3)) * uSunCol * sh * 0.5 * k; }
+  else if (vWd.x < 1.5) { c += pow(1.0 - nv, 1.8) * vec3(0.55, 0.80, 1.0) * 0.42 * k * (0.4 + 0.6 * sh); c = mix(c, c + vec3(0.06, 0.07, 0.08), k); float knot = smoothstep(0.03, 0.0, abs(vO.y - 0.47)); c *= 1.0 - 0.0 * knot; }
+  else if (vWd.x < 2.5) { c += sunSpec(N, V, 0.09, vec3(0.06)) * uSunCol * sh * 0.9 * k + skyRefl(reflect(-V, N), 0.04) * envBRDF(vec3(0.06), 0.05, nv) * 1.1 * k; }
+  else if (vWd.x < 3.5) { vec3 cr = mix(col, vec3(0.95, 0.93, 0.88), 0.30) * (0.86 + 0.22 * cel) * lit; c = mix(c, cr + sunSpec(N, V, 0.14, vec3(0.05)) * uSunCol * sh + skyRefl(reflect(-V, N), 0.12) * envBRDF(vec3(0.05), 0.12, nv), 0.72 * k); c = mix(c, vec3(0.10, 0.06, 0.05), crk * 0.85 * min(1.0, s)); }
+  else if (vWd.x < 4.5) { c = mix(c, c * 0.52, scl * 0.75); c += scl * pow(1.0 - nv, 2.0) * vec3(0.5, 0.9, 0.8) * 0.3 * lit; }
+  else { float rg = sin(vO.y * 27.0) * smoothstep(0.42, 0.55, vO.y) * smoothstep(1.10, 0.98, vO.y); c *= 1.0 + 0.24 * rg * k; } }
 `;
