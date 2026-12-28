@@ -81,24 +81,24 @@ export class Brain {
     const r = this.r, race = this.race, [gx, gz] = this.target(), dx = gx - r.pos.x, dz = gz - r.pos.z, D = Math.hypot(dx, dz), base = Math.atan2(dx, dz), near = this._near(), it = r.it; this.gx = gx; this.gz = gz;
     const sp = 6.5 * it.speed * (r.info.pace || 1), vj = it.vJ, gr = it.g, canJ = r.grounded && r.jumpCd <= 0 && r.stun < 0.1 && !r.melted && !this.duck; const mob = []; for (const o of race.runners) if (o !== r && !o.out && o.state !== 'done') { const q = Math.hypot(o.pos.x - r.pos.x, o.pos.z - r.pos.z); if (q < 4) mob.push(o); }
     let best = 1e9, bh = 0, bs = 0, bj = false; const jig = this.stuck > 2.2 ? (this.R() - 0.5) * 2.6 : 0;
-    const test = (a, s, j) => { const c = this._roll(base + a + jig, sp * s, j, near, D, gx, gz, vj, gr, mob) + Math.abs(a) * 0.12 + (j ? 0.3 : 0) + this.R() * 0.12 * (1.3 - this.skill); if (c < best) { best = c; bh = base + a + jig; bs = s; bj = j; } };
-    if (D > 0.5 && !(this.wait && D < 0.9)) for (const a of TURN) { test(a, 1, false); if (canJ && Math.abs(a) < 1.1) test(a, 1, true); } test(0, 0, false); if (this.wait && D > 0.3) test(0, 0.4, false);
+    const test = (a, s, j) => { const c = this._roll(base + a + jig, sp * s, j, near, D, gx, gz, vj, gr, mob) + Math.abs(a) * 0.12 + (j ? 0.3 : 0) + this.R() * 0.12 * (1.3 - this.skill); if (c < best) { best = c; bh = base + a + jig; bs = s; bj = j === true; } };
+    if (D > 0.5 && !(this.wait && D < 0.9)) for (const a of TURN) { test(a, 1, false); if (canJ && Math.abs(a) < 1.1) test(a, 1, true); if (r.grounded && !r.melted && Math.abs(a) < 0.8) test(a, 1, 2); } /* 2: 지붕 끝까지 달려가 거기서 뛴다. 지금은 달리기만 한다 */ test(0, 0, false); if (this.wait && D > 0.3) test(0, 0.4, false);
     // 간판 앞에서 녹을 마음이 없으면 뛰어올라 처마를 붙든다
-    const seg = race.course.segs[r.L.i]; if (seg.low && !this.duck && r.grounded && this.stuck > 0.5) bj = true; if (this.stuck > 1.6 && r.grounded && this.R() < 0.25) bj = true;
+    const seg = race.course.segs[r.L.i]; if (seg.low && !this.duck && r.grounded && this.stuck > 0.5) bj = true; if (this.stuck > 1.6 && r.grounded && this.R() < 0.25) { bj = true; if (!bs && !this.wait && D > 1) { bh = base; bs = 1; } } /* 골에 빠졌으면 제자리 뛰기 말고 앞으로 뛴다 */
     I.x = Math.sin(bh) * bs; I.z = Math.cos(bh) * bs; if (bj) { this.jumpHold = 0.3; I.jump = true; }
   }
-  _ground(near, q, x, y, z) { let g = -1e9; for (const n of near) { if (n.a.role === 'hit' || n.a.role === 'bump' || n.off) continue; const f = n.b.fixed ? n.b.F[0][n.j] : n.b.F[Math.min(N + 5, q + 2)][n.j], dx = x - f.P.x, dz = z - f.P.z, R = n.a.s.R; if (dx * dx + dz * dz > R * R) continue; const h = topAt(n.a.s, f.P, f.Q, x, y, z); if (h > g) { g = h; this._gb = n; this._gf = f; } } return g; }
+  _ground(near, q, x, y, z) { let g = -1e9; for (const n of near) { if (n.a.role === 'hit' || n.a.role === 'bump' || n.off) continue; if (n.b.kind === 'stack' && (n.b.st.fake || this.bumped !== n.b.id || this.r.it.brk > 5)) continue; const f = n.b.fixed ? n.b.F[0][n.j] : n.b.F[Math.min(N + 5, q + 2)][n.j], dx = x - f.P.x, dz = z - f.P.z, R = n.a.s.R; if (dx * dx + dz * dz > R * R) continue; const h = topAt(n.a.s, f.P, f.Q, x, y, z); if (h > g) { g = h; this._gb = n; this._gf = f; } } return g; }
 
   _roll(yaw, sp, jump, near, D0, gx, gz, vj, gr, mob) {
-    const r = this.r, wx = Math.sin(yaw) * sp, wz = Math.cos(yaw) * sp; let x = r.pos.x, z = r.pos.z, y = r.pos.y - 0.9, vx = r.vel.x, vz = r.vel.z, vy = r.vel.y, air = !r.grounded, cost = 0, hit = false, md = D0; const E = this.err; if (jump) { vy = vj; air = true; }
+    const r = this.r, wx = Math.sin(yaw) * sp, wz = Math.cos(yaw) * sp; let x = r.pos.x, z = r.pos.z, y = r.pos.y - 0.9, vx = r.vel.x, vz = r.vel.z, vy = r.vel.y, air = !r.grounded, cost = 0, hit = false, md = D0; const E = this.err; let edge = jump === 2; if (jump === true) { vy = vj; air = true; }
     let gvx = air ? 0 : r.groundVel.x, gvz = air ? 0 : r.groundVel.z; const bx = r.wind.x * r.it.wind, bz = r.wind.z * r.it.wind;
     for (let i = 0; i < N; i++) {
-      const k = air ? 0.28 : r.wet ? 0.12 : 0.82; vx += (wx + gvx + bx - vx) * k; vz += (wz + gvz + bz - vz) * k; let nx = x + vx * H, nz = z + vz * H;
+      const k = air ? 0.28 : r.wet ? 0.12 : 0.82; vx += (wx + gvx + bx - vx) * k; vz += (wz + gvz + bz - vz) * k; let nx = x + vx * H, nz = z + vz * H; const x0 = x, z0 = z;
       // 벽
       for (const n of near) { if (n.a.role !== 'solid' || n.b.kind === 'gate') continue; const f = n.b.fixed ? n.b.F[0][n.j] : n.b.F[i + 2][n.j], R = n.a.s.R + 0.6, ddx = nx - f.P.x, ddz = nz - f.P.z; if (ddx * ddx + ddz * ddz > R * R) continue; if (n.b.kind === 'stack' && r.it.brk > 5) continue; if (n.b.kind === 'stack' && (n.b.st.fake || this.bumped !== n.b.id)) { if (n.b.st.fake) continue; if (this.bumped !== n.b.id) continue; } const d = dist(n.a.s, f.P, f.Q, nx, y + (this.duck ? 0.2 : 0.75), nz, _n); if (d < 0.34) { nx += _n.x * (0.34 - d); nz += _n.z * (0.34 - d); cost += 0.035; } }
       let g = this._ground(near, i, nx, y + (air ? 0.35 : 0.5), nz); if (g > 1e5) { cost += 0.05; vx *= 0.3; vz *= 0.3; g = this._ground(near, i, x, y + 0.5, z); if (g > 1e5) g = y; } else { x = nx; z = nz; }
       if (air) { const oy = y; y += vy * H - 0.5 * gr * H * H; vy -= gr * H; if (vy < 0 && g > y - 0.02 && g < oy + 0.4) { y = g; air = false; vy = 0; } }
-      if (!air) { if (g > y - 0.5) y = g; else if (g < y - 0.5) { air = true; vy = 0; } }
+      if (!air) { if (g > y - 0.5) y = g; else if (g < y - 0.5) { air = true; vy = 0; if (edge) { edge = false; x = x0; z = z0; vy = vj; } } }
       if (!air && this._gb && g > -1e8) { const n = this._gb; if (n.b.beltW) { gvx = n.b.beltW.x; gvz = n.b.beltW.z; } else if (n.b.fixed) gvx = gvz = 0; else { const a = n.b.F[Math.min(N + 4, i + 2)][n.j], b = n.b.F[Math.min(N + 5, i + 3)][n.j]; // 바닥이 실어 나르는 빠르기
           if (n.b.kind === 'drum') { gvx = this._sv(n.b, 'x'); gvz = this._sv(n.b, 'z'); } else { const lx = x - a.P.x, lz = z - a.P.z, dq = 2 * Math.atan2(b.Q.y * a.Q.w - b.Q.w * a.Q.y, b.Q.w * a.Q.w + b.Q.y * a.Q.y); gvx = (b.P.x - a.P.x + lz * dq) / H; gvz = (b.P.z - a.P.z - lx * dq) / H; } } }
       { const d = Math.hypot(gx - x, gz - z) + i * 0.10; if (d < md) md = d; if (!air && d < 0.75 + i * 0.10) return cost + (md - D0) * 0.62; } // 목표에 닿았으면 거기까지만 본다
@@ -108,7 +108,7 @@ export class Brain {
       for (const o of mob) { if (i > 3) break; const ox = o.pos.x + (o.vel.x) * H * (i + 1) - x, oz = o.pos.z + (o.vel.z) * H * (i + 1) - z, q = ox * ox + oz * oz; if (q < 0.7) cost += 0.10; }
     }
     if (air) { // 어디에 떨어지나
-      let land = false; for (let i = 0; i < 12 && !land; i++) { x += vx * H; z += vz * H; y += vy * H - 0.5 * gr * H * H; vy -= gr * H; vx += (wx - vx) * 0.28; vz += (wz - vz) * 0.28; const g = this._ground(near, N - 1, x, y + 0.6, z); if (g > 1e5) { x -= vx * H; z -= vz * H; } else if (vy < 0 && g > y - 0.1) land = true; if (y < r.pos.y - 9) break; } if (!land) cost += 11; }
+      let land = false; for (let i = 0; i < 12 && !land; i++) { const oy = y; x += vx * H; z += vz * H; y += vy * H - 0.5 * gr * H * H; vy -= gr * H; vx += (wx - vx) * 0.28; vz += (wz - vz) * 0.28; const g = this._ground(near, N - 1, x, Math.max(oy, y) + 0.35, z); /* 한 걸음에 1m 가까이 떨어지므로 내려오기 전 높이에서 바닥을 찾는다 */ if (g > 1e5) { x -= vx * H; z -= vz * H; } else if (vy < 0 && g > y - 0.1) land = true; if (y < r.pos.y - 9) break; } if (!land) cost += 11; }
     return cost + (Math.min(md, Math.hypot(gx - x, gz - z) + 1) - D0) * 0.62;
   }
   _sv(b, k) { const w = b.body.angvel(), r = b.look.r; return k === 'x' ? -w.z * r : w.x * r; }

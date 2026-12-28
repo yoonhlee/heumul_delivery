@@ -12,7 +12,7 @@ const LOOKS = [['#ffb300', '#fff3cf', 1], ['#16b86a', '#ffe14d', 2], ['#8a4dff',
 export const MINE = [['#ff4b3e', '#ff4b3e', 0], ['#1f9bff', '#1f9bff', 0]];
 
 // 판마다 [경쟁자 솜씨 곱, 걸음 곱]. 첫판은 처음 온 사람이 셋 중 둘은 넘어가게, 결승은 다섯 번에 한 번쯤 이기게 맞췄다 (사람 흉내로 잰 값)
-const EASE = [[0.60, 0.935], [0.60, 0.935], [0.46, 0.85]];
+const EASE = [[0.34, 0.835], [0.50, 0.895], [0.28, 0.74]];
 
 export class Show {
   constructor(o) { // { seed, humans: ['이름', …], rounds, mine: [{ noun, adj }] }

@@ -60,7 +60,7 @@ export const SEG = {
     s.guide = (bot, L) => {
       const r = s.rows.find((q) => q.z > L.z - 0.9); if (!r) return null; const k = s.i * 10 + s.rows.indexOf(r), M = bot.mem, D = r.doors, no = (M['n' + k] ||= []); let c = M['d' + k]; if (bot.r.it.brk > 5) return [D.reduce((a, q) => (Math.abs(q.x - L.x) < Math.abs(a - L.x) ? q.x : a), 99), r.z + 2.5];
       const open = () => { let b = -1, best = 1e9; D.forEach((q, i) => { const e = Math.abs(q.x - L.x); if (q.b.dead && e < best) { best = e; b = i; } }); return [b, best]; };
-      if (c !== undefined && bot.bumped === D[c].b.id) { if (!no.includes(c)) no.push(c); bot.bumped = -1; const [b] = open(); if (b >= 0 && bot.R() < 0.8) c = b; else { const A = D.map((_, i) => i).filter((i) => !no.includes(i)); A.sort((a, b) => Math.abs(D[a].x - L.x) - Math.abs(D[b].x - L.x)); c = A[Math.floor(bot.R() * Math.min(2, A.length))] ?? Math.max(0, b); } M['d' + k] = c; }
+      /* 살살 밀어 봐도 꿈쩍 않는 칸도 막힌 칸이다 */ if (c !== undefined && (bot.bumped === D[c].b.id || (bot.stuck > 1.6 && r.z - L.z < 1.5 && !D[c].b.dead && Math.abs(L.x - D[c].x) < 1.3))) { if (!no.includes(c)) no.push(c); bot.bumped = -1; bot.stuck = 0; const [b] = open(); if (b >= 0 && bot.R() < 0.8) c = b; else { const A = D.map((_, i) => i).filter((i) => !no.includes(i)); A.sort((a, b) => Math.abs(D[a].x - L.x) - Math.abs(D[b].x - L.x)); c = A[Math.floor(bot.R() * Math.min(2, A.length))] ?? Math.max(0, b); } M['d' + k] = c; }
       if (c === undefined) { const [b, best] = open(); if (b >= 0 && bot.R() < (best < 2.4 ? 0.7 : 0.28)) c = b; else { const A = D.map((_, i) => i); A.sort((a, b) => Math.abs(D[a].x - L.x) - Math.abs(D[b].x - L.x)); c = A[Math.floor(bot.R() * bot.R() * 4)]; } M['d' + k] = c; }
       const d = D[c], off = Math.abs(L.x - d.x) > 0.95; return [d.x + bot.lane * 0.45, off ? (L.z > r.z - 2.1 ? r.z - 1.9 : Math.max(L.z + 1.5, r.z - 2.2)) : r.z + 2.5];
     };
@@ -109,8 +109,8 @@ export const SEG = {
   drums(s, o, R) {
     s.want = ['floaty', 'bouncy']; const n = o.n || 5, r = 1.95, gap = 4.32, W = 9.6; s.L = n * gap + 2.75; s.W = W; roof(s, 0, 0, 0.6, W, 1.2); roof(s, 0, 0, s.L - 0.6, W, 1.2); const e0 = R() < 0.5 ? 1 : -1;
     for (let i = 0; i < n; i++) { const v = (i % 2 ? -1 : 1) * e0 * (1.3 + R() * 1.0 + (o.k || 0) * 0.4), z = 1.2 + 0.32 + r + i * gap; s.add({ kind: 'drum', p: [0, -r + 0.05, z], q: qz(Math.PI / 2), look: { r, w: W, v, i }, parts: [{ s: cyl(r, W), role: 'floor' }], move: (t, q) => { q.q.premultiply(_q.setFromAxisAngle(X, v / r * t)); } }); }
-    for (let i = 1; i < n; i++) s.add({ kind: 'cradle', p: [0, -1.12, 1.2 + 0.32 + r + (i - 0.5) * gap], q: qz(Math.PI / 2), look: { r: 0.42, l: W - 1.2 }, parts: [{ s: cap(0.42, W / 2 - 0.6), role: 'floor' }] });
-    for (const z of [1.42, s.L - 1.42]) s.add({ kind: 'cradle', p: [0, -0.86, z], q: qz(Math.PI / 2), look: { r: 0.36, l: W - 1.2, end: 1 }, parts: [{ s: cap(0.36, W / 2 - 0.6), role: 'floor' }] });
+    for (let i = 1; i < n; i++) s.add({ kind: 'cradle', p: [0, -1.12, 1.2 + 0.32 + r + (i - 0.5) * gap], q: qz(Math.PI / 2), look: { r: 0.42, l: W - 1.2 }, parts: [{ s: cap(0.42, W - 1.2), role: 'floor' }] });
+    for (const z of [1.42, s.L - 1.42]) s.add({ kind: 'cradle', p: [0, -0.86, z], q: qz(Math.PI / 2), look: { r: 0.36, l: W - 1.2, end: 1 }, parts: [{ s: cap(0.36, W - 1.2), role: 'floor' }] });
   },
   // 10. 맷돌 갈아타기
   mills(s, o, R) {
