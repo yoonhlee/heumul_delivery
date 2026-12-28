@@ -7,7 +7,7 @@ import { COURSES } from './courses.js';
 export const ROUNDS = [{ id: 'wall', q: 12, adv: ['slightly', 'quite'] }, { id: 'sway', q: 6, adv: ['quite', 'vigorously'] }, { id: 'bell', q: 1, adv: ['quite', 'vigorously', 'very'] }];
 const NAMES = ['달려라두부', '1등아니면안가', '느긋한감자', '배고픈너구리', '새벽배송왕', '넘어져도웃음', '물만두두개', '초코우유', '번개보다느림', '구름빵집', '오늘은칼퇴', '삐약삐약', '문앞에두세요', '택배는사랑', '떡볶이국물', '하늘다람쥐', '귤까먹는중', '슬리퍼질주', '말랑콩떡', '고양이집사', '비오는날파전', '양말한짝', '졸린수달', '김밥꽁다리', '부재중입니다', '호떡뒤집기'];
 // 몸 색: [바탕, 무늬, 무늬 번호]
-const LOOKS = [['#ffb300', '#fff3cf', 1], ['#16b86a', '#ffe14d', 2], ['#8a4dff', '#ffffff', 5], ['#ff7a1a', '#7a2a00', 6], ['#00b3c7', '#ffffff', 4], ['#ff5fa8', '#fff0f6', 2], ['#c7d92a', '#2f6b1c', 1], ['#5a6cff', '#ffd23f', 3], ['#f4f1e6', '#262a33', 6], ['#b0672f', '#ffe3b8', 4], ['#ff8f70', '#ffffff', 7], ['#2fd0a0', '#1b4d7a', 3], ['#e04bd8', '#ffe14d', 1], ['#7fc4ff', '#ffffff', 2], ['#3a4256', '#ff9a2e', 5], ['#ffd76b', '#d9480f', 7], ['#9be15d', '#ffffff', 5], ['#c44536', '#ffe9c9', 4], ['#a78bfa', '#3b1f7a', 2], ['#38bdf8', '#0b3b66', 1]];
+const LOOKS = [['#ffb300', '#fff3cf', 1], ['#16b86a', '#ffe14d', 2], ['#8a4dff', '#ffffff', 5], ['#ff7a1a', '#7a2a00', 6], ['#00b3c7', '#ffffff', 4], ['#ff5fa8', '#fff0f6', 2], ['#c7d92a', '#2f6b1c', 1], ['#5a6cff', '#ffd23f', 3], ['#f4f1e6', '#262a33', 6], ['#b0672f', '#ffe3b8', 4], ['#efb48c', '#ffffff', 7], ['#2fd0a0', '#1b4d7a', 3], ['#e04bd8', '#ffe14d', 1], ['#7fc4ff', '#ffffff', 2], ['#3a4256', '#ff9a2e', 5], ['#ffd76b', '#d9480f', 7], ['#9be15d', '#ffffff', 5], ['#84305f', '#ffd9e6', 4], ['#a78bfa', '#3b1f7a', 2], ['#38bdf8', '#0b3b66', 1]];
 export const MINE = [['#ff4b3e', '#ff4b3e', 0], ['#1f9bff', '#1f9bff', 0]];
 
 export class Show {

@@ -7,7 +7,7 @@ import { mk } from '../../view/materials.js';
 
 const V = (...a) => new T.Vector3(...a), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), CAP = 30;
 // k: 줄인 크기, at: 머리에 닿는 자리(모양 좌표), c: 굴러다닐 때의 가운데, lay: 눕는 물건
-export const FIT = { giraffe: { k: 0.29, at: [0, 0, -0.05], c: [0, 2.2, 0.05], lay: 1 }, cake: { k: 0.42, at: [0, 0, 0], c: [0, 0.95, 0] }, sloth: { k: 0.41, at: [0, 0.02, 0.1], c: [0, 1.0, 0.1] }, fridge: { k: 0.43, at: [0, 0, -0.06], c: [0, 1.13, -0.06] }, fish: { k: 0.42, at: [0, 0.03, -0.2], c: [0, 0.6, -0.2] }, glass: { k: 0.43, at: [0, 0, 0], c: [0, 1.05, 0] } };
+export const FIT = { giraffe: { k: 0.29, at: [0, 0, -0.05], c: [0, 2.2, 0.05], lay: 1 }, cake: { k: 0.42, at: [0, 0, 0], c: [0, 0.95, 0] }, sloth: { k: 0.41, at: [0, 0.02, 0.1], c: [0, 1.0, 0.1], back: 1 }, fridge: { k: 0.43, at: [0, 0, -0.06], c: [0, 1.13, -0.06] }, fish: { k: 0.42, at: [0, 0.03, -0.2], c: [0, 0.6, -0.2] }, glass: { k: 0.43, at: [0, 0, 0], c: [0, 1.05, 0] } };
 
 function flat(shape) { // 문짝까지 한 덩어리로
   const L = [shape.geo, ...(shape.doors || [])], P = [], N = [], C = [], M = [], I = []; for (const g of L) { const b = P.length / 3, p = g.attributes; P.push(...p.position.array); N.push(...p.normal.array); C.push(...p.color.array); M.push(...p.mid.array); for (const i of g.index.array) I.push(i + b); } return { P, N, C, M, I };
@@ -36,12 +36,12 @@ export class Parcels {
   }
   begin() { this.n = 0; }
   // p: 머리에 닿는 자리(이고 있을 때) 또는 물건의 한가운데(굴러다닐 때)
-  put(p, q, o) { if (this.n >= CAP) return; const e = this.list[this.n++], f = this.fit, c = _v, u = o.loose || 0; c.set(f.at[0] + (f.c[0] - f.at[0]) * u, f.at[1] + (f.c[1] - f.at[1]) * u, f.at[2] + (f.c[2] - f.at[2]) * u).multiplyScalar(-f.k * (o.s ?? 1)); e.q.copy(q); if (f.lay && u > 0) e.q.multiply(_q.setFromAxisAngle(_x, Math.PI / 2 * u)); e.p.copy(p).add(c.applyQuaternion(e.q)); e.s = f.k * (o.s ?? 1); e.bx = o.bx || 0; e.bz = o.bz || 0; e.cr = o.crack || 0; e.w = o.id || 0; }
+  put(p, q, o) { if (this.n >= CAP) return; const e = this.list[this.n++], f = this.fit, c = _v, u = o.loose || 0; c.set(f.at[0] + (f.c[0] - f.at[0]) * u, f.at[1] + (f.c[1] - f.at[1]) * u, f.at[2] + (f.c[2] - f.at[2]) * u).multiplyScalar(-f.k * (o.s ?? 1)); e.q.copy(q); if (f.back) e.q.multiply(_qb); /* 나무늘보는 업힌 아이처럼 뒤를 돌아본다 */ if (f.lay && u > 0) e.q.multiply(_q.setFromAxisAngle(_x, Math.PI / 2 * u)); e.p.copy(p).add(c.applyQuaternion(e.q)); e.s = f.k * (o.s ?? 1); e.bx = (o.bx || 0) * (f.back ? -1 : 1); e.bz = (o.bz || 0) * (f.back ? -1 : 1); e.cr = o.crack || 0; e.w = o.id || 0; }
   end(eye) {
     const L = this.list, S = this.order ||= []; S.length = this.n; for (let i = 0; i < this.n; i++) { S[i] = L[i]; L[i].d = L[i].p.distanceToSquared(eye); } S.sort((a, b) => a.d - b.d); const N = [0, 0, 0], w = (m, j, e) => { const [A, B, C] = m.userData.A, i = N[j]++; A.setXYZW(i, e.p.x, e.p.y, e.p.z, e.s); B.setXYZW(i, e.q.x, e.q.y, e.q.z, e.q.w); C.setXYZW(i, e.bx, e.bz, e.cr, e.w); }; S.forEach((e, i) => { if (i < 4 && e.d < 170) w(this.near, 0, e); else w(this.far, 1, e); if (this.eye && e.d < 3000) w(this.eye, 2, e); }); [this.near, this.far, this.eye].forEach((m, j) => { if (!m) return; m.geometry.instanceCount = N[j]; m.visible = N[j] > 0; for (const a of m.userData.A) a.needsUpdate = true; });
   }
   get casters() { return [this.near, this.far]; }
   dispose() { this.g.removeFromParent(); for (const m of [this.near, this.far, this.eye]) m?.geometry.dispose(); this.mat.dispose(); this.eyeMat?.dispose(); this.dep.dispose(); }
 }
-const _v = V(), _q = new T.Quaternion(), _x = V(1, 0, 0);
+const _v = V(), _q = new T.Quaternion(), _x = V(1, 0, 0), _qb = new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI);
 function seeds(s, sh) { const out = [sh.face.clone()], n = s.P.length / 3, d = new Float32Array(n).fill(1e9); let r = 13; for (let k = 0; k < NSEED - 1; k++) { const c = out[out.length - 1]; let b = 0, bd = -1; for (let i = 0; i < n; i += 5) { const q = (s.P[i * 3] - c.x) ** 2 + (s.P[i * 3 + 1] - c.y) ** 2 + (s.P[i * 3 + 2] - c.z) ** 2; if (q < d[i]) d[i] = q; r = (r * 16807) % 2147483647; const w = d[i] * (0.55 + 0.45 * r / 2147483647); if (w > bd) { bd = w; b = i; } } out.push(V(s.P[b * 3], s.P[b * 3 + 1], s.P[b * 3 + 2])); } return out; }
