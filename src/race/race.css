@@ -43,7 +43,7 @@
 #race kbd{display:inline-block;font:inherit;font-size:.86em;line-height:1.3;color:var(--ink);background:#fff;border-radius:.34em;min-width:1.5em;text-align:center;padding:.02em .45em 0;margin:0 .15em;box-shadow:0 .14em 0 #b9a27e}
 /* 라운드 소개 */
 #rcard{position:absolute;left:4.4vw;top:calc(var(--u)*7);transform:translateX(-130%);transition:transform .5s cubic-bezier(.3,1.2,.5,1);max-width:92vw}
-#rcard.on{transform:none}
+#rcard.on{transform:none;transition-delay:.28s}
 #rcard .top{display:flex;align-items:stretch;filter:drop-shadow(0 calc(var(--u)*.7) 0 rgba(43,26,20,.9))}
 #rcard .no{background:var(--red);color:#fff;font-family:"Black Han Sans";font-size:calc(var(--u)*4);padding:0 .6em;display:flex;align-items:center;border-radius:calc(var(--u)*2) 0 0 calc(var(--u)*2);white-space:nowrap}
 #rcard .nm{background:var(--cream);font-size:calc(var(--u)*8.4);line-height:1;padding:.24em .5em .18em;border-radius:0 calc(var(--u)*2) calc(var(--u)*2) 0;white-space:nowrap}
