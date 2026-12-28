@@ -4,7 +4,7 @@ const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), R = (a, b) => a + (
 export class RaceSound {
   constructor(snd) { this.s = snd; this.mode = 'home'; this.beltT = 0; this.gold = 0; }
   // 모습마다 음악과 관중의 크기 [음악, 음색, 관중]
-  scene(m) { this.mode = m; this.s.band('music_race'); this.s.crowdOn = true; }
+  scene(m) { this.mode = m; this.s.band('music_town'); this.s.crowdOn = true; }
   off() { this.s.band(null); this.s.crowdOn = false; if (this.s.crowd) this.s.crowd.gain.setTargetAtTime(0, this.s.ctx.currentTime, 0.2); }
   say(c) { this.s.announce(c); }
   vo(k, e, o = {}) { const S = this.s; if (S.gate('rv' + e.p, 0.35) && S.gate('rvo', 0.07)) S.shot(k + (e.p & 1), { g: 0.6, r: R(0.94, 1.08) * (1 + ((e.p * 7) % 5 - 2) * 0.045), v: true, ...o }); }
