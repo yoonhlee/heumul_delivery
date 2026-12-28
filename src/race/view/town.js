@@ -51,9 +51,9 @@ class Town {
       for (let j = 0; j < nz; j++) { const z0 = -l / 2 + cz[j] * l, z1 = -l / 2 + cz[j + 1] * l, sp = nx === 2 ? 0.36 + R() * 0.28 : 1, X = nx === 2 ? [-w / 2, -w / 2 + sp * w, w / 2] : [-w / 2, w / 2];
         for (let i = 0; i < nx; i++) { const x0 = X[i], x1 = X[i + 1], rc = L.pat === 'yard' ? '#b9b1a2' : L.pat === 'pool' ? '#8f9590' : L.pat === 'start' ? ['#4f9a6c', '#58a274'][i % 2] : GREEN[Math.floor(R() * GREEN.length)], col = this.wall(); g.box((x0 + x1) / 2, -0.06, (z0 + z1) / 2, x1 - x0, 0.12, z1 - z0, rc, L.pat === 'yard' ? MAT.path : MAT.roof, { r: 0, seg: 2.6, skip: '-y+x-x+z-z' });
           if (i === 0) { g.at(-w / 2, 0, (z0 + z1) / 2, -Math.PI / 2, () => this.facade(z1 - z0, col)); } if (i === nx - 1) g.at(w / 2, 0, (z0 + z1) / 2, Math.PI / 2, () => this.facade(z1 - z0, col));
-          if (j === 0) g.at((x0 + x1) / 2, 0, -l / 2, Math.PI, () => this.facade(x1 - x0, col, { plain: !(L.solo || l < 3.6) })); if (j === nz - 1) g.at((x0 + x1) / 2, 0, l / 2, 0, () => this.facade(x1 - x0, col, { plain: !(L.solo || l < 3.6) }));
-          if (i) g.box(x0, 0.004, (z0 + z1) / 2, 0.16, 0.03, z1 - z0, '#a9a498', MAT.concrete, { r: 0.012, seg: 3, skip: '-y' }); }
-        if (j) g.box(0, 0.004, z0, w, 0.03, 0.16, '#a9a498', MAT.concrete, { r: 0.012, seg: 3, skip: '-y' }); }
+          if (j === 0) g.at((x0 + x1) / 2, 0, -l / 2, Math.PI, () => this.facade(x1 - x0, col, { plain: !(L.solo || l < 3.6 || L.pat === 'yard') })); if (j === nz - 1) g.at((x0 + x1) / 2, 0, l / 2, 0, () => this.facade(x1 - x0, col, { plain: !(L.solo || l < 3.6 || L.pat === 'yard') }));
+          if (i && L.pat !== 'yard') g.box(x0, 0.004, (z0 + z1) / 2, 0.16, 0.03, z1 - z0, '#a9a498', MAT.concrete, { r: 0.012, seg: 3, skip: '-y' }); }
+        if (j && L.pat !== 'yard') g.box(0, 0.004, z0, w, 0.03, 0.16, '#a9a498', MAT.concrete, { r: 0.012, seg: 3, skip: '-y' }); }
     });
     this.mess(b, top, yaw);
     if (L.solo) { const e = 0.14; g.at(b.cur.p.x, top, b.cur.p.z, yaw, () => { for (const s of [-1, 1]) { g.box(s * (w / 2 - e / 2), 0.05, 0, e, 0.1, l, COP, MAT.concrete, { r: 0.03, seg: 2.5, skip: '-y' }); g.box(0, 0.05, s * (l / 2 - e / 2), w, 0.1, e, COP, MAT.concrete, { r: 0.03, seg: 2.5, skip: '-y' }); } }); }
@@ -93,7 +93,9 @@ class Town {
   wallBody(b, s) { // 출발 뒷벽과 문골목의 집 벽
     const L = b.look, { near: g, R } = this, H = L.h; g.at(b.cur.p.x, b.cur.p.y - H / 2, b.cur.p.z, yawQ(b.cur.q), () => {
       if (L.pat === 'back') { g.box(0, H / 2, 0, L.w, H, L.l, '#f3ead8', MAT.plaster, { r: 0.03, seg: 2 }); g.box(0, H + 0.04, 0, L.w + 0.12, 0.1, L.l + 0.12, COP, MAT.concrete, { r: 0.02, seg: 2 }); for (const x of [-4.6, 0, 4.6]) { g.box(x, 1.12, L.l / 2 + 0.02, 3.7, 2.24, 0.06, '#8f979c', MAT.metal, { r: 0.01, seg: 1.2 }); g.box(x, 2.32, L.l / 2 + 0.09, 3.9, 0.24, 0.22, '#d9572f', MAT.paint, { r: 0.03 }); } return; }
-      const e = L.e || 0, face = e ? e : 1, n = Math.max(1, Math.round(L.w / 6.2)); void face; for (let i = 0; i < n; i++) { const w = L.w / n, x = (i + 0.5) * w - L.w / 2, col = this.wall(), h = H + (i % 2 ? 0.5 : 0) + R() * 0.3; g.box(x, h / 2 - 2.6, 0, w, h + 5.2, L.l, col, MAT.plaster, { r: 0.02, seg: 2, skip: '-y' }); g.box(x, h + 0.04, 0, w + 0.06, 0.1, L.l + 0.14, tint(col, 0.35), MAT.concrete, { r: 0.02, seg: 2 }); } });
+      // 아래층 벽과 같은 평면이라 바닥에서 딱 멈춘다. 바깥쪽(so)에는 뒷집 창문과 실외기, 홈통
+      const so = L.back ? 1 : L.e, n = Math.max(1, Math.round(L.w / 6.2)); for (let i = 0; i < n; i++) { const w = L.w / n, x = (i + 0.5) * w - L.w / 2, col = this.wall(), h = H + (i % 2 ? 0.5 : 0) + R() * 0.3, tile = ['#b5533c', '#3f5a78', '#4d8a78', '#c9762f'][Math.floor(R() * 4)]; g.box(x, h / 2 - 0.03, 0, w, h + 0.06, L.l, col, MAT.plaster, { r: 0.02, seg: 2, skip: '-y' }); g.box(x, h + 0.05, so * 0.12, w + 0.08, 0.14, L.l + 0.52, tile, MAT.paint, { r: 0.03, seg: 2 });
+        const m = w > 5 ? 2 : 1; for (let k = 0; k < m; k++) { const wx = x + (k - (m - 1) / 2) * w * 0.44; g.at(wx, 1.62, so * L.l / 2, so > 0 ? 0 : Math.PI, () => { if (R() < 0.82) windowUnit(g, 1.0 + (R() < 0.4 ? 0.3 : 0), 1.05, R, 1); else acUnit(g, 0, -0.2, 0, 0); }); } g.cyl(x + w / 2 - 0.2, 0.1, so * (L.l / 2 + 0.07), 0.045, h - 0.1, tint(col, -0.18), MAT.paint, 6, { seg: 3 }); } });
     // 문마다 문틀과 차양, 문패. 문짝은 움직이는 것이라 따로 그린다
     if (L.back) for (const d of s.doors) this.door(s, d);
   }
