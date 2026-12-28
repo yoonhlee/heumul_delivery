@@ -4,9 +4,9 @@ import { U, COMMON } from './glsl.js';
 
 // 위에서 내려다본 높이+색 지도. 물가 깊이, 거품, 절벽 반사에 같이 쓴다.
 export const SHORE = { x0: -132, x1: 188, z0: -140, z1: 0 };
-export function bakeShore(stage, meshes) {
+export function bakeShore(stage, meshes, box = SHORE) {
   const W = 2048, H = 896, r = stage.r, rt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, format: T.RGBAFormat, colorSpace: T.NoColorSpace, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
-  const S = SHORE, cam = new T.OrthographicCamera(S.x0, S.x1, -S.z0, -S.z1, 1, 200); cam.position.set(0, 100, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  const S = box, cam = new T.OrthographicCamera(S.x0, S.x1, -S.z0, -S.z1, 1, 200); cam.position.set(0, 100, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
   const m = new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: 'attribute vec3 color; attribute float mid; varying vec4 v; varying vec3 n; varying float vM; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); v = vec4(color, w.y); n = normal; vM = mid; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: 'varying vec4 v; varying vec3 n; varying float vM; void main(){ vec3 c = v.rgb; if (vM > 6.5 && vM < 8.5) c = mix(vec3(0.26, 0.22, 0.16), vec3(0.17, 0.22, 0.07), smoothstep(0.6, 0.85, n.y)); gl_FragColor = vec4(c, v.a); }' });
   const sc = new T.Scene(), keep = meshes.map((o) => o.parent); meshes.forEach((o) => sc.add(o)); sc.overrideMaterial = m;
@@ -21,7 +21,7 @@ export function bakeShore(stage, meshes) {
   const blur = (n, rad, chan) => { for (let i = 0; i < n; i++) for (const d of [[1, 0], [0, 1]]) { pass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 d; void main(){ vec4 s = texture2D(t, vUv); vec4 c = vec4(0.0); float w = 0.0; for (int i = -6; i <= 6; i++) { float k = exp(-float(i * i) / 14.0); c += texture2D(t, vUv + d * float(i)) * k; w += k; } c /= w; gl_FragColor = vec4(${chan === 0 ? 'c.r, s.g, s.b, 1.0' : chan === 1 ? 's.r, c.g, s.b, 1.0' : 's.r, s.g, c.b, 1.0'}); }`, { t: { value: a.texture }, d: { value: new T.Vector2(d[0] * rad / (W / 2), d[1] * rad / (H / 2)) } }, b); [a, b] = [b, a]; } };
   blur(1, 0.6, 0); blur(2, 1.6, 1); blur(1, 0.8, 2);
   b.dispose(); stage.r.setRenderTarget(null);
-  return { map: rt.texture, dist: a.texture, free() { rt.dispose(); a.dispose(); } };
+  return { box, map: rt.texture, dist: a.texture, free() { rt.dispose(); a.dispose(); } };
 }
 
 // 타일되는 잔물결 기울기 텍스처. 바람 방향으로 쏠린 사인파를 잔뜩 더한다.
@@ -37,7 +37,7 @@ function waveTex(size = 256) {
 }
 
 export function makeSea(shore, o = {}) {
-  const S = SHORE, uniforms = { ...U, uWave: { value: waveMap() }, uShore: { value: shore.map }, uDist: { value: shore.dist }, uBox: { value: new T.Vector4(S.x0, S.z0, 1 / (S.x1 - S.x0), 1 / (S.z1 - S.z0)) } };
+  const S = shore.box || SHORE, uniforms = { ...U, uWave: { value: waveMap() }, uShore: { value: shore.map }, uDist: { value: shore.dist }, uBox: { value: new T.Vector4(S.x0, S.z0, 1 / (S.x1 - S.x0), 1 / (S.z1 - S.z0)) } };
   // 가운데가 촘촘한 부챗살 격자
   const p = [], ix = [], NR = 52, NA = 96, c = [24, -52]; for (let j = 0; j <= NR; j++) { const r = j === 0 ? 0 : 3 * Math.pow(1.128, j) - 2; for (let i = 0; i <= NA; i++) { const a = i / NA * Math.PI * 2; p.push(c[0] + Math.cos(a) * r, 0, c[1] + Math.sin(a) * r); } }
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + NA + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }

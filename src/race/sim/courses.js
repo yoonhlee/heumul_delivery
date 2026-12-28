@@ -1,9 +1,10 @@
-// 라운드마다 달리는 코스. 같은 자리에 구간 후보를 여럿 두어서 할 때마다 조금씩 달라진다.
+// 판마다 달리는 지붕길. 같은 자리에 구간 후보를 여럿 두어서 할 때마다 조금씩 달라진다.
+// goalAt 은 마지막 문 앞의 자리(세상 좌표). 구간이 바뀌어 길이가 달라져도 도착지는 늘 같다.
 export const COURSES = {
-  wall: { id: 'wall', name: '상자벽 대소동', rule: '빈 상자벽을 뚫고 달려요', sky: 'day', pal: 0, goalAt: [21, 4, -69], yaw: -0.17,
-    segs: [['start'], ['doors', { rows: [3, 2, 2] }], ['pad', { turn: 0.32 }], ['belts'], ['pad', { turn: -0.34 }], ['bumps'], ['pad', { turn: 0.36 }], ['sweep'], ['pad', { turn: -0.02 }], ['slide', { drop: 11.5 }], ['finish']] },
-  sway: { id: 'sway', name: '출렁출렁 항구', rule: '흔들리는 것들 사이로 건너요', sky: 'gold', pal: 1, goalAt: [20, 6.5, -56], yaw: 0.5,
-    segs: [['start'], ['discs'], ['pad', { turn: -0.34 }], ['pend'], ['pad', { turn: 0.36 }], [['seesaw']], ['pad', { turn: -0.34 }], ['tiles'], ['pad', { turn: -0.06 }], ['hammers'], ['finish']] },
-  bell: { id: 'bell', name: '띵동 언덕', rule: '꼭대기 초인종을 먼저 눌러요', sky: 'dusk', pal: 2, goalAt: [2, 25.6, -29], yaw: -0.1,
-    segs: [['start'], ['drums'], ['pad', { turn: -0.3 }], ['balls'], ['pad', { turn: 0.42 }], [['lifts']], ['pad', { turn: -0.25 }], [['pend', 'hammers'], { n: 3 }], ['summit']] },
+  down: { id: 'down', name: '내리막 지붕길', rule: '문은 열두 개. 불 켜진 문에 먼저 배달해요', sky: 'day', pal: 0, doors: 12, goalAt: [112, 9.4, -13], yaw: 1.83,
+    segs: [['start'], ['roofs', { dy: -0.75 }], ['pad', { turn: -0.24, drop: 1.4 }], ['boxes', { rows: [3, 2] }], ['pad', { turn: 0.3, drop: 1.2 }], [['jars', 'signs']], ['pad', { turn: -0.26, drop: 0.8 }], ['slide', { drop: 11 }], ['pad', { turn: 0.2, drop: 1.0 }], [['laundry', 'signs']], ['pad', { turn: -0.12, drop: 0.7, last: 1 }], ['porch', { n: 12 }]] },
+  wind: { id: 'wind', name: '바람골 빨랫길', rule: '문마다 주문이 달라요. 딱 맞는 딱지를 붙이고 가요', sky: 'gold', pal: 1, doors: 6, goalAt: [-86, 17.6, -2], yaw: -1.62,
+    segs: [['start'], ['laundry'], ['pad', { turn: 0.22, drop: 0.5 }], ['wind'], ['pad', { turn: -0.3, drop: 0.6 }], [['drums', 'mills']], ['pad', { turn: 0.26, drop: 0.5 }], ['pend'], ['pad', { turn: -0.28, drop: 0.6 }], [['slates', 'planks']], ['pad', { turn: 0.14, drop: 0.4, last: 1 }], ['porch', { n: 6, order: 1 }]] },
+  top: { id: 'top', name: '꼭대기집', rule: '문은 딱 하나. 마지막에 붙은 딱지가 정해요', sky: 'dusk', pal: 2, doors: 1, goalAt: [78, 39.2, 50], yaw: 1.2,
+    segs: [['start'], [['drums', 'signs']], ['pad', { turn: 0.3 }], ['melons'], ['pad', { turn: -0.34 }], ['lifts'], ['pad', { turn: 0.3 }], [['wind', 'mallets']], ['pad', { turn: -0.2, last: 1 }], ['summit', { order: 1 }]] },
 };

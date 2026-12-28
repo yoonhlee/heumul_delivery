@@ -4,6 +4,7 @@ import { Vector3, Quaternion } from '../../sim/mathx.js';
 import { mulberry32 } from '../../sim/rng.js';
 import { rot, pose } from './shapes.js';
 import { SEG } from './segments.js';
+import { makeLand } from './land.js';
 
 const Y = new Vector3(0, 1, 0), _v = { x: 0, y: 0, z: 0 };
 export const qe = (x = 0, y = 0, z = 0) => { const q = new Quaternion(), a = new Quaternion(); q.setFromAxisAngle(Y, y); if (x) q.multiply(a.setFromAxisAngle(new Vector3(1, 0, 0), x)); if (z) q.multiply(a.setFromAxisAngle(new Vector3(0, 0, 1), z)); return q; };
@@ -32,22 +33,25 @@ class Seg {
 export class Course {
   constructor(spec, seed = 1) {
     // 도착점이 정해진 코스는 한 번 헛돌려 보고 출발점을 거꾸로 구한다: 구간이 바뀌어 길이가 달라져도 결승선은 늘 같은 자리
-    if (spec.goalAt) { const d = new Course({ ...spec, goalAt: null, origin: [0, 0, 0] }, seed), g = spec.goalAt; spec = { ...spec, goalAt: null, origin: [g[0] - d.end.x, g[1] - d.end.y, g[2] - d.end.z] }; }
+    if (spec.goalAt) { const d = new Course({ ...spec, goalAt: null, dry: true, origin: [0, 0, 0] }, seed), g = spec.goalAt; spec = { ...spec, goalAt: null, origin: [g[0] - d.end.x, g[1] - d.end.y, g[2] - d.end.z] }; }
     this.spec = spec; this.seed = seed; this.R = mulberry32(seed * 7919 + 17); this.bodies = []; this.segs = []; this.cps = []; this.length = 0; this.low = 1e9; this.high = -1e9;
     const at = new Vector3(...spec.origin); let yaw = spec.yaw || 0;
     spec.segs.forEach((e, i) => {
       let [kind, o = {}] = e; if (Array.isArray(kind)) kind = kind[Math.floor(this.R() * kind.length)]; o = { ...o }; if (o.mirror === undefined) o.mirror = this.R() < 0.5;
-      const s = new Seg(this, i, kind, o, yaw); s.o.copy(at); s.s0 = this.length; this.segs.push(s); SEG[kind](s, o, this.R, spec); this._seal(i - 1);
+      const s = new Seg(this, i, kind, o, yaw); s.o.copy(at); s.s0 = this.length; this.segs.push(s); SEG[kind](s, o, this.R, spec);
       // 다음 구간의 들머리
       if (s.turn) { const c = s.toWorld(0, s.dy, s.L / 2); yaw += s.turn; at.set(c.x + Math.sin(yaw) * s.L / 2, c.y, c.z + Math.cos(yaw) * s.L / 2); } else s.toWorld(0, s.dy, s.L, at);
       this.length += s.L; this.low = Math.min(this.low, s.o.y, at.y); this.high = Math.max(this.high, s.o.y, at.y);
     });
+    for (let i = 0; i < this.segs.length; i++) this._seal(i); // 다음 구간의 주문과 쓸모를 알아야 딱지를 깔 수 있어서 맨 나중에 한다
     this.goal = this.segs[this.segs.length - 1]; this.start = this.segs[0]; this.end = at.clone();
+    for (const s of this.segs) for (const t of s.tiles || []) { t.w = s.toWorld(t.x, t.y ?? (s.turn ? s.dy : 0), t.z); t.s = s.s0 + (t.along ?? t.z); }
+    for (const s of this.segs) s.lo = s.o.y + Math.min(0, s.dy) - 1.2; // 이보다 아래면 지붕 위가 아니다
+    if (!spec.dry) this.land = makeLand(this);
   }
-  // 앞 구간의 끝을 이번 구간의 폭에 맞춰 마무리한다. 좁아지는 자리에는 막이 튜브를 놓아서 앞만 보고 달리다 빠지지 않게
+  // 앞 구간의 끝을 이번 구간의 폭에 맞춰 마무리한다. 좁아지는 자리에는 난간을 둘러서 앞만 보고 달리다 빠지지 않게
   _seal(i) {
     const s = this.segs[i], n = this.segs[i + 1], p = this.segs[i - 1]; if (!s || !n) return; const w = (q) => Math.max(11.6, Math.min(15.4, q.in ?? q.W)); if (s.seal) return s.seal(w(p), w(n), p.in ?? p.W, n.in ?? n.W);
-    if (!n.seal && s.W - n.W > 1) for (const e of [-1, 1]) { const a = n.W / 2 + 0.32, b = s.W / 2 - 0.36; s.add({ kind: 'guard', p: [e * (a + b) / 2, 0.24 + s.dy, s.L - 0.36], q: qe(0, Math.PI / 2, 0).multiply(qe(Math.PI / 2)), look: { r: 0.3, l: b - a + 0.3, c: e > 0 ? 1 : 0 }, parts: [{ s: { k: 'cap', r: 0.3, hh: (b - a - 0.3) / 2, R: 0.3 + (b - a) / 2 }, role: 'solid' }] }); }
   }
   // 어느 구간의 어디쯤인지. 가까운 구간만 차례로 넘겨 본다
   locate(p, i, out) {
@@ -55,6 +59,6 @@ export class Course {
     out.i = i; out.s = S[i].s0 + Math.max(-2, Math.min(S[i].L, out.z)); return out;
   }
   // 길을 따라 s미터 지점 (카메라용): 자리와 방향
-  at(s, out = { p: new Vector3(), yaw: 0 }) { const S = this.segs; let i = 0; while (i < S.length - 1 && s > S[i].s0 + S[i].L) i++; const g = S[i], z = Math.max(0, Math.min(g.L, s - g.s0)), k = z / g.L; g.toWorld(0, g.rise ? g.rise(z) : g.dy * k, z, out.p); const n = S[Math.min(S.length - 1, i + 1)]; out.yaw = g.yaw + (g.turn ? Math.max(0, Math.min(1, k * 1.6 - 0.3)) * g.turn : 0); void n; return out; }
+  at(s, out = { p: new Vector3(), yaw: 0 }) { const S = this.segs; let i = 0; while (i < S.length - 1 && s > S[i].s0 + S[i].L) i++; this._i = i; const g = S[i], z = Math.max(0, Math.min(g.L, s - g.s0)), k = z / g.L; g.toWorld(0, g.rise ? g.rise(z) : g.dy * k, z, out.p); const n = S[Math.min(S.length - 1, i + 1)]; out.yaw = g.yaw + (g.turn ? Math.max(0, Math.min(1, k * 1.6 - 0.3)) * g.turn : 0); void n; return out; }
 }
 const _t = { x: 0, y: 0, z: 0 };
