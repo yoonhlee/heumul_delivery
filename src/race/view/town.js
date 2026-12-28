@@ -134,7 +134,7 @@ class Town {
   }
 
   // ── 이웃집 ── 길을 따라 나란히 두 줄, 그 바깥은 비탈의 결을 따라
-  put(o) { this.placed.push({ x: o.x, z: o.z, r: Math.hypot(o.w, o.d) / 2 * 0.86, w: o.w, d: o.d }); o.base = Math.max(o.base ?? 1.2, o.y - this.low(o.x, o.z, o.w / 2, o.d / 2, o.ry) + 0.5); house(this.g, o, this.R, this.ctx); }
+  put(o) { this.placed.push({ x: o.x, z: o.z, r: Math.hypot(o.w, o.d) / 2 * 0.86, w: o.w, d: o.d }); o.base = Math.max(o.base ?? 1.2, o.y - this.low(o.x, o.z, o.w / 2, o.d / 2, o.ry) + 0.5); house(this.g, { ...o, fine: true }, this.R, this.ctx); }
   clash(x, z, r) { return this.placed.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + r); }
   houses() {
     const { land, R } = this, P = land.pts; for (const e of [-1, 1]) for (let row = 0; row < 2; row++) { let i = 1; while (i < P.length - 2) { const w = 5.2 + R() * 2.4, d = 4.8 + R() * 1.6, p = P[i], ax = Math.cos(p.yaw), az = -Math.sin(p.yaw), off = p.hw + 1.1 + (row ? 7.4 : 0) + d / 2, x = p.x + ax * e * off, z = p.z + az * e * off; i += Math.max(1, Math.round((w + 0.9 + (R() < 0.16 ? 2.6 : 0)) / 1.5)); const n = land.near(x, z); if (n.d < d / 2 + 0.35 || this.clash(x, z, (w + d) / 4 * 0.92)) continue; const lo = this.low(x, z, d / 2, w / 2, p.yaw); if (lo < 1.7) continue;
@@ -169,9 +169,17 @@ class Town {
   }
 }
 
+// 한 덩어리로 지은 마을을 네모 칸(size m)으로 나눈다: 점은 함께 쓰고 순서표만 갈라, 화면 밖 칸은 카드가 건너뛴다
+function tiles(g, mat, name, size) {
+  const I = g.index.array, P = g.attributes.position.array, M = new Map(); for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, k = `${Math.floor((P[a] + P[b] + P[c]) / 3 / size)},${Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / size)}`; let l = M.get(k); if (!l) M.set(k, l = []); l.push(I[i], I[i + 1], I[i + 2]); }
+  return [...M.values()].map((l) => {
+    const q = new T.BufferGeometry(), B = new T.Box3(), v = new T.Vector3(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(new T.BufferAttribute(new Uint32Array(l), 1)); for (const i of l) B.expandByPoint(v.fromArray(P, i * 3));
+    let r = 0; q.boundingBox = B; const c = B.getCenter(new T.Vector3()); for (const i of l) r = Math.max(r, c.distanceToSquared(v.fromArray(P, i * 3))); q.boundingSphere = new T.Sphere(c, Math.sqrt(r)); const m = new T.Mesh(q, mat); m.name = name; return m;
+  });
+}
 export async function buildTown(course, stage, say = async () => {}) {
-  const t = new Town(course).build(); await say(0.4); const G = new T.Group(), mat = staticMaterial({ lib: TOWN_LIB }), near = staticMaterial({ lib: TOWN_LIB, def: { NEARF: '4.2' } }), a = new T.Mesh(t.g.build(), mat), b = new T.Mesh(t.tg.build(), mat), c = new T.Mesh(t.near.build(), near); a.name = 'town'; b.name = 'ground'; c.name = 'roofs'; G.add(a, b, c); const statics = [a, b, c]; await say(0.6);
+  const t = new Town(course).build(); await say(0.4); const G = new T.Group(), mat = staticMaterial({ lib: TOWN_LIB }), near = staticMaterial({ lib: TOWN_LIB, def: { NEARF: '4.2' } }), a = tiles(t.g.build(), mat, 'town', 36), b = tiles(t.tg.build(), mat, 'ground', 48), c = tiles(t.near.build(), near, 'roofs', 36), statics = [...a, ...b, ...c]; G.add(...statics); await say(0.6);
   const cl = new T.Mesh(buildCloths(t.cloths, MAT.cloth), staticMaterial({ flap: true, double: true })); cl.frustumCulled = false; G.add(cl); statics.push(cl); const pl = buildPlants({ trees: t.trees, bushes: t.bushes, leaves: t.leaves, near: t.near2 }, stage.o.msaa ?? 4); G.add(pl.group); statics.push(...pl.casters); await say(0.8);
-  const L = course.land, shore = bakeShore(stage, [a, b], { x0: L.X0 - 90, x1: L.X1 + 90, z0: -140, z1: 10 }), sea = makeSea(shore), sky = makeSkyDome(true); G.add(sky, sea); return { G, statics, shore, tris: [t.g, t.near, t.tg].map((q) => q.i.length / 3), dispose() { shore.free(); G.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material, o.userData.depthMat].flat()) if (m && !m.userData?.keep) m.dispose?.(); }); G.removeFromParent(); } };
+  const L = course.land, shore = bakeShore(stage, [...a, ...b], { x0: L.X0 - 90, x1: L.X1 + 90, z0: -140, z1: 10 }), sea = makeSea(shore), sky = makeSkyDome(true); G.add(sky, sea); return { G, statics, shore, tris: [t.g, t.near, t.tg].map((q) => q.i.length / 3), dispose() { shore.free(); G.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material, o.userData.depthMat].flat()) if (m && !m.userData?.keep) m.dispose?.(); }); G.removeFromParent(); } };
 }
 void waterTank; void laundry;

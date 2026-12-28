@@ -59,7 +59,7 @@ export function laundry(g, cl, x0, y, z0, x1, z1, R) {
 // o: {x,y,z(앞면 아님, 중심), ry, w, d, floors, wall, roof, det(0~2), base(밑으로 뻗는 축대)}
 export function house(g, o, R, ctx) {
   const { w, d } = o, fh = 2.7, H = o.floors * fh + (o.extra ?? 0), det = o.det ?? 1, wall = o.wall, base = o.base ?? 1.2;
-  const seg0 = g.seg; g.seg = det > 1 ? 1.3 : det > 0 ? 2.2 : 3.2; g.flat = det < 1;
+  const seg0 = g.seg; g.seg = o.fine ? 9 : det > 1 ? 1.3 : det > 0 ? 2.2 : 3.2; g.flat = det < 1; const fine0 = g.fine; g.fine = o.fine ? (det > 1 ? 0.016 : 1) : 0; /* fine: 멀리서 안 보일 잔 모서리는 굴리지 않는다 */
   g.at(o.x, o.y, o.z, o.ry || 0, () => {
     g.box(0, -base / 2 + 0.1, 0, w + 0.16, base + 0.2, d + 0.16, '#b3aa9b', base > 1.6 ? MAT.stone : MAT.concrete, { r: 0.03, skip: '-y' });
     g.box(0, H / 2, 0, w, H, d, wall, MAT.plaster, { r: 0.05, skip: '-y+y' });
@@ -103,5 +103,5 @@ export function house(g, o, R, ctx) {
       g.pop(); g.pop();
     });
   });
-  g.seg = seg0; g.flat = false;
+  g.seg = seg0; g.flat = false; g.fine = fine0;
 }

@@ -20,7 +20,7 @@ export class Geo {
 
   // 모서리 둥근 상자. 중심 기준. o.skip: 안 보이는 면('-y' 등)
   box(cx, cy, cz, w, h, d, col, mat = 0, o = {}) {
-    this.begin(); const c = _c.set(col).clone(), r = this.flat || Math.max(w, h, d) < 0.2 ? 0 : Math.min(o.r ?? 0.035, w / 2.01, h / 2.01, d / 2.01), sg = o.seg ?? this.seg, skip = o.skip || '';
+    this.begin(); const c = _c.set(col).clone(), r = this.flat || Math.max(w, h, d) < 0.2 || ((o.r ?? 0.035) < (this.fine || 0) && Math.max(w, h, d) < 1.7) ? 0 : Math.min(o.r ?? 0.035, w / 2.01, h / 2.01, d / 2.01), sg = o.seg ?? this.seg, skip = o.skip || '';
     const H = [w / 2, h / 2, d / 2], I = H.map((x) => x - r);
     const small = Math.max(w, h, d) < 0.6; const ticks = (half) => { const inner = half - r, n = small ? 1 : Math.max(1, Math.round(inner * 2 / sg)); const t = r > 0.001 ? [-half] : []; for (let i = 0; i <= n; i++) t.push(-inner + inner * 2 * i / n); if (r > 0.001) t.push(half); return t; };
     const F = [['+x', 0, 2, 1, 1, -1], ['-x', 0, 2, 1, -1, 1], ['+y', 1, 0, 2, 1, -1], ['-y', 1, 0, 2, -1, 1], ['+z', 2, 0, 1, 1, 1], ['-z', 2, 0, 1, -1, -1]];
