@@ -28,7 +28,7 @@ export class UI {
     else $('#k1').innerHTML = '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기<br><kbd>스페이스</kbd> 점프 &nbsp;<kbd>F</kbd> 꾹 눌러 잡기', $('#k2').innerHTML = '둘째는 <kbd>방향키</kbd> 걷기<br><kbd>.</kbd> 점프 &nbsp;<kbd>/</kbd> 꾹 눌러 잡기';
   }
   $(s) { return $(s, this.root); }
-  home(v) { this.title.classList.toggle('home', v); $('#tag', this.root).textContent = v ? '말딱지를 붙이고 떼면서, 불 켜진 문에 먼저 배달하기' : '딱 봐도 어려워 보이는 물건을 흐물흐물 나르는 게임'; }
+  home(v) { this.title.classList.toggle('home', v); $('#tag', this.root).textContent = v ? '낱말을 붙이면 몸이 바뀌는 배달 경주' : '딱 봐도 어려워 보이는 물건을 흐물흐물 나르는 게임'; }
   after(ms, f) { this.T.push([ms / 1000, f]); }
   update(dt) { const L = this.T; this.T = []; for (const e of L) { e[0] -= dt; if (e[0] <= 0) e[1](); else this.T.push(e); } }
   progress(k) { $('#load .bar b').style.width = `${Math.round(k * 100)}%`; if (k >= 1) this.load.classList.add('off'); }

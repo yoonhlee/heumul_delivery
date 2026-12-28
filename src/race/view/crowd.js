@@ -54,7 +54,7 @@ void main(){
       n = s * position.y + w * position.z; p += n * r; { vec3 c = B.w > 0.0 ? A.xyz : A.xyz; vec3 bc = vec3(dot(tx(3), vec4(0.0, 0.93, 0.0, 1.0)), dot(tx(4), vec4(0.0, 0.93, 0.0, 1.0)), dot(tx(5), vec4(0.0, 0.93, 0.0, 1.0))); float k = 1.0 - smoothstep(0.08, 0.34, u); n = normalize(mix(n, normalize(p - bc), k * 0.9)); }
     } else { vec3 f = normalize(D.xyz - C.xyz + 1e-5); vec3 z = normalize(E.xyz - f * dot(E.xyz, f)), x = cross(f, z); if (part > 3.5) x = x; float cv = C.w; vec3 q = position, m = normal; float h = max(0.0, q.y - 0.03), an = h * cv / 0.17; q.z -= h * an * 0.55; q.y -= h * an * an * 0.17; p = D.xyz + x * q.x + f * (q.y + 0.02) + z * q.z; n = normalize(x * m.x + f * m.y + z * m.z); }
   }
-  { vec4 q = vec4(0.0, 0.55, 0.0, 1.0); vNk = uNearOn > 0.5 ? nearK(vec3(dot(tx(0), q), dot(tx(1), q), dot(tx(2), q)), 3.1, 1.3, 0.12) : 1.0; }
+  { vec4 q = vec4(0.0, 0.55, 0.0, 1.0); vNk = uNearOn > 0.5 ? nearK(vec3(dot(tx(0), q), dot(tx(1), q), dot(tx(2), q)), 3.1, 1.3, 0.12) * (1.0 - tx(34).w) : 1.0; }
   vP = p; vN = n; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 
@@ -88,7 +88,7 @@ export class Crowd {
   write(i, M, arms, sy, face, yaw, look, hit, ex) {
     const d = this.data, r0 = i * TX * 4; let o = r0; for (let k = 0; k < 7; k++) { const e = _m.multiplyMatrices(M[k], INV[k]).elements; for (let r = 0; r < 3; r++) { d[o++] = e[r]; d[o++] = e[4 + r]; d[o++] = e[8 + r]; d[o++] = e[12 + r]; } }
     const put = (v, w) => { d[o++] = v.x; d[o++] = v.y; d[o++] = v.z; d[o++] = w; }; for (const a of arms) { put(a.a, a.th); put(a.b, 1); put(a.c, a.cv); put(a.d, 0); put(a.n, sy); }
-    d[o++] = face[0]; d[o++] = face[1]; d[o++] = face[2]; d[o++] = yaw; d[o++] = look.c[0]; d[o++] = look.c[1]; d[o++] = look.c[2]; d[o++] = look.pat; d[o++] = look.c2[0]; d[o++] = look.c2[1]; d[o++] = look.c2[2]; d[o++] = hit || 0; d[o++] = look.no; d[o++] = look.gear; d[o++] = look.sty || 0; d[o++] = 0; d[o++] = look.c3[0]; d[o++] = look.c3[1]; d[o++] = look.c3[2]; d[o++] = 0; for (let k = 0; k < 16; k++) d[o++] = ex[k];
+    d[o++] = face[0]; d[o++] = face[1]; d[o++] = face[2]; d[o++] = yaw; d[o++] = look.c[0]; d[o++] = look.c[1]; d[o++] = look.c[2]; d[o++] = look.pat; d[o++] = look.c2[0]; d[o++] = look.c2[1]; d[o++] = look.c2[2]; d[o++] = hit || 0; d[o++] = look.no; d[o++] = look.gear; d[o++] = look.sty || 0; d[o++] = look.hide || 0; d[o++] = look.c3[0]; d[o++] = look.c3[1]; d[o++] = look.c3[2]; d[o++] = 0; for (let k = 0; k < 16; k++) d[o++] = ex[k];
   }
   show(ids) { ids.forEach((v, i) => { this.ids[i] = v; }); this.idA.needsUpdate = true; this.geo.instanceCount = ids.length; this.onShow?.(ids.length); this.mesh.visible = ids.length > 0; this.tex.needsUpdate = true; }
   dispose() { this.geo.dispose(); this.mat.dispose(); this.mesh.userData.depthMat.dispose(); this.tex.dispose(); this.mesh.removeFromParent(); }

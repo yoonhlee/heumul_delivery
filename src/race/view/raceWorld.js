@@ -12,6 +12,7 @@ import { Tags, WI } from './tags.js';
 import { TAG } from './atlas.js';
 import { Rig } from './rig.js';
 import { mk } from '../../view/materials.js';
+import { meAt } from './kit.js';
 
 const V = (...a) => new T.Vector3(...a), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), _v = V(), _w = V(), _q = new T.Quaternion(), _e = new T.Euler(), DAY = THEMES.hill, rnd = Math.random, WS = [0, 0.5, 1.1, 1.9], TC = Object.fromEntries(Object.entries(TAG).map(([k, t]) => [k, [new T.Color(t.a), new T.Color(t.b)].map((c) => [c.r, c.g, c.b])]));
 Object.assign(THEMES, {
@@ -104,6 +105,7 @@ export class RaceWorld {
       case 'jolt': P.shock = 0.9; if (!far) { if (e.adj === 'heavy') { fx.dust(foot(), 14, 1.6, [0.85, 0.83, 0.78]); P.squash(3); } else if (e.adj === 'floaty') for (let i = 0; i < 12; i++) { const a = rnd() * 6.28, q = 0.3 + rnd() * 0.5; fx.add({ p: V(e.pos.x + Math.cos(a) * q, e.pos.y - 0.8 + rnd() * 0.5, e.pos.z + Math.sin(a) * q), v: V(0, 2.2 + rnd() * 2, 0), drag: 0.8, life: 0.7 + rnd() * 0.4, s0: 0.10, s1: 0.03, kind: 0, c: [0.85, 0.96, 1], a: 0.7 }); } else this.pow(e.pos, 1.1); } if (me) this.rig.shake(0.55); break;
       case 'hook': P.squash(-4); if (!far) fx.spark(_v.set(e.pos.x, e.pos.y + 2.2, e.pos.z), 9, [1, 0.82, 0.4]); if (me) this.rig.shake(0.2); break;
       case 'unhook': P.squash(-2.5); break;
+      case 'thud': if (!far) { const b = this.race.course.segs.flatMap((s) => s.press || []).find((q) => q.id === e.b), w = b.look.w / 2, l = b.look.l / 2, y = e.pos.y - b.look.h / 2 + 0.05, sg = this.race.course.segs[b.seg], c = Math.cos(sg.yaw), n = Math.sin(sg.yaw); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283, u = Math.cos(a), v = Math.sin(a), m = Math.max(Math.abs(u), Math.abs(v)), x = u / m * w, z = v / m * l, wx = c * x + n * z, wz = -n * x + c * z, q = Math.hypot(wx, wz) || 1; fx.add({ p: V(e.pos.x + wx, y, e.pos.z + wz), v: V(wx / q * (2 + rnd() * 2), 0.4 + rnd() * 0.7, wz / q * (2 + rnd() * 2)), drag: 3, life: 0.55 + rnd() * 0.3, s0: 0.14, s1: 0.42, kind: 0, c: [0.90, 0.87, 0.81], a: 0.34 }); } const w0 = this.race.runners[this.rig.who]; if (w0 && w0.pos.distanceTo(e.pos) < 7) this.rig.shake(0.22); } break;
       case 'snap': if (!far) { this.pow(e.pos, 1.2); for (let i = 0; i < 16; i++) fx.add({ p: V(e.pos.x, e.pos.y, e.pos.z), v: V((rnd() - 0.5) * 4, rnd() * 3, (rnd() - 0.5) * 6), g: 7, drag: 0.8, life: 0.9, s0: 0.06, s1: 0.04, kind: 3, c: [0.96, 0.83, 0.37], w: 9 }); } break;
       case 'clang': if (!far) { fx.spark(_v.set(e.pos.x, e.pos.y + 0.8, e.pos.z), 18, [1, 0.8, 0.35]); this.pow(_v, 1); } P.squash(3); if (me) this.rig.shake(0.5); break;
       case 'burst': if (!far) this.melon(e.pos); break;
@@ -118,13 +120,13 @@ export class RaceWorld {
   // al: 앞 틱과 지금 틱 사이, who: 카메라가 따라가는 사람
   render(al, rdt, water) {
     const race = this.race, st = this.stage, cam = st.cam; U.uTime.value = water; this.rig.update(rdt, race, this.poses, al, st.w / st.h); cam.updateMatrixWorld(); this.cv.update(race, al, rdt, cam); const eye = cam.position, ids = [], near = this._near ||= [], tg = this.tags; near.length = 0; const F = this.rig.focus, O_ = this.tg;
-    tg.begin(); this.pv.begin();
-    for (const r of race.runners) { if (r.out) continue; const P = this.poses[r.idx], b = P.cur[1].p, d = b.distanceToSquared(eye); if (d > 32000) continue; P.render(al, this.crowd, r.idx, this.looks[r.idx], Math.max(0, this.hitT[r.idx])); ids.push(r.idx); near.push([b.distanceToSquared(F), r.idx]); if (d > 14000) continue;
-      const w = r.word, broke = r.parcel.brokeT > 0; if (!broke && !r.gave) { const c = P.cargoAt(al, this.cg), t = r.parcel.t; this.pv.put(r.noun, c.p, c.q, { bx: c.bx, bz: c.bz, id: r.idx, sq: c.sq, w: WI[w.adj], ws: r.stand ? 0 : Math.max(0, P.pwk + (P.wk - P.pwk) * al), s: t < 0.22 ? 0.4 + 0.6 * Math.sin(Math.min(1, t / 0.22) * 1.9) / Math.sin(1.9) : 1 }); }
+    tg.begin(); this.pv.begin(); const HD = this._hide(race, al, rdt), fog = this.rig.mode === 'race' || this.rig.mode === 'door';
+    for (const r of race.runners) { if (r.out || HD[r.idx] > 0.97) continue; const hide = HD[r.idx], P = this.poses[r.idx], b = P.cur[1].p, d = b.distanceToSquared(eye); if (d > 32000) continue; this.looks[r.idx].hide = hide; const pale = fog ? 1 - this._seeK(b) * (1 - hide) : 0; P.render(al, this.crowd, r.idx, this.looks[r.idx], Math.max(0, this.hitT[r.idx])); ids.push(r.idx); near.push([b.distanceToSquared(F), r.idx]); if (d > 14000) continue;
+      const w = r.word, broke = r.parcel.brokeT > 0; if (!broke && !r.gave) { const c = P.cargoAt(al, this.cg), t = r.parcel.t; this.pv.put(r.noun, c.p, c.q, { bx: c.bx, bz: c.bz, id: r.idx, hide, sq: c.sq, w: WI[w.adj], ws: r.stand ? 0 : Math.max(0, P.pwk + (P.wk - P.pwk) * al), s: t < 0.22 ? 0.4 + 0.6 * Math.sin(Math.min(1, t / 0.22) * 1.9) / Math.sin(1.9) : 1 }); }
       else if (r.gave && r.door && !r.stand && !broke) { const u = race.t - (1 - al) / 60 - r.door.t, F = r.door.frame; if (u < 1.74) { const c = P.cargoAt(al, this.cg), k = ss(0.75, 0.93, u), z = -0.50 + 0.70 * ss(0.14, 0.40, u) - 0.70 * ss(1.42, 1.72, u) + 0.52; _v.set(F.p.x + Math.sin(F.yaw) * z, F.p.y + 1.18, F.p.z + Math.cos(F.yaw) * z).lerp(c.p, 1 - k); _v.y += Math.sin(k * Math.PI) * 0.22; _q.setFromAxisAngle(_y, F.yaw).slerp(c.q, 1 - k); this.pv.put(r.noun, _v, _q, { bx: 0, bz: 0, id: r.idx, sq: 1, ws: 0, s: 1 - 0.40 * k }); } } // 집주인이 받아 들고 들어간다
-      if (r.tag && !r.stand) { P.tagAt(al, O_); const pop = Math.max(0, 1 - (11 - r.tag.t) / 0.22), old = r.tag.t < 1.6 ? 0.5 + 0.5 * Math.sin(this.time * 24) : 0; tg.put(r.tag.adj, O_.p, O_.q, (r.tag.lv > 2 ? 0.56 : 0.49) * (1 + pop * 1.1), r.tag.lv, 0, old * 0.55); }
+      if (r.tag && !r.stand) { P.tagAt(al, O_); const pop = Math.max(0, 1 - (11 - r.tag.t) / 0.22), old = r.tag.t < 1.6 ? 0.5 + 0.5 * Math.sin(this.time * 24) : 0; tg.put(r.tag.adj, O_.p, O_.q, (r.tag.lv > 2 ? 0.56 : 0.49) * (1 + pop * 1.1), r.tag.lv, 0, old * 0.55, pale); }
       { const h = P.hg || P.phg ? P.hookAt(al, O_) : null; if (h) this.cv.hook(h.p, h.q, h.len); }
-      if (r.hand) { P.palmAt(al, O_); tg.put(r.hand, O_.p, O_.q, 0.44); } }
+      if (r.hand) { P.palmAt(al, O_); tg.put(r.hand, O_.p, O_.q, 0.44, 0, 0, 0, pale); } }
     this.crowd.show(ids); this._tiles(race, al, eye); tg.end();
     if (race.phase === 'over' && this.rig.mode === 'win' && race.course.goal.stand) { const g = race.course.goal, w = race.done[0], d = race.doors[0]; void d; if (w) { const [x0, y0, z0] = g.stand; g.toWorld(x0 + 2.95, y0, z0 - 0.1, _v); this.pv.put(w.noun, _v, _q.setFromAxisAngle(_y, g.yaw + Math.PI - 0.35), { id: 5, s: 1.5 }); } } this.pv.end(eye); this._ring(race, al, rdt);
     near.sort((a, b) => a[0] - b[0]); const O = U.uOc.value; for (let i = 0; i < 5; i++) { const n = near[i]; if (n && n[0] < 900) { const P = this.poses[n[1]], a = P.prev[0].p, b = P.cur[0].p, m = P.mt; O[i].set(a.x + (b.x - a.x) * al, a.y + (b.y - a.y) * al - m * 0.36, a.z + (b.z - a.z) * al, 0.34 + 0.1 * m); } else O[i].w = 0; }
@@ -144,6 +146,13 @@ export class RaceWorld {
     const m = this.ring, r = this.rig.mode === 'race' ? race.runners[this.rig.who] : null, on = r && !r.place && !r.out && r.state !== 'splash' && r.human >= 0, P = r && this.poses[r.idx]; let g = null; if (on) { _v.copy(P.prev[0].p).lerp(P.cur[0].p, al); g = race.groundBelow(_v.x, r.pos.y - 0.5, _v.z, 14); } const u = m.material.uniforms; u.a.value += ((g ? 1 : 0) - u.a.value) * (1 - Math.exp(-dt * 12)); m.visible = u.a.value > 0.02; if (!g) return; const h = clamp((r.pos.y - 0.9 - g.y) / 3, 0, 1), y = r.grounded ? this.rgy = (this.rgy ?? g.y) + clamp(g.y - (this.rgy ?? g.y), -1, 1) * (Math.abs(g.y - (this.rgy ?? g.y)) > 0.6 ? 1 : 0.5) : (this.rgy = g.y);
     m.position.set(_v.x, y + 0.035, _v.z); const n = r.grounded ? r.groundN : _y; (this.rn ||= V(0, 1, 0)).lerp(n, 0.3).normalize(); m.quaternion.setFromUnitVectors(_y, this.rn); m.scale.setScalar(1 + 0.25 * h); u.h.value = h;
   }
+  // 배달하는 순간에는 문 앞을 비워 준다: 다른 사람은 비쳐 보이다가 사라진다
+  _hide(race, al, dt) {
+    const H = this.hd ||= new Float32Array(MAX), R = this.rig, f = R.mode === 'door' && R.at?.frame, c = this.stage.cam.position, cut = R.mode !== this.hm; this.hm = R.mode; const ax = f ? f.p.x + Math.sin(f.yaw) * 0.9 : 0, az = f ? f.p.z + Math.cos(f.yaw) * 0.9 : 0, l = f ? Math.hypot(ax - c.x, az - c.z) || 1 : 1;
+    for (const r of race.runners) { let h = 0; if (f && r.idx !== R.who) { const dx = r.pos.x - c.x, dz = r.pos.z - c.z, t = (dx * (ax - c.x) + dz * (az - c.z)) / l, e = Math.abs(dx * (az - c.z) - dz * (ax - c.x)) / l; if ((t < l + 1 && e < 1.9) || Math.hypot(r.pos.x - ax, r.pos.z - az) < 3.6) h = 1; } H[r.idx] = cut ? h : H[r.idx] + clamp(h - H[r.idx], -dt * 3, dt * 4.5); } void al; return H;
+  }
+  // 카메라와 나 사이에 낀 사람이 얼마나 비치는가 (셰이더의 nearK 와 같은 셈). 등에 붙은 딱지도 함께 비치게 한다
+  _seeK(p) { const m = meAt.value, c = this.stage.cam.position, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }; const x = p.x - c.x, y = p.y - c.y, z = p.z - c.z; let k = sm(3.1, 4.4, Math.hypot(x, y, z)); if (m.w > 0) { const ax = m.x - c.x, ay = m.y - c.y, az = m.z - c.z, n = Math.hypot(ax, ay, az), t = (x * ax + y * ay + z * az) / n, e = Math.hypot(x - ax / n * t, y - ay / n * t, z - az / n * t), q = Math.max(sm(0.87, 1.47, e), sm(n - 1.7, n - 0.95, t)); k = Math.min(k, 1 + (0.25 + 0.75 * q - 1) * m.w); } return k; }
   headOf(i, al, out) { return this.poses[i].headAt(al, out); }
   project(p, out) { _v.copy(p).project(this.stage.cam); out.x = (_v.x * 0.5 + 0.5) * this.stage.w; out.y = (-_v.y * 0.5 + 0.5) * this.stage.h; out.on = _v.z < 1 && _v.z > -1; return out; }
 }

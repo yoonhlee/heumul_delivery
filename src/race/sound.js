@@ -37,7 +37,16 @@ export class RaceSound {
       /* 말딱지: 줍기는 종이 소리, 던지기는 휙, 붙기는 딱! */
       case 'take': if (gate('tk', 0.07)) { sh('paper', me ? 0.6 : 0.22, { r: R(0.95, 1.12) }); if (me) S.shot('pad0', { g: 0.22, r: 1.15 }); } break;
       case 'fling': if (gate('tw', 0.08)) sh('whoosh', me ? 0.55 : 0.32, { r: R(1.35, 1.6) }); break;
-      case 'stuck': if (gate('sk', 0.07)) { sh('ddak', me || (e.by >= 0 && race.runners[e.by].human >= 0) ? 0.95 : 0.4, { r: R(0.96, 1.05) * [1, 1, 0.94, 0.86][e.lv] }); if (me && e.how === 'throw') this.vo('oof', e, { g: 0.45 }); if (e.by >= 0 && race.runners[e.by].human >= 0) S.shot('pad1', { g: 0.32 }); } break;
+      case 'stuck': if (gate('sk', 0.07)) { sh('ddak', me || (e.by >= 0 && race.runners[e.by].human >= 0) ? 0.95 : 0.4, { r: R(0.96, 1.05) * [1, 1, 0.94, 0.86][e.lv] }); if (me && e.how === 'throw') this.vo('oof', e, { g: 0.45 }); if (e.how === 'stamp') sh('stamp1', me ? 0.8 : 0.3); if (e.by >= 0 && race.runners[e.by].human >= 0) S.shot('pad1', { g: 0.32 }); } break;
+      case 'jolt': if (gate('jo', 0.1)) { const a = e.adj, g = me ? 0.75 : 0.4; if (a === 'heavy') { sh('w_press', g, { r: 1.15 }); sh('flat', g * 0.7, { d: 0.04 }); } else if (a === 'floaty') sh('w_float', g, { d: 0.04, r: R(0.96, 1.05) }); else if (a === 'slippery') sh('r_squeak', g, { d: 0.03, r: 0.86 }); else if (a === 'flopping') for (let i = 0; i < 3; i++) sh('flop', g * (1 - i * 0.18), { d: 0.05 + i * 0.24, r: R(0.95, 1.12) }); else if (a === 'bouncy') for (let i = 0; i < 3; i++) sh('boing', g * (0.8 - i * 0.16), { d: 0.03 + i * 0.3, r: 1.1 + i * 0.12 }); } break;
+      case 'hook': if (gate('hk', 0.08)) { sh('w_hook', me ? 0.7 : 0.3, { r: R(0.95, 1.07) }); sh('w_zip', me ? 0.6 : 0.2, { d: 0.06, r: R(0.94, 1.06) }); } break;
+      case 'unhook': if (gate('uh', 0.08) && e.why !== 'snap') { sh('w_hook', me ? 0.35 : 0.14, { r: 1.25 }); if (e.why === 'hop') sh('jump', 0.3); } break;
+      case 'snap': if (S.gate('sn', 0.1)) S.shot('w_snap', { g: 0.8 * Math.max(d, 0.3), p }); break;
+      case 'tied': sh('grab', 0.25, { r: 0.8 }); break;
+      case 'thud': if (S.gate('th', 0.06)) S.shot('w_press', { g: 0.55 * a.k * a.k, p: a.p, r: R(0.94, 1.05) }); break;
+      case 'clang': if (gate('cg', 0.15)) sh('w_clang', me ? 0.8 : 0.45, { r: R(0.96, 1.04) }); break;
+      case 'burst': if (S.gate('sm', 0.07)) S.shot('w_melon', { g: 0.5 * a.k, p: a.p, r: R(0.9, 1.05) }); break;
+      case 'hop': if (S.gate('hp', 0.07)) S.shot('land', { g: 0.5 * a.k * a.k, p: a.p, r: R(0.62, 0.72) }); break;
       case 'peel': if (e.why !== 'time' && gate('pe', 0.08)) sh('rip', me ? 0.6 : 0.3, { r: R(0.95, 1.1) }); break;
       case 'dodge': if (me || race.runners[e.by]?.human >= 0) S.shot('pad2', { g: 0.35 }); break;
       case 'reach': if (!e.ok && me) sh('r_dive', 0.2, { r: 1.5 }); break;
@@ -46,7 +55,7 @@ export class RaceSound {
       case 'splash': sh('land', me ? 0.7 : 0.35, { r: 0.7 }); if (me) { this.vo('scream', e, { g: 0.32, r: 1.1 }); S.shot('r_oooh', { g: 0.3, d: 0.15 }); } break;
       case 'back': sh('respawn', me ? 0.5 : 0.18); break;
       case 'cp': if (me) S.shot('pad' + Math.min(2, (e.i / 4) | 0), { g: 0.3 }); break;
-      case 'finish': S.shot('doorbell', { g: me ? 0.85 : 0.34, r: me ? 1 : R(0.98, 1.05) }); if (me) { S.shot('stamp', { g: 0.7, d: 0.05 }); S.shot('r_pass', { g: 0.8, d: 0.2 }); S.shot('r_cheer', { g: 0.6, d: 0.15 }); } else if (e.place === 1) S.shot('r_cheer', { g: 0.35, d: 0.1, r: 0.96 }); if (e.left === 3 && race.quota > 4 && race.runners.some((q) => q.human >= 0 && !q.place)) S.shot('r_three', { g: 0.8, d: 0.35 }); break;
+      case 'finish': S.shot('doorbell', { g: me ? 0.85 : 0.34, r: me ? 1 : R(0.98, 1.05) }); if (me) { S.shot('stamp2', { g: 0.7, d: 0.05 }); S.shot('r_pass', { g: 0.8, d: 0.2 }); S.shot('r_cheer', { g: 0.6, d: 0.15 }); } else if (e.place === 1) S.shot('r_cheer', { g: 0.35, d: 0.1, r: 0.96 }); if (e.left === 3 && race.quota > 4 && race.runners.some((q) => q.human >= 0 && !q.place)) S.shot('r_three', { g: 0.8, d: 0.35 }); break;
       default:
     }
   }

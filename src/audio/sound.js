@@ -2,7 +2,7 @@
 // (예: 진짜 비명을 녹음하면 scream0.mp3 = 1번 사람, scream1.mp3 = 2번 사람)
 const one = ['jump', 'land', 'grab', 'splat', 'stretch', 'pop', 'slap', 'hit_porc', 'hit_soft', 'hit_metal', 'hit_wet', 'hit_glass', 'crack', 'shatter', 'boing', 'flop', 'flopwind', 'creak', 'doorslam', 'gatewarn', 'gateslam', 'splash', 'lever', 'reeltick', 'lightsout', 'gold', 'print', 'tear', 'seal', 'doorbell', 'fanfare', 'dooropen', 'respawn', 'ui', 'bonk', 'birds', 'sea', 'music', 'music_snow', 'music_neon', 'music_canyon', 'amb_snow', 'amb_neon', 'amb_canyon', 'hawk', 'gustwarn', 'gust', 'snowball', 'scooter', 'horn', 'whoosh', 'swinghit', 'stompwarn', 'stomp', 'sandwarn', 'sand', 'crackle', 'crumble', 'stoneback', 'spun', 'bell', 'ride', 'clunk', 'flat', 'unflat', 'rescue'];
 one.push('setdown', 'rattle', 'gripslip', 'spill');
-one.push('ddak', 'paper', 'rip', 'w_pot', 'w_melon'); // 말딱지, 항아리, 수박
+one.push('ddak', 'paper', 'rip', 'w_pot', 'w_melon', 'w_hook', 'w_zip', 'w_snap', 'w_press', 'w_clang', 'w_float'); // 말딱지, 항아리, 수박, 도르래, 말도장
 one.push('music_town', ...['count', 'go', 'whistle', 'squeak', 'knock', 'steal', 'dive', 'dispense', 'door', 'three', 'pass', 'out', 'cheer', 'oooh', 'crowd', 'launch', 'boom', 'flutter'].map((k) => 'r_' + k)); // 배달 대회
 const many = { phew: 2, step: 4, shard: 4, reel: 3, stamp: 3, pad: 3, gasp: 2, scream: 2, oof: 2, strain: 2, yay: 2 };
 const words = ['slightly', 'quite', 'vigorously', 'very', 'crazy', 'fragile', 'slippery', 'flopping', 'floaty', 'heavy', 'bouncy', 'giraffe', 'cake', 'sloth', 'fridge', 'fish', 'glass'];
