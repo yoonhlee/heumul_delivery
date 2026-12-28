@@ -1,0 +1,24 @@
+// 산동네에만 있는 결: 붉은 벽돌, 볕에 바랜 옥상 방수칠, 불 켜진 창, 잡풀이 듬성듬성한 비탈, 분필 자국
+export const BRICK = 20, CHALK = 21, BRICKS = ['#b5674f', '#a85a45', '#b87257'];
+export const TOWN_LIB = /* glsl */`
+float hs(vec2 p){ vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+void extraMat(float mid, vec3 p, vec3 Ng, vec3 V, float dist, float fade, vec4 lo, vec4 hi, float wallU, inout vec3 N, inout vec3 alb, inout float rough, inout float f0, inout vec3 emit, inout float spec, inout float wrp){
+  if (mid > 3.5 && mid < 4.5 && Ng.y > 0.6) { // 옥상 방수칠: 해마다 덧칠한 자리, 물 고였던 자국, 벗겨져 시멘트가 드러난 곳
+    vec2 q = p.xz, r = mat2(0.83, -0.56, 0.56, 0.83) * q; float a = texture2D(uNoise, q * 0.045).r, b = texture2D(uNoise, r * 0.121 + 0.13).r, c = texture2D(uNoise, r.yx * 0.57 + 0.57).g, d = texture2D(uNoise, q * 2.3).g; vec3 k = vC; k *= 0.84 + 0.26 * a + 0.16 * (c - 0.5);
+    { vec2 g = r / vec2(3.1, 2.2), id = floor(g), f = (fract(g) - 0.5) * vec2(3.1, 2.2); float h = hs(id); vec2 half2 = vec2(0.55 + 0.7 * hs(id + 3.1), 0.35 + 0.45 * hs(id + 8.7)); float rag = (texture2D(uNoise, vec2(q.x * 0.9, q.y * 0.9)).g - 0.5) * 0.16; vec2 e = abs(f) - half2; float in1 = smoothstep(0.05, -0.05, max(e.x, e.y) + rag) * step(h, 0.22); k = mix(k, k * mix(vec3(0.70, 0.80, 0.72), vec3(1.18, 1.12, 1.10), step(0.12, h)), in1 * 0.75); }
+    float w = texture2D(uNoise, q * 0.052 + 0.31).r + (c - 0.5) * 0.10, pud = smoothstep(0.56, 0.62, w); k *= 1.0 - 0.20 * pud; k *= 1.0 - 0.26 * smoothstep(0.022, 0.0, abs(w - 0.565)) * (0.5 + 0.8 * d); k *= 1.0 - 0.14 * smoothstep(0.014, 0.0, abs(w - 0.60));
+    float fd = smoothstep(0.50, 0.66, b * 0.62 + c * 0.40); k = mix(k, mix(k * 1.28, vec3(0.46, 0.50, 0.42), 0.34), fd * 0.55); float pe = b * 0.66 + c * 0.32 + d * 0.09 + 0.012, ew = 0.012 + dist * 0.0009, pl = smoothstep(0.690 - ew, 0.690 + ew, pe); k = mix(k, k * 1.35 + 0.03, smoothstep(0.664, 0.690, pe) * (1.0 - pl) * 0.8 * fade); k = mix(k, vec3(0.40, 0.385, 0.35) * (0.72 + 0.5 * d), pl);
+    k *= 0.90 + 0.18 * d * fade; float cr = texture2D(uNoise, r * 0.083 + 0.37).b; k *= 1.0 - 0.42 * (1.0 - smoothstep(0.0, 0.016 + dist * 0.0006, cr)) * smoothstep(0.46, 0.60, a) * fade; alb = k; rough = mix(mix(0.58, 0.34, pud), 0.92, pl); vec2 g1 = gtex(q * 2.3).zw * 2.3; N = bump(N, vec3(g1.x, 0.0, g1.y) * 0.4, 0.006 * fade);
+  } else if (mid > 3.5 && mid < 4.5) { alb = vC * (0.80 + 0.22 * lo.r + 0.12 * hi.g); rough = 0.6;
+  } else if (mid > 6.5 && mid < 8.5) { // 비탈: 흙이 드러난 데마다 잡풀이 번진다
+    vec2 q = p.xz; float a = texture2D(uNoise, q * 0.083 + 0.21).r, b = texture2D(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * q * 0.39).g, c = texture2D(uNoise, mat2(0.6, 0.8, -0.8, 0.6) * q * vec2(3.1, 2.3)).g; float gr = smoothstep(0.44, 0.52, a * 0.50 + b * 0.36 + (c - 0.5) * 0.26 + 0.05 + (Ng.y - 0.62) * 0.22) * smoothstep(0.22, 0.42, Ng.y) * smoothstep(1.7, 2.8, p.y); vec3 g = mix(vec3(0.125, 0.190, 0.055), vec3(0.310, 0.360, 0.115), smoothstep(0.30, 0.72, b * 0.5 + c * 0.5)); g *= 0.55 + 0.85 * c; g = mix(g, g * vec3(1.35, 1.10, 0.70), smoothstep(0.56, 0.74, lo.r) * 0.6); alb = mix(alb, g, gr * 0.92); rough = mix(rough, 0.95, gr);
+  } else if (mid > 9.5 && mid < 10.5) { // 불 켜진 창: 천장 불빛이 위에서 내려오고 살림 그림자가 어른거린다
+    if (vC.r > vC.b) { float up = 0.66 + 0.34 * texture2D(uNoise, vec2(wallU * 0.07, p.y * 0.11)).r, sh = smoothstep(0.64, 0.46, texture2D(uNoise, vec2(wallU * 0.09 + 0.4, p.y * 0.055)).r); emit = emit * 0.35 + vC * up * (0.62 + 0.55 * sh); alb = vC * 0.25; }
+  } else if (mid > 19.5 && mid < 20.5) { // 붉은 벽돌: 길이쌓기, 줄눈은 옅은 시멘트
+    vec2 t = normalize(vec2(-Ng.z, Ng.x) + vec2(1e-4, 0.0)); vec2 q = abs(Ng.y) > 0.6 ? p.xz : vec2(dot(p.xz, t), p.y); float ro = floor(q.y / 0.082); vec2 g = vec2(q.x / 0.235 + 0.5 * mod(ro, 2.0), q.y / 0.082), id = floor(g), f = fract(g); vec2 e = min(f, 1.0 - f) * vec2(0.235, 0.082); float px = dist * 0.0011, m = smoothstep(0.004 - px * 0.3, 0.0075 + px, min(e.x, e.y)), far = smoothstep(16.0, 40.0, dist); m = mix(m, 0.86, far); float h = hs(id), h2 = hs(id + 17.3);
+    vec3 b = vC; b *= mix(0.80 + 0.42 * h, 1.0, far * 0.6); b = mix(b, b * vec3(0.62, 0.55, 0.60), step(0.90, h2) * (1.0 - far)); b *= 0.86 + 0.28 * hi.g; alb = mix(vec3(0.50, 0.47, 0.43) * (0.82 + 0.3 * hi.r), b, m); float st = texture2D(uNoise, vec2(q.x * 0.25, q.y * 0.03)).g; alb *= 1.0 - 0.28 * smoothstep(0.52, 0.76, st) * (1.0 - abs(Ng.y)); rough = 0.88; vec2 de = vec2(f.x < 0.5 ? 1.0 : -1.0, f.y < 0.5 ? 1.0 : -1.0) * vec2(smoothstep(0.013, 0.004, e.x), smoothstep(0.013, 0.004, e.y)); N = bump(N, abs(Ng.y) > 0.6 ? vec3(de.x, 0.0, de.y) : vec3(t.x * de.x, de.y, t.y * de.x), 0.5 * (1.0 - far) * fade);
+  } else if (mid > 20.5 && mid < 21.5) { // 분필: 바닥이 거칠어 듬성듬성 묻는다
+    float k = texture2D(uNoise, p.xz * 1.9).g * 0.6 + texture2D(uNoise, p.xz * 0.43 + 0.3).r * 0.4; gCov *= mix(0.62, smoothstep(0.40, 0.56, k), smoothstep(26.0, 9.0, dist)) * 0.9; alb = vC; rough = 0.95;
+  }
+}
+`;
