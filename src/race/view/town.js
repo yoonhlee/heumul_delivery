@@ -99,7 +99,7 @@ class Town {
   }
   door(s, d) {
     const g = this.near, R = this.R, p = s.toWorld(d.x, d.y || 0, d.z), c = ['#c8553d', '#4f8a7b', '#e0ac4a', '#5f86ad'][d.i % 4]; g.at(p.x, p.y, p.z, s.yaw + d.ry + Math.PI, () => { // 여기서 +z는 마당 쪽
-      for (const e of [-1, 1]) g.box(e * 0.66, 1.16, 0.05, 0.16, 2.32, 0.22, '#efe9dc', MAT.paint, { r: 0.02 }); g.box(0, 2.34, 0.05, 1.48, 0.16, 0.22, '#efe9dc', MAT.paint, { r: 0.02 }); g.box(0, 1.12, -0.01, 1.2, 2.24, 0.03, '#1a1513', MAT.cloth, { r: 0 }); g.box(0, 0.05, 0.42, 1.7, 0.1, 0.72, '#b9b3a6', MAT.concrete, { r: 0.02, skip: '-y' });
+      for (const e of [-1, 1]) g.box(e * 0.66, 1.16, 0.05, 0.16, 2.32, 0.22, '#efe9dc', MAT.paint, { r: 0.02 }); g.box(0, 2.34, 0.05, 1.48, 0.16, 0.22, '#efe9dc', MAT.paint, { r: 0.02 }); g.box(0, 1.12, -0.01, 1.2, 2.24, 0.03, { day: '#4a2f17', gold: '#6a431f' }[this.course.spec.sky] || '#8a5524', MAT.glow, { r: 0 }); g.box(0, 0.05, 0.42, 1.7, 0.1, 0.72, '#b9b3a6', MAT.concrete, { r: 0.02, skip: '-y' });
       g.tf([0, 2.72, 0.46], [0.30, 0, 0], () => { g.box(0, 0, 0, 1.9, 0.06, 0.98, c, MAT.metal, { r: 0.015 }); }); for (const e of [-1, 1]) g.tube([[e * 0.82, 2.4, 0.02], [e * 0.82, 2.58, 0.8]], 0.02, '#c9c9c4', MAT.paint, 5);
       for (const e of [-1, 1]) if (R() < 0.8) pot(g, e * (1.12 + R() * 0.12), 0, 0.34, R, this.ctx.leaves(g), { s: 0.72 }); });
   }

@@ -3,19 +3,20 @@
 import * as T from '../../../vendor/three.module.js';
 import { Kit, Bodies, kitMaterial, M, nearOn, meAt } from './kit.js';
 import { atlas, SIGNS } from './atlas.js';
+import { folk, FOLK } from './folk.js';
 import { rot } from '../sim/shapes.js';
 import { DEP } from '../sim/land.js';
 import { mulberry32 } from '../../sim/rng.js';
 
 const V = (...a) => new T.Vector3(...a), TAU = Math.PI * 2, HP = Math.PI / 2, _o = { x: 0, y: 0, z: 0 }, _q = new T.Quaternion(), _e = new T.Euler(), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const NB = 108; // 무너진 상자 조각을 그릴 자리
+const NF = 6, NB = 108; // 무너진 상자 조각을 그릴 자리
 const DYN = new Set(['gate', 'stack', 'cloth', 'fan', 'cart', 'jar', 'stamp', 'drum', 'mill', 'plank', 'slate', 'melon', 'mallet', 'lift', 'podium']), HERE = new Set(['sign', 'tub', 'cradle', 'chute']), LUMP = new Set(['mallet', 'stamp', 'melon', 'drum']);
 const QUILT = [['#f3e6d2', '#e4577a', 0], ['#cfe4f2', '#3f78b5', 1], ['#e9b949', '#3f8f86', 2], ['#c8372f', '#2f7d5b', 3], ['#5d86b8', '#ffffff', 4], ['#f6d9dc', '#d8452f', 0], ['#f2ead6', '#c9803a', 1], ['#8a5fa8', '#f0c44a', 2]];
 
 export class CourseView {
   constructor(scene, course, o = {}) {
-    this.course = course; this.at = atlas(); this.uT = { value: 0 }; this.uLamp = { value: o.lamp ?? 0 }; const mv = this.mv = course.bodies.filter((b) => DYN.has(b.kind)); mv.forEach((b, i) => { b.vid = i; }); this.doors = course.segs.flatMap((s) => (s.doors || []).map((d) => ({ s, d }))); this.dr0 = mv.length; this.bx0 = this.dr0 + this.doors.length * 3; this.bodies = new Bodies(this.bx0 + NB); this.R = mulberry32(course.seed * 53 + 5);
-    this.s = new Kit(false); this.d = new Kit(true); for (const b of course.bodies) this._body(b); for (const s of course.segs) this._decor(s); this.doors.forEach((e, i) => this._door(e, i)); this._boxes();
+    this.course = course; this.at = atlas(); this.uT = { value: 0 }; this.uLamp = { value: o.lamp ?? 0 }; const mv = this.mv = course.bodies.filter((b) => DYN.has(b.kind)); mv.forEach((b, i) => { b.vid = i; }); this.doors = course.segs.flatMap((s) => (s.doors || []).map((d) => ({ s, d }))); this.dr0 = mv.length; this.fk0 = this.dr0 + this.doors.length * 3; this.bx0 = this.fk0 + NF; this.bodies = new Bodies(this.bx0 + NB); this.R = mulberry32(course.seed * 53 + 5);
+    this.s = new Kit(false); this.d = new Kit(true); for (const b of course.bodies) this._body(b); for (const s of course.segs) this._decor(s); this.doors.forEach((e, i) => this._door(e, i)); this._folk(); this._boxes();
     const X = { atlas: this.at.tex, uT: this.uT, uLamp: this.uLamp }; this.g = new T.Group(); this.stat = new T.Mesh(this.s.build(), kitMaterial(X)); this.dyn = new T.Mesh(this.d.build(), kitMaterial({ ...X, bodies: this.bodies })); this.stat.name = 'course'; this.dyn.name = 'movers'; for (const m of [this.stat, this.dyn]) { m.frustumCulled = false; m.userData.depthMat = m.material.userData.depth; this.g.add(m); } scene.add(this.g); this.tris = [this.s.I.length / 3, this.d.I.length / 3]; this.s = this.d = null; this.par = new Map();
     for (const b of mv) this.bodies.set(b.vid, b.cur.p, b.cur.q); for (let i = 0; i < NB; i++) this.bodies.set(this.bx0 + i, V(0, -50, 0), { x: 0, y: 0, z: 0, w: 1 }, 0);
     this.doors.forEach(({ s, d }, i) => { const p = s.toWorld(d.x, d.y || 0, d.z), q = _q.setFromAxisAngle(V(0, 1, 0), s.yaw + d.ry + Math.PI).clone(); d.frame = { p, q, yaw: s.yaw + d.ry + Math.PI }; for (let k = 0; k < 3; k++) this.bodies.set(this.dr0 + i * 3 + k, p, q); });
@@ -92,6 +93,9 @@ export class CourseView {
     fr(row + 2, () => { const q = this.at.at['배달완료'], h = 0.36, w = h * q.r; k.at([0, 1.02, 0.165], [0, 0, 0.16], () => { k.pen(M.text, '#d92f22', '#fff8ea', 5, 0, 1.02); k.quad([-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0], q.u); }); });
     if (this.doors.length > 1) S.at(s.toWorld(d.x, d.y || 0, d.z).toArray(), [0, s.yaw + d.ry + Math.PI, 0], () => { S.pen(M.paint, '#f7f2e4', '#f7f2e4', 0, 0.45, d.i); S.at([0.92, 1.72, 0.03], [0, 0, 0], () => S.box(0.30, 0.30, 0.05, 0.02)); this._text(S, String(d.i + 1), [0.92, 1.72, 0.062], 0, 0.26, '#f7f2e4', '#1f3f6a', 0, { max: 0.26 }); });
   }
+  // 집주인 여섯이 돌아가며 문을 연다. 꼭대기집은 늘 할머니
+  _folk() { const k = this.d; this.fk = []; for (let i = 0; i < NF; i++) { k.id = this.fk0 + i; k.push(); k.M.identity(); folk(k, i % FOLK); k.pop(); this.fk.push({ d: null, t: -9 }); } }
+  _host(D) { if (D.host !== undefined) return D.host; let b = this.doors.length === 1 ? 0 : -1; if (b < 0) { const n = (D.i * 7 + 2) % NF; for (let j = 0; j < NF && b < 0; j++) { const c = this.fk[(n + j) % NF]; if (!c.d) b = (n + j) % NF; } if (b < 0) b = n; } this.fk[b].d = D; return D.host = b; }
   _boxes() { const k = this.d, w = (3 - 0.42) / 3; for (let i = 0; i < NB; i++) { k.id = this.bx0 + i; k.push(); k.M.identity(); this._box1(k, w - 0.02, 0.742, 0.86, i * 37 + 11); k.pop(); } }
 
   // 카메라 바로 앞이나 카메라와 나 사이를 막는 큰 덩어리는 통째로 옅어진다
@@ -110,7 +114,9 @@ export class CourseView {
       }
     }
     // 문: 배달이 오면 스르륵 열려 물건을 받고 닫힌 다음 도장이 쾅
-    this.doors.forEach(({ d: D }, i) => { const o = (this.dr0 + i * 3) * 12, F = D.frame, u = D.by >= 0 ? t - D.t : -1, op = u < 0 ? 0 : sst(0.05, 0.32, u) * (1 - sst(1.05, 1.42, u)), on = D.on ? 1 : u >= 0 && u < 1.3 ? 1 - sst(0.9, 1.3, u) : 0, wr = D.noT !== undefined ? Math.max(0, 1 - (t - D.noT) / 0.5) : 0, X = -1.1 * op + (wr > 0 ? Math.sin(t * 60) * 0.03 * wr : 0), c = Math.cos(F.yaw), s = Math.sin(F.yaw); d[o] = F.p.x + c * X; d[o + 1] = F.p.y; d[o + 2] = F.p.z - s * X; d[o + 8] = on; d[o + 12 + 8] = on * (wr > 0 ? 0.4 + 0.6 * Math.abs(Math.sin(t * 40)) : 1); D.op = op; const v = u < 1.5 ? 0 : 1 + 1.6 * Math.max(0, 1 - (u - 1.5) / 0.13); d[o + 24 + 3] = v ? 1 : 0; d[o + 24 + 10] = v; });
+    const party = this.party; for (let i = 0; i < NF; i++) d[(this.fk0 + i) * 12 + 3] = 0;
+    this.doors.forEach(({ d: D }, i) => { const o = (this.dr0 + i * 3) * 12, F = D.frame, u = D.by >= 0 ? t - D.t : -1, op = party ? 1 : u < 0 ? 0 : sst(0.05, 0.28, u) * (1 - sst(1.55, 1.86, u)), on = D.on ? 1 : u >= 0 && u < 1.8 ? 1 - sst(1.4, 1.8, u) : 0, wr = D.noT !== undefined ? Math.max(0, 1 - (t - D.noT) / 0.5) : 0, X = -1.1 * op + (wr > 0 ? Math.sin(t * 60) * 0.03 * wr : 0), c = Math.cos(F.yaw), s = Math.sin(F.yaw); d[o] = F.p.x + c * X; d[o + 1] = F.p.y; d[o + 2] = F.p.z - s * X; d[o + 8] = on; d[o + 12 + 8] = on * (wr > 0 ? 0.4 + 0.6 * Math.abs(Math.sin(t * 40)) : 1); D.op = op; const v = party || u < 1.94 ? 0 : 1 + 1.6 * Math.max(0, 1 - (u - 1.94) / 0.13); d[o + 24 + 3] = v ? 1 : 0; d[o + 24 + 10] = v;
+      if (u > 0.05 && u < 1.9 || party) { const h = this._host(D), q = (this.fk0 + h) * 12, z = -0.50 + 0.70 * sst(0.14, 0.40, u) - 0.70 * sst(1.42, 1.72, u), w = party ? 0.85 : sst(0.75, 0.95, u) * (1 - sst(1.35, 1.5, u)), r = 0.09 * w * Math.sin(t * 9), y = 0.05 * w * Math.abs(Math.sin(t * 9)) - (party ? 0 : 0.10 * sst(0.52, 0.72, u) * (1 - sst(0.80, 0.98, u))), a = party ? party.yaw : F.yaw, ca = Math.cos(a / 2), sa = Math.sin(a / 2), cr = Math.cos(r / 2), sr = Math.sin(r / 2); if (party) { d[q] = party.p.x; d[q + 1] = party.p.y + y; d[q + 2] = party.p.z; } else { d[q] = F.p.x + s * z; d[q + 1] = F.p.y + y + 0.02; d[q + 2] = F.p.z + c * z; } d[q + 3] = 1; d[q + 4] = sa * sr; d[q + 5] = sa * cr; d[q + 6] = ca * sr; d[q + 7] = ca * cr; } else if (u >= 1.9 && D.host !== undefined) { this.fk[D.host].d = null; } });
     const L = race.boxes; for (let i = 0; i < NB; i++) { const o = (this.bx0 + i) * 12, x = L[i]; if (!x) { d[o + 3] = 0; d[o + 1] = -50; continue; } const a = x.prev, b = x.cur, sh = x.t > 6.2 ? Math.max(0, 1 - (x.t - 6.2) / 0.7) : 1; d[o] = a.p.x + (b.p.x - a.p.x) * al; d[o + 1] = a.p.y + (b.p.y - a.p.y) * al - (1 - sh) * 0.8; d[o + 2] = a.p.z + (b.p.z - a.p.z) * al; d[o + 3] = sh > 0.02 ? 1 : 0; let s = 1; if (a.q.x * b.q.x + a.q.y * b.q.y + a.q.z * b.q.z + a.q.w * b.q.w < 0) s = -1; const X = a.q.x + (b.q.x * s - a.q.x) * al, Y = a.q.y + (b.q.y * s - a.q.y) * al, Z = a.q.z + (b.q.z * s - a.q.z) * al, w = a.q.w + (b.q.w * s - a.q.w) * al, l = 1 / Math.hypot(X, Y, Z, w); d[o + 4] = X * l; d[o + 5] = Y * l; d[o + 6] = Z * l; d[o + 7] = w * l; }
     B.tex.needsUpdate = true;
   }

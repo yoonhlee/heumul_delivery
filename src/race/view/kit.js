@@ -4,8 +4,9 @@ import * as T from '../../../vendor/three.module.js';
 import { COMMON } from '../../view/glsl.js';
 import { AMB, mk } from '../../view/materials.js';
 
-export const M = { paint: 0, card: 1, quilt: 2, metal: 3, lamp: 4, text: 5, wood: 6, onggi: 7, tarp: 8, slate: 9, melon: 10, stone: 11, rubber: 12, fan: 13, plate: 14, stripe: 15, mat: 16 };
-const _p = new T.Vector3(), _n = new T.Vector3(), _c = new T.Color(), TAU = Math.PI * 2;
+export const M = { paint: 0, card: 1, quilt: 2, metal: 3, lamp: 4, text: 5, wood: 6, onggi: 7, tarp: 8, slate: 9, melon: 10, stone: 11, rubber: 12, fan: 13, plate: 14, stripe: 15, mat: 16, doll: 17 };
+const _p = new T.Vector3(), _n = new T.Vector3(), _c = new T.Color();
+export const TAU = Math.PI * 2;
 
 export class Kit {
   constructor(dyn = false) { this.dyn = dyn; this.P = []; this.N = []; this.L = []; this.A = []; this.B = []; this.Q = []; this.D = []; this.I = []; this.M = new T.Matrix4(); this.S = []; this.id = 0; this.nm = new T.Matrix3(); this.pen(M.paint, '#ffffff'); }
@@ -27,7 +28,7 @@ export class Kit {
     const H = [w / 2, h / 2, l / 2], I = H.map((x) => Math.max(0, x - r)), F = [[0, 2, 1, 1, -1], [0, 2, 1, -1, 1], [1, 0, 2, 1, -1], [1, 0, 2, -1, 1], [2, 0, 1, 1, 1], [2, 0, 1, -1, -1]], K = r > 0.06 ? [-1, -0.62, 0, 0.62, 1] : [-1, 0, 1]; void o;
     for (const [ax, ua, va, sg, us] of F) { const tk = (e) => { const a = []; for (const k of K) if (k <= 0) a.push([-I[e], k]); for (const k of K) if (k >= 0) a.push([I[e], k]); return a; }, U = tk(ua), W = tk(va); this.grid(U.length - 1, W.length - 1, (i, j) => { const n = [0, 0, 0], k = [0, 0, 0]; n[ax] = sg; k[ax] = sg * I[ax]; n[ua] = U[i][1] * us; k[ua] = U[i][0] * us; n[va] = W[j][1]; k[va] = W[j][0]; const e = Math.hypot(...n); for (let q = 0; q < 3; q++) n[q] /= e; const c = Math.max(Math.abs(n[0]), Math.abs(n[1]), Math.abs(n[2])); void c; return [k[0] + n[0] * r, k[1] + n[1] * r, k[2] + n[2] * r, ...n]; }); } return this;
   }
-  tube(pts, r, seg = 8, o = {}) { const V = pts.map((p) => (p.isVector3 ? p : new T.Vector3(...p))), N = V.length, X = [], t = new T.Vector3(); let up = new T.Vector3(0, 1, 0), len = 0; for (let i = 0; i < N; i++) { t.subVectors(V[Math.min(N - 1, i + 1)], V[Math.max(0, i - 1)]).normalize(); if (Math.abs(t.dot(up)) > 0.95) up = Math.abs(t.x) < 0.9 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 0, 1); const s = new T.Vector3().crossVectors(t, up).normalize(), u = new T.Vector3().crossVectors(s, t); up = u.clone(); if (i) len += V[i].distanceTo(V[i - 1]); X.push([V[i], s, u, typeof r === 'function' ? r(i / (N - 1), len) : r, len]); }
+  tube(pts, r, seg = 8, o = {}) { const V = pts.map((p) => (p.isVector3 ? p : new T.Vector3(...p))), N = V.length, X = [], t = new T.Vector3(); let up = new T.Vector3(0, 1, 0), len = 0; for (let i = 0; i < N; i++) { t.subVectors(V[Math.min(N - 1, i + 1)], V[Math.max(0, i - 1)]).normalize(); if (Math.abs(t.dot(up)) > 0.95) up = Math.abs(t.x) < 0.9 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 0, 1); const s = new T.Vector3().crossVectors(t, up).normalize(), u = new T.Vector3().crossVectors(s, t); up = u.clone(); if (i) len += V[i].distanceTo(V[i - 1]); X.push([V[i], s, u, typeof r === 'function' ? r(i / (N - 1), len) : r.length ? r[i] : r, len]); }
     return this.grid(seg, N - 1, (i, j) => { const a = i / seg * TAU, c = Math.cos(a), s = Math.sin(a), [p, sx, u, R, L] = X[j], nx = sx.x * c + u.x * s, ny = sx.y * c + u.y * s, nz = sx.z * c + u.z * s; return [p.x + nx * R, p.y + ny * R, p.z + nz * R, nx, ny, nz, a * R, 0, L]; }, o.flip ?? false); }
   // 네 점 판: uv는 무늬 좌표
   quad(a, b, c, d, uv = [0, 0, 1, 1], nu = 1, nv = 1, bulge = null) { const A = new T.Vector3(...a), B = new T.Vector3(...b), C = new T.Vector3(...c), D = new T.Vector3(...d), n = new T.Vector3().subVectors(B, A).cross(new T.Vector3().subVectors(D, A)).normalize(); return this.grid(nu, nv, (i, j) => { const u = i / nu, v = j / nv, p = A.clone().lerp(B, u).lerp(D.clone().lerp(C, u), v), m = bulge ? bulge(u, v) : 0; return [p.x + n.x * m, p.y + n.y * m, p.z + n.z * m, n.x, n.y, n.z, uv[0] + (uv[2] - uv[0]) * u, uv[1] + (uv[3] - uv[1]) * v, 0]; }); }
@@ -128,6 +129,11 @@ void main(){ if (uMirPass > 0.5 && vP.y < 0.0) discard; if (vHit > 0.5 && !gl_Fr
   else if (m == 15) { float s = pt == 1 ? vL.y : pt == 2 ? vL.x + vL.y : vL.x; alb = mix(vA, vB, bx(fract(s / vM.z), 0.0, 0.5)); rough = 0.36; alb *= 0.92 + 0.12 * texture2D(uNoise, vL.xy * 0.4).r; } // 차단기 줄무늬
   else if (m == 16) { // 현관 매트: 불이 켜진 문이면 둘레가 은은하게 빛난다
     vec2 q = vL.xz, h = vM.zw; float d = rrect(q, h, 0.08); float n = texture2D(uNoise, q * 6.0).g; alb = vA * (0.72 + 0.5 * n); alb = mix(alb, vB, bx(d, -0.15, -0.07)); rough = 1.0; float pu = 0.75 + 0.25 * sin(uTime * 4.0); em = vec3(1.0, 0.62, 0.18) * vK.x * pu * bx(d, -0.15, -0.07) * 1.5 * mix(0.7, 1.0, uLamp); }
+  else if (m == 17) { // 산동네 사람들: 살갗과 옷. 무늬 1 꽃, 2 체크, 3 가로줄, 4 누비
+    vec2 q = vL.xy; if (pt == 1) { vec2 c = vec2(q.x + 0.045 * mod(floor(q.y / 0.08), 2.0), q.y) / vec2(0.0942, 0.08), f = (fract(c) - 0.5) * vec2(0.0942, 0.08); float an = atan(f.y, f.x), r = length(f), pe = 0.017 + 0.007 * cos(an * 5.0 + h1(floor(c.x) + floor(c.y) * 7.0) * 6.28); alb = mix(vA, vB, 1.0 - st(0.0, r - pe)); alb = mix(alb, vec3(0.95, 0.72, 0.18), 1.0 - st(0.007, r)); }
+    else if (pt == 2) { float a1 = bx(fract(q.x / 0.0942), 0.0, 0.30), b1 = bx(fract(q.y / 0.09), 0.0, 0.30); alb = mix(vA, vB, 0.55 * max(a1, b1) + 0.35 * a1 * b1); }
+    else if (pt == 3) alb = mix(vA, vB, bx(fract(q.y / 0.13), 0.0, 0.42)); else if (pt == 4) { vec2 c = vec2(q.x + q.y, q.x - q.y) / 0.075, f = abs(fract(c) - 0.5); alb = vA * (1.0 - 0.45 * st(0.44, max(f.x, f.y))); alb = mix(alb, vB, 0.25); }
+    alb *= 0.95 + 0.08 * texture2D(uNoise, q * 3.0).g; rough = 0.62; f0 = 0.035; wr = 0.38; tr = 0.18; }
   float ndl = dot(N, uSunDir), nl = sat(ndl), nv = sat(dot(N, V)); float sh = min(shadowS(vP, Ng, sat(dot(Ng, uSunDir)), gl_FragCoord.xy), shadowD(vP, normalize(N + Ng), sat(dot(Ng, uSunDir)), gl_FragCoord.xy, 0.03 + 0.13 * (1.0 - sat(ndl * 2.0)))); vec2 bl = blobs(vP, Ng); ao *= ssao() * bl.x;
   vec3 amb = ambAt(vP, N) * ao; float w = sat((ndl + wr) / (1.0 + wr)); vec3 c = alb * (amb + uSunCol * mix(nl, w * w, 0.6) * mix(sh, max(sh, 0.18), tr) * 0.55);
   if (tr > 0.0) { float bk = pow(sat(dot(-V, normalize(uSunDir + N * 0.35))), 2.5) * 0.30 + sat(-ndl) * 0.34; c += alb * alb * uSunCol * bk * tr * mix(0.35, 1.0, sh); }
