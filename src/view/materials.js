@@ -45,7 +45,7 @@ float dss(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0.0, 1.
 void main(){
   cutaway(vP, gl_FragCoord.xy);
 #ifdef NEARF
-  { float b = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); melt(1.0 - smoothstep(float(NEARF) - 0.9, float(NEARF), length(uEye - vP)), b); } // 카메라 코앞의 줄과 기둥은 녹아 없어진다
+  { float b = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); melt(1.0 - smoothstep(float(NEARF) - 0.9, float(NEARF), length(uEye - vP) / max(uNearK, 0.05)), b); } // 카메라 코앞의 줄과 기둥은 녹아 없어진다
 #endif
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec3 V = normalize(uEye - vP); float dist = length(uEye - vP), fade = (1.0 - smoothstep(18.0, 60.0, dist)) * smoothstep(0.5, 3.0, dist);
   vec3 alb = vC; float rough = 0.82, f0 = 0.035, spec = 1.0; vec3 emit = vec3(0.0); float wrp = 0.0, mid = floor(vM + 0.5); float wallU = abs(N.x) > abs(N.z) ? vP.z : vP.x;

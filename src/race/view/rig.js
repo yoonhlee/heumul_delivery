@@ -1,6 +1,7 @@
 // 경주 카메라: 달릴 때는 등 뒤에서, 소개할 때는 코스를 훑고, 끝나면 우승자를 돈다.
 import * as T from '../../../vendor/three.module.js';
 import { nearOn, meAt } from './kit.js';
+import { U } from '../../view/glsl.js';
 const V = (...a) => new T.Vector3(...a), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, _a = V(), _b = V(), _at = { p: V(), yaw: 0 }, _h = V();
 export class Rig {
   constructor(cam) { this.cam = cam; this.P = V(); this.A = V(); this.fov = 50; this.yaw = 0; this.who = -1; this.mode = 'race'; this.t = 0; this.snap = true; this.trauma = 0; this.focus = V(); this.shadow = V(); this.fy = 0; this.n = 0; this.look = 0; this.off = V(); }
@@ -34,7 +35,7 @@ export class Rig {
       const w = 1 - 0.10 * sst(0, 2.4, this.t), e = this.dv[0] * w, D = this.dv[1] * w * (tall ? 1.3 : 1); P.set(f.p.x + n[0] * D + q[0] * e, f.p.y + 2.35 + this.dv[2], f.p.z + n[1] * D + q[1] * e); A.set(f.p.x + n[0] * 0.55, f.p.y + (tall ? 1.5 : 1.62), f.p.z + n[1] * 0.55); F = tall ? 56 : 42; const k = 1 - Math.exp(-dt * 5.5); if (!this.snap) { P.lerpVectors(this.P, P, k); A.lerpVectors(this.A, A, k); } this.focus.set(f.p.x + n[0], f.p.y + 0.9, f.p.z + n[1]); this.shadow.copy(this.focus);
     } else if (this.mode === 'free') { P.copy(this.fP); A.copy(this.fA); F = this.fF || 50; this.focus.copy(this.fO || A); this.shadow.copy(this.fO || A); }
     if (this.snap) { this.P.copy(P); this.A.copy(A); this.fov = F; } else if (sm > 0) { const k = 1 - Math.exp(-dt * 5) ; this.P.lerp(P, Math.max(k, 1 - sm)); this.A.lerp(A, Math.max(k, 1 - sm)); this.fov += (F - this.fov) * Math.max(k, 1 - sm); } else { this.P.copy(P); this.A.copy(A); this.fov += (F - this.fov) * (1 - Math.exp(-dt * 4)); } this.snap = false;
-    { const q = this.mode === 'race' ? this.tip || 0 : 0; c.position.copy(this.P); c.up.set(Math.sin(this.yaw) * q, 1.001 - q, Math.cos(this.yaw) * q); /* 똑바로 내려다볼 때도 앞쪽이 화면 위로 가게 */ } c.lookAt(this.A); this.trauma = Math.max(0, this.trauma - dt * 1.7); const q = this.trauma * this.trauma; if (q > 0) { c.rotateX(Math.sin(this.n * 47) * 0.020 * q); c.rotateY(Math.sin(this.n * 39 + 2) * 0.018 * q); c.rotateZ(Math.sin(this.n * 53 + 1) * 0.025 * q); }
+    { const q = this.mode === 'race' ? this.tip || 0 : 0; U.uNearK.value = 1 - q; /* 골목을 내려다볼 때는 코앞의 지붕을 비우지 않는다: 창틀만 허공에 남는다 */ c.position.copy(this.P); c.up.set(Math.sin(this.yaw) * q, 1.001 - q, Math.cos(this.yaw) * q); /* 똑바로 내려다볼 때도 앞쪽이 화면 위로 가게 */ } c.lookAt(this.A); this.trauma = Math.max(0, this.trauma - dt * 1.7); const q = this.trauma * this.trauma; if (q > 0) { c.rotateX(Math.sin(this.n * 47) * 0.020 * q); c.rotateY(Math.sin(this.n * 39 + 2) * 0.018 * q); c.rotateZ(Math.sin(this.n * 53 + 1) * 0.025 * q); }
     if (Math.abs(c.fov - this.fov) > 0.01 || c.aspect !== aspect) { c.fov = this.fov; c.aspect = aspect; c.updateProjectionMatrix(); }
   }
 }

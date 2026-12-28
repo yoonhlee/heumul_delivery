@@ -71,7 +71,7 @@ export const nearOn = { value: 1 }, meAt = { value: new T.Vector4() }; // meAt: 
 const NEAR_K = /* glsl */`float nearK(vec3 w, float a, float b, float slack){ vec3 nq = w - cameraPosition; float k = clamp((length(nq) - a) / b, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k); if (uMe.w > 0.0) { vec3 na = uMe.xyz - cameraPosition; float nl = length(na), nt = dot(nq, na / nl), nr = length(nq - na / nl * nt); k = min(k, mix(1.0, mix(0.25, 1.0, max(smoothstep(0.75 + slack, 1.35 + slack, nr), smoothstep(nl - 1.7, nl - 0.95, nt))), uMe.w)); } return k; }`;
 export const nearVert = 'uniform float uNearOn; uniform vec4 uMe; flat varying float vNk;\n' + NEAR_K;
 export const nearify = (F, me) => { const i = F.lastIndexOf('}'), obj = me === 'obj'; return (F.slice(0, i) + ' gl_FragColor.a *= gNear; }').replace('void main(){', `uniform float uNearOn; uniform vec4 uMe; float gNear = 1.0; ${obj ? 'flat varying float vNk;' : NEAR_K}
-void main(){ if (uNearOn > 0.5) { float nk = ${obj ? 'vNk' : 'vHit > 0.5 ? 1.0 - vK.w : nearK(vP, 3.3, 1.5, 0.0)'};
+void main(){ if (uNearOn > 0.5) { float nk = ${obj ? 'vNk' : 'vHit > 0.5 ? 1.0 - vK.w : nearK(vP, 3.3 * uNearK, 1.5 * max(uNearK, 0.05), 0.0)'};
   if (nk < 0.999) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (uMsN > 1.5) { gNear = floor(clamp(nk + (ig - 0.5) / uMsN * ${obj ? '0.0' : '(vHit > 0.5 ? 0.0 : 0.5)'}, 0.0, 1.0) * uMsN + 0.5) / uMsN; if (gNear < 0.5 / uMsN) discard; } else if (nk < ig * 0.985 + 0.01) discard; } }`); };
 const FRAG = COMMON + AMB + /* glsl */`
 varying vec3 vP, vN, vL, vA, vB, vT; flat varying vec4 vM; flat varying float vHit; varying vec4 vK; uniform sampler2D uAtlas; uniform float uT, uLamp; uniform vec2 uTub[10];

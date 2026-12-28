@@ -19,7 +19,7 @@ export const U = {
   uNoise: { value: null }, uGrad: { value: null },
   uShS: { value: null }, uShSM: { value: new T.Matrix4() }, uShSTexel: { value: 1 / 4096 },
   uShD: { value: null }, uShDM: { value: new T.Matrix4() }, uShDTexel: { value: 1 / 1024 },
-  uEye: { value: new T.Vector3() }, uFocus: { value: new T.Vector3() }, uCut: { value: 0 }, uGateCut: { value: 0 }, uMsN: { value: 0 }, uGateBox: { value: new T.Vector4(9, 10.02, -31.65, 3.3) },
+  uEye: { value: new T.Vector3() }, uFocus: { value: new T.Vector3() }, uCut: { value: 0 }, uGateCut: { value: 0 }, uMsN: { value: 0 }, uNearK: { value: 1 }, uGateBox: { value: new T.Vector4(9, 10.02, -31.65, 3.3) },
   uWh: { value: 1 }, // 협동 마을의 창고가 있는 세상인가. 경주 마을에는 창고가 없다
   uIndoor: { value: 0 }, // 창고 불: 1 = 켜짐
   uSplash: { value: [new T.Vector4(0, 0, 99, 0), new T.Vector4(0, 0, 99, 0), new T.Vector4(0, 0, 99, 0)] }, uGold: { value: 0 }, uSpot: { value: new T.Vector3(0, 12, 6.2) }, // 희귀 조합: 어두운 창고에 금빛 조명 하나
@@ -31,7 +31,7 @@ export const U = {
 
 export const COMMON = /* glsl */`
 #define PI 3.14159265
-uniform float uTime, uSkyMip, uShSTexel, uShDTexel, uCut, uIndoor, uGold, uGateCut, uMsN, uWh; uniform vec4 uGateBox;
+uniform float uTime, uSkyMip, uShSTexel, uShDTexel, uCut, uIndoor, uGold, uGateCut, uMsN, uWh, uNearK; uniform vec4 uGateBox;
 uniform vec3 uSpot;
 vec3 goldAt(vec3 p) { float d = length(p.xz - uSpot.xz), h = clamp((p.y - 12.0) / 7.0, 0.0, 1.0); return vec3(0.17, 0.155, 0.26) + vec3(3.5, 2.35, 0.78) * smoothstep(2.7 - 1.5 * h, 0.9 - 0.6 * h, d) + vec3(0.42, 0.24, 0.05) * smoothstep(9.0, 2.0, d); }
 uniform vec3 uSunDir, uSunCol, uAmbUp, uAmbDn, uFogCol, uEye, uFocus;
