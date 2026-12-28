@@ -17,7 +17,8 @@ export class Brain {
     if (!live) { this.hop -= dt; if (this.hop < 0) { this.hop = 1.2 + this.R() * 4; if (this.R() < 0.6) { this.jumpHold = 0.1; I.jump = true; } } I.x = I.z = 0; I.melt = false; return; }
     if (race.phase === 'go' && race.runT < this.delay) { I.x = I.z = 0; return; }
     if (r.state === 'splash') { this.next = 0; this.stuck = 0; I.x = I.z = 0; return; }
-    const sg = race.course.segs[r.L.i], nx = race.course.segs[r.L.i + 1]; { const d = !!sg.duck?.(this, r.L); if (this.dodgeT > 0) this.dodgeT -= dt; if (d && !this.duck) this.duckT = 0; this.duck = d; this.duckT = (this.duckT || 0) + dt; I.melt = d && this.duckT < 2 ? !(r.meltT > 1.5) : this.dodgeT > 0; } void nx;
+    if (r.state === 'hang') return this._ride(I);
+    const sg = race.course.segs[r.L.i], nx = race.course.segs[r.L.i + 1]; { const d = !!sg.duck?.(this, r.L); if (this.dodgeT > 0) this.dodgeT -= dt; if (d && !this.duck) this.duckT = 0; this.duck = d; this.duckT = (this.duckT || 0) + dt; I.melt = d && this.duckT % 3 < 2 ? !(r.meltT > 1.5) : this.dodgeT > 0; } void nx;
     if (this.nap > 0) { this.nap -= dt; I.x *= 0.9; I.z *= 0.9; return; }
     this.next -= dt; if (this.next <= 0 && r.state === 'run') { this.next = 0.1 + this.R() * 0.06 + (1 - this.skill) * 0.05; this.plan(I); }
     // 막혀서 제자리면 딴 데로
@@ -26,13 +27,16 @@ export class Brain {
     this.errT -= dt; if (this.errT < 0) { this.errT = 1.2 + this.R() * 2.5; const k = 1 - this.skill, lead = this._lead(); this.err = Math.round((this.R() * 2 - 1) * (0.6 + 3.2 * k) * lead); this.blind = this.R() < 0.05 + 0.26 * k * lead; if (this.R() < 0.02 + 0.12 * k * lead) this.nap = 0.15 + this.R() * 0.5 * lead; if (this.R() < 0.3) this.lane = clamp(this.lane + (this.R() - 0.5) * 0.9, -1, 1); }
     this._hands(I);
   }
+  // 빨랫줄에 매달려서: 앞에 널린 빨래가 있거나 줄이 끊어질 것 같으면 옆줄로 갈아탄다
+  _ride(I) { const r = this.r, B = r.line, s = this.race.course.segs[B.seg], Z = s.zip, L = r.L; this.stuck = 0; I.x = Math.sin(s.yaw); I.z = Math.cos(s.yaw); I.melt = false; I.jump = false; if (r.stateT < 0.2 || r.hookCd > 0) return; const k = 'h' + B.id + (B.st.cloth.findIndex((c) => c.z > L.z - 0.2)), c = B.st.cloth.find((q) => q.z > L.z && q.z - L.z < 3.4), risk = B.st.load > Z.MAX * 0.96 && Z.z1 - L.z > 4; if (!c && !risk) return; this.mem[k] ??= this.R() < 0.2 + 0.7 * this.skill; if (!this.mem[k] && !risk) return; if (Z.z1 - L.z < 3) return;
+    let best = null, bs = 1e9; for (const b of Z.ropes) { const d = Math.abs(b.look.x - B.look.x); if (b === B || d > 3.2 || b.st.cut > 0) continue; const q = b.st.load + (b.st.cloth.some((e) => e.z > L.z && e.z - L.z < 5) ? 2 : 0); if (q < bs) { bs = q; best = b; } } if (!best || bs + r.it.load > Z.MAX) return; const e = Math.sign(best.look.x - B.look.x), cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); I.x = cy * e; I.z = -sy * e; I.jump = true; }
   // 사람보다 한참 앞서면 방심하고, 뒤처지면 집중한다. 속도는 그대로다
   _lead() { const h = this.race.runners.find((q) => q.human >= 0 && !q.place && !q.out); if (!h) return 1; return clamp(1 + (this.r.L.s - h.L.s) / 26, 0.55, 2.3); }
 
   // 이 낱말이 앞길에 약인가 독인가. 앞 두 구간을 내다본다
   _worth(adj, r = this.r) { const C = this.race.course; let v = 0; for (let k = 0; k < 2; k++) { const s = C.segs[Math.min(C.segs.length - 1, r.L.i + k)]; if (s.kind === 'pad') continue; if (s.want?.includes(adj)) v += 1; } if (adj === 'slippery' || adj === 'fragile') v += 0.35; if (adj === 'flopping' || adj === 'heavy') v -= 0.25; return v; }
   // 문이 바라는 말: 아직 불 켜진 문들의 주문
-  _orders() { const C = this.race.course, g = C.goal; if (!g.orders) return null; const l = g.doors.filter((d) => d.on).map((d) => d.order); return l.length ? l : null; }
+  _orders() { const C = this.race.course, g = C.goal; if (!g.orders) return null; const on = g.doors.filter((d) => d.on), l = on.map((d) => d.order).filter(Boolean); return l.length ? l : null; }
   _hands(I) {
     const r = this.r, race = this.race, C = race.course; if (r.stun > 0 || r.state !== 'run' || r.melted || race.phase !== 'go') return; const s = C.segs[r.L.i], near = C.segs.length - 1 - r.L.i <= 1, O = near ? this._orders() : null;
     this.handT = (this.handT ?? 0) - 1 / 60;
@@ -40,10 +44,11 @@ export class Brain {
     if (!(this.dodgeT > 0)) for (const f of race.fliers) if (f.to === r && !f.lie && !f.seen && f.t > 0.1) { f.seen = true; if (this.R() < 0.34 * this.skill && r.grounded) this.dodgeT = 0.42; }
     if (r.hand) {
       if (this.held !== r.hand) { this.held = r.hand; this.handT = 0.25 + this.R() * 0.7 * (1.4 - this.skill); this.plan2 = null; } if (this.handT > 0) return;
+      { /* 코앞의 말벽에 이 말이 적혀 있으면 지금 붙인다 */ const W = s.rows?.find((q) => q.z > r.L.z); if (W && W.doors.some((d) => d.word === r.hand) && !W.doors.some((d) => d.b.dead || d.word === r.word.adj) && r.it.brk < 5) { I.put = true; return; } }
       if (O) { const ok = O.includes(r.word.adj) && r.word.lv > 1; if (!ok && O.includes(r.hand)) { I.put = true; return; } if (ok) { if (this.R() < 0.03) I.act = !!r.aim(); return; } }
       // 주문이 걸린 판에서는 맞는 말을 아껴 둔다. 아니면 앞길을 보고 정한다
       const w = this._worth(r.hand), cur = r.tag ? this._worth(r.word.adj) : 0; if (w > 0.9 && cur < w && this.R() < 0.10) { I.put = true; return; }
-      if (r.actCd <= 0 && this.R() < 0.02 + 0.06 * this.spite) { const to = r.aim(); if (to && !(w > 0.9 && this.spite < 0.4) && (to.human < 0 || race.t > (race.humT ?? 0))) { if (to.human >= 0) race.humT = race.t + 3.4; I.act = true; } } return;
+      if (r.actCd <= 0 && this.R() < 0.02 + 0.06 * this.spite) { const to = r.aim(); if (to && !(w > 0.9 && this.spite < 0.4) && (to.human < 0 || race.t > (race.humT ?? 0))) { if (to.human >= 0) race.humT = race.t + 6.5; /* 사람 하나가 줄곧 두들겨 맞지는 않게 */ I.act = true; } } return;
     } this.held = null;
     if (r.actCd <= 0 && r.pickCd <= 0 && this.R() < 0.02 + 0.05 * this.spite) for (const o of race.runners) { if (o === r || !o.tag || o.state !== 'run' || o.safe > 0) continue; const dx = o.pos.x - r.pos.x, dz = o.pos.z - r.pos.z, q = Math.hypot(dx, dz); if (q < 1.7 && (dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw)) / (q || 1) > 0.4 && (O ? O.includes(o.tag.adj) : this._worth(o.tag.adj) > 0.5)) { I.act = true; return; } }
     void s;
@@ -80,6 +85,7 @@ export class Brain {
   plan(I) {
     const r = this.r, race = this.race, [gx, gz] = this.target(), dx = gx - r.pos.x, dz = gz - r.pos.z, D = Math.hypot(dx, dz), base = Math.atan2(dx, dz), near = this._near(), it = r.it; this.gx = gx; this.gz = gz;
     const sp = 6.5 * it.speed * (r.info.pace || 1), vj = it.vJ, gr = it.g, canJ = r.grounded && r.jumpCd <= 0 && r.stun < 0.1 && !r.melted && !this.duck; const mob = []; for (const o of race.runners) if (o !== r && !o.out && o.state !== 'done') { const q = Math.hypot(o.pos.x - r.pos.x, o.pos.z - r.pos.z); if (q < 4) mob.push(o); }
+    { const w = race.course.segs[r.L.i].dash?.(this, r.L); if (w != null) { I.x = Math.sin(w); I.z = Math.cos(w); return; } }
     let best = 1e9, bh = 0, bs = 0, bj = false; const jig = this.stuck > 2.2 ? (this.R() - 0.5) * 2.6 : 0;
     const test = (a, s, j) => { const c = this._roll(base + a + jig, sp * s, j, near, D, gx, gz, vj, gr, mob) + Math.abs(a) * 0.12 + (j ? 0.3 : 0) + this.R() * 0.12 * (1.3 - this.skill); if (c < best) { best = c; bh = base + a + jig; bs = s; bj = j === true; } };
     if (D > 0.5 && !(this.wait && D < 0.9)) for (const a of TURN) { test(a, 1, false); if (canJ && Math.abs(a) < 1.1) test(a, 1, true); if (r.grounded && !r.melted && Math.abs(a) < 0.8) test(a, 1, 2); } /* 2: 지붕 끝까지 달려가 거기서 뛴다. 지금은 달리기만 한다 */ test(0, 0, false); if (this.wait && D > 0.3) test(0, 0.4, false);
@@ -87,7 +93,7 @@ export class Brain {
     const seg = race.course.segs[r.L.i]; if (seg.low && !this.duck && r.grounded && this.stuck > 0.5) bj = true; if (this.stuck > 1.6 && r.grounded && this.R() < 0.25) { bj = true; if (!bs && !this.wait && D > 1) { bh = base; bs = 1; } } /* 골에 빠졌으면 제자리 뛰기 말고 앞으로 뛴다 */
     I.x = Math.sin(bh) * bs; I.z = Math.cos(bh) * bs; if (bj) { this.jumpHold = 0.3; I.jump = true; }
   }
-  _ground(near, q, x, y, z) { let g = -1e9; for (const n of near) { if (n.a.role === 'hit' || n.a.role === 'bump' || n.off) continue; if (n.b.kind === 'stack' && (n.b.st.fake || this.bumped !== n.b.id || this.r.it.brk > 5)) continue; const f = n.b.fixed ? n.b.F[0][n.j] : n.b.F[Math.min(N + 5, q + 2)][n.j], dx = x - f.P.x, dz = z - f.P.z, R = n.a.s.R; if (dx * dx + dz * dz > R * R) continue; const h = topAt(n.a.s, f.P, f.Q, x, y, z); if (h > g) { g = h; this._gb = n; this._gf = f; } } return g; }
+  _ground(near, q, x, y, z) { let g = -1e9; const race = this.race; for (const n of near) { if (n.a.role === 'hit' || n.a.role === 'bump' || n.off) continue; if (n.b.kind === 'stack' && (race.opens(n.b, this.r) || n.b.st.low)) continue; const f = n.b.fixed ? n.b.F[0][n.j] : n.b.F[Math.min(N + 5, q + 2)][n.j], dx = x - f.P.x, dz = z - f.P.z, R = n.a.s.R; if (dx * dx + dz * dz > R * R) continue; const h = topAt(n.a.s, f.P, f.Q, x, y, z); if (h > g) { g = h; this._gb = n; this._gf = f; } } return g; }
 
   _roll(yaw, sp, jump, near, D0, gx, gz, vj, gr, mob) {
     const r = this.r, wx = Math.sin(yaw) * sp, wz = Math.cos(yaw) * sp; let x = r.pos.x, z = r.pos.z, y = r.pos.y - 0.9, vx = r.vel.x, vz = r.vel.z, vy = r.vel.y, air = !r.grounded, cost = 0, hit = false, md = D0; const E = this.err; let edge = jump === 2; if (jump === true) { vy = vj; air = true; }
@@ -95,7 +101,7 @@ export class Brain {
     for (let i = 0; i < N; i++) {
       const k = air ? 0.28 : r.wet ? 0.12 : 0.82; vx += (wx + gvx + bx - vx) * k; vz += (wz + gvz + bz - vz) * k; let nx = x + vx * H, nz = z + vz * H; const x0 = x, z0 = z;
       // 벽
-      for (const n of near) { if (n.a.role !== 'solid' || n.b.kind === 'gate') continue; const f = n.b.fixed ? n.b.F[0][n.j] : n.b.F[i + 2][n.j], R = n.a.s.R + 0.6, ddx = nx - f.P.x, ddz = nz - f.P.z; if (ddx * ddx + ddz * ddz > R * R) continue; if (n.b.kind === 'stack' && r.it.brk > 5) continue; if (n.b.kind === 'stack' && (n.b.st.fake || this.bumped !== n.b.id)) { if (n.b.st.fake) continue; if (this.bumped !== n.b.id) continue; } const d = dist(n.a.s, f.P, f.Q, nx, y + (this.duck ? 0.2 : 0.75), nz, _n); if (d < 0.34) { nx += _n.x * (0.34 - d); nz += _n.z * (0.34 - d); cost += 0.035; } }
+      for (const n of near) { if (n.a.role !== 'solid' || n.b.kind === 'gate') continue; const f = n.b.fixed ? n.b.F[0][n.j] : n.b.F[i + 2][n.j], R = n.a.s.R + 0.6, ddx = nx - f.P.x, ddz = nz - f.P.z; if (ddx * ddx + ddz * ddz > R * R) continue; if (n.b.kind === 'stack' && (this.race.opens(n.b, r) || (this.duck && n.b.st.low))) continue; const d = dist(n.a.s, f.P, f.Q, nx, y + (this.duck ? 0.2 : 0.75), nz, _n); if (d < 0.34) { nx += _n.x * (0.34 - d); nz += _n.z * (0.34 - d); cost += 0.035; } }
       let g = this._ground(near, i, nx, y + (air ? 0.35 : 0.5), nz); if (g > 1e5) { cost += 0.05; vx *= 0.3; vz *= 0.3; g = this._ground(near, i, x, y + 0.5, z); if (g > 1e5) g = y; } else { x = nx; z = nz; }
       if (air) { const oy = y; y += vy * H - 0.5 * gr * H * H; vy -= gr * H; if (vy < 0 && g > y - 0.02 && g < oy + 0.4) { y = g; air = false; vy = 0; } }
       if (!air) { if (g > y - 0.5) y = g; else if (g < y - 0.5) { air = true; vy = 0; if (edge) { edge = false; x = x0; z = z0; vy = vj; } } }

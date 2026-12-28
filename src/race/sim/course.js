@@ -44,14 +44,14 @@ export class Course {
       this.length += s.L; this.low = Math.min(this.low, s.o.y, at.y); this.high = Math.max(this.high, s.o.y, at.y);
     });
     for (let i = 0; i < this.segs.length; i++) this._seal(i); // 다음 구간의 주문과 쓸모를 알아야 딱지를 깔 수 있어서 맨 나중에 한다
-    this.goal = this.segs[this.segs.length - 1]; this.start = this.segs[0]; this.end = at.clone();
+    this.goal = this.segs[this.segs.length - 1]; this.start = this.segs[0]; this.end = at.clone(); for (const s of this.segs) s.bind?.(this);
     for (const s of this.segs) for (const t of s.tiles || []) { t.w = s.toWorld(t.x, t.y ?? (s.turn ? s.dy : 0), t.z); t.s = s.s0 + (t.along ?? t.z); }
     for (const s of this.segs) s.lo = s.o.y + Math.min(0, s.dy) - 1.2; // 이보다 아래면 지붕 위가 아니다
     if (!spec.dry) this.land = makeLand(this);
   }
   // 앞 구간의 끝을 이번 구간의 폭에 맞춰 마무리한다. 좁아지는 자리에는 난간을 둘러서 앞만 보고 달리다 빠지지 않게
   _seal(i) {
-    const s = this.segs[i], n = this.segs[i + 1], p = this.segs[i - 1]; if (!s || !n) return; const w = (q) => Math.max(11.6, Math.min(15.4, q.in ?? q.W)); if (s.seal) return s.seal(w(p), w(n), p.in ?? p.W, n.in ?? n.W);
+    const s = this.segs[i], n = this.segs[i + 1], p = this.segs[i - 1]; if (!s || !n) return; const w = (q) => Math.max(11.6, Math.min(15.4, q.in ?? q.W)); if (s.seal) return p ? s.seal(w(p), w(n), p.in ?? p.W, n.in ?? n.W) : s.seal();
   }
   // 어느 구간의 어디쯤인지. 가까운 구간만 차례로 넘겨 본다
   locate(p, i, out) {

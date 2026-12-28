@@ -4,7 +4,7 @@ import * as T from '../../../vendor/three.module.js';
 import { COMMON } from '../../view/glsl.js';
 import { AMB, mk } from '../../view/materials.js';
 
-export const M = { paint: 0, card: 1, quilt: 2, metal: 3, lamp: 4, text: 5, wood: 6, onggi: 7, tarp: 8, slate: 9, melon: 10, stone: 11, rubber: 12, fan: 13, plate: 14, stripe: 15, mat: 16, doll: 17 };
+export const M = { paint: 0, card: 1, quilt: 2, metal: 3, lamp: 4, text: 5, wood: 6, onggi: 7, tarp: 8, slate: 9, melon: 10, stone: 11, rubber: 12, fan: 13, plate: 14, stripe: 15, mat: 16, doll: 17, rope: 18, wash: 19 };
 const _p = new T.Vector3(), _n = new T.Vector3(), _c = new T.Color();
 export const TAU = Math.PI * 2;
 
@@ -53,8 +53,13 @@ float cl(float x, float v, vec4 k){ float t = uTime * 1.9 + k.w; float w = sin(t
 void main(){ vec3 p = position, n = normal; vK = vec4(0.0); vHit = 0.0;
 #ifdef DYN
   int b = int(bid + 0.5); vec4 a = texelFetch(uBody, ivec2(0, b), 0), q = texelFetch(uBody, ivec2(1, b), 0), k = texelFetch(uBody, ivec2(2, b), 0); vK = k; float m = mp.x;
-  if (m > 1.5 && m < 2.5) { float x = p.x, v = lp.y, e = 0.05, f0 = cl(x, v, k), fx = cl(x + e, v, k), fy = cl(x, v + e, k); p.z += f0; p.y += 0.22 * f0 * f0; n = normalize(vec3(-(fx - f0) / e, (fy - f0) / e / 1.98, 1.0)) * sign(normal.z); }
+  if (m > 17.5) { // 도르래 빨랫줄과 거기 걸린 옷: mp.z 길이, mp.w 끝과 끝의 높이차. k = [처짐, 끊김, 첫째 옷 휘날림, 둘째 옷]
+    bool wa = m > 18.5; float G = mp.z, zc = wa ? lp.z : p.z, u = clamp(zc / G, 0.0, 1.0), C = k.y * k.y, ln = min(u, 1.0 - u) * G; vec3 o = vec3(p.x, p.y, wa ? p.z - zc : 0.0);
+    if (wa) { float h = mp.y < 9.5 ? k.z : k.w, a = h * 1.35 + 0.10 * sin(uTime * 1.7 + zc) * (1.0 - h), sn = sin(a), cs = cos(a); o.z += (0.05 + 0.10 * h) * sin(uTime * (2.3 + 9.0 * h) + p.x * 3.0 + p.y * 2.6) * -p.y; o.yz = vec2(o.y * cs + o.z * sn, o.z * cs - o.y * sn); n.yz = vec2(n.y * cs + n.z * sn, n.z * cs - n.y * sn); } else o.yz = vec2(p.y * (1.0 - C), p.y * C);
+    p = mix(vec3(0.0, mp.w * u - k.x * 4.0 * u * (1.0 - u), zc), vec3(0.0, (u < 0.5 ? 0.0 : mp.w) - ln, u < 0.5 ? 0.0 : G), C) + o; }
+  else if (m > 1.5 && m < 2.5) { float x = p.x, v = lp.y, e = 0.05, f0 = cl(x, v, k), fx = cl(x + e, v, k), fy = cl(x, v + e, k); p.z += f0; p.y += 0.22 * f0 * f0; n = normalize(vec3(-(fx - f0) / e, (fy - f0) / e / 1.98, 1.0)) * sign(normal.z); }
   else { if ((m > 0.5 && m < 1.5) || (m > 4.5 && m < 5.5 && mp.y > 4.5)) { float h = (p.y + 1.5) * (p.y + 1.5) * 0.11; p.x += k.x * h; p.z += k.y * h; } // 상자벽: 빈 것은 바람에 살랑이고, 꽉 찬 것은 출렁하고 버틴다
+    if (m < 0.5 && mp.y > 8.5) p.y *= k.x; // 걸이 끈: 짐의 키에 맞춰 길이가 바뀐다
     if (m > 4.5 && m < 5.5 && mp.y > 4.5) p.xy = mp.zw + (p.xy - mp.zw) * k.z; } // 들이받은 자리에 찍히는 글씨
   p = rq(q, p) * step(0.5, a.w) + a.xyz; n = rq(q, n); vHit = step(1.5, a.w);
 #endif
@@ -141,6 +146,10 @@ void main(){ if (uMirPass > 0.5 && vP.y < 0.0) discard; if (vHit > 0.5 && !gl_Fr
     else if (pt == 2) { float a1 = bx(fract(q.x / 0.0942), 0.0, 0.30), b1 = bx(fract(q.y / 0.09), 0.0, 0.30); alb = mix(vA, vB, 0.55 * max(a1, b1) + 0.35 * a1 * b1); }
     else if (pt == 3) alb = mix(vA, vB, bx(fract(q.y / 0.13), 0.0, 0.42)); else if (pt == 4) { vec2 c = vec2(q.x + q.y, q.x - q.y) / 0.075, f = abs(fract(c) - 0.5); alb = vA * (1.0 - 0.45 * st(0.44, max(f.x, f.y))); alb = mix(alb, vB, 0.25); }
     alb *= 0.95 + 0.08 * texture2D(uNoise, q * 3.0).g; rough = 0.62; f0 = 0.035; wr = 0.38; tr = 0.18; }
+  else if (m == 18) { alb = vA * (0.80 + 0.24 * sin(vL.z * 70.0 + vL.x * 40.0) * near); rough = 0.7; } // 나일론 줄의 꼬임
+  else if (m == 19) { // 줄에 넌 옷
+    vec2 q = vL.xy; int c = pt > 9 ? pt - 10 : pt; if (c == 1) alb = mix(vA, vB, bx(fract(q.y / 0.17), 0.0, 0.5)); else if (c == 2) { vec2 g = vec2(q.x + 0.075 * mod(floor(q.y / 0.13), 2.0), q.y) / vec2(0.15, 0.13), f = (fract(g) - 0.5) * vec2(0.15, 0.13); float an = atan(f.y, f.x), r = length(f), pe = 0.030 + 0.012 * cos(an * 5.0 + h1(floor(g.x) + floor(g.y) * 7.0) * 6.28); alb = mix(vA, vB, 1.0 - st(0.0, r - pe)); alb = mix(alb, vec3(1.0, 0.82, 0.30), 1.0 - st(0.012, r)); } else if (c == 3) { float a1 = bx(fract(q.x / 0.17), 0.0, 0.34), b1 = bx(fract(q.y / 0.17), 0.0, 0.34); alb = mix(vA, vB, 0.5 * max(a1, b1) + 0.4 * a1 * b1); }
+    alb *= 0.90 + 0.16 * texture2D(uNoise, q * vec2(1.6, 0.6)).g; rough = 0.95; tr = 1.0; wr = 0.5; vec4 g = gt(q * vec2(0.6, 0.22) + vM.z); N = normalize(N + vec3(g.x, g.y * 0.3, 0.0) * 0.9 * near); }
   float ndl = dot(N, uSunDir), nl = sat(ndl), nv = sat(dot(N, V)); float sh = min(shadowS(vP, Ng, sat(dot(Ng, uSunDir)), gl_FragCoord.xy), shadowD(vP, normalize(N + Ng), sat(dot(Ng, uSunDir)), gl_FragCoord.xy, 0.03 + 0.13 * (1.0 - sat(ndl * 2.0)))); vec2 bl = blobs(vP, Ng); ao *= ssao() * bl.x;
   vec3 amb = ambAt(vP, N) * ao; float w = sat((ndl + wr) / (1.0 + wr)); vec3 c = alb * (amb + uSunCol * mix(nl, w * w, 0.6) * mix(sh, max(sh, 0.18), tr) * 0.55);
   if (tr > 0.0) { float bk = pow(sat(dot(-V, normalize(uSunDir + N * 0.35))), 2.5) * 0.30 + sat(-ndl) * 0.34; c += alb * alb * uSunCol * bk * tr * mix(0.35, 1.0, sh); }
