@@ -27,14 +27,14 @@ varying vec3 vP, vN, vC, vO; varying float vM; flat varying vec4 vWd; flat varyi
 vec4 tx(int k){ return texelFetch(uBone, ivec2(k, int(aid + 0.5)), 0); }
 float bell(float x){ return exp(-x * x); }
 // 낱말이 몸을 바꾼다 (뼈에 붙이기 전, 서 있는 몸의 좌표에서). w: 낱말, s: 세기 0~2, f: 팔딱 방향, t: 시간
-vec3 wdef(vec3 q, float w, float s, float f, float t){ float y = q.y, k = 1.0;
-  if (w < 0.5) { k = 1.0 + s * (0.30 * bell((y - 0.42) / 0.27) - 0.05 * smoothstep(0.85, 1.2, y) + 0.03); q.y = y * (1.0 - 0.085 * s) - 0.03 * s * bell((y - 0.9) / 0.3); } // 무거운: 아랫배가 축 처진다
-  else if (w < 1.5) { k = 1.0 + s * (0.27 * bell((y - 0.98) / 0.36) - 0.13 * (1.0 - smoothstep(0.15, 0.62, y))); q.y += s * 0.060 * smoothstep(0.4, 1.4, y); } // 둥둥: 위가 풍선처럼 부푼다
-  else if (w < 2.5) { float a = atan(q.x, q.z); k = 1.0 - 0.095 * s * smoothstep(0.3, 0.9, y) + 0.07 * s * bell((y - 0.16) / 0.16) + s * 0.024 * sin(y * 15.0 + t * 5.0 + sin(a * 3.0) * 1.4) * smoothstep(1.25, 0.95, y); q.y += s * 0.085 * smoothstep(0.4, 1.5, y); } // 미끌: 물줄기가 흘러내린다
-  else if (w < 3.5) { q += s * 0.006 * vec3(sin(t * 61.0 + y * 9.0), sin(t * 53.0), sin(t * 71.0 + y * 7.0)) * smoothstep(0.1, 0.6, y); } // 깨질라: 바들바들
-  else if (w < 4.5) { q.x += s * 0.085 * sin(y * 5.2 - t * 10.0) * smoothstep(0.1, 1.0, y) + f * 0.13 * sin(y * 2.1) * smoothstep(0.0, 1.4, y); k = 1.0 + s * 0.05 * bell((y - 0.75) / 0.25); } // 팔딱: 물고기처럼 몸을 꼰다
-  else { float rg = sin(y * 24.0); k = 1.0 + s * 0.085 * rg * smoothstep(0.36, 0.50, y) * smoothstep(1.10, 0.98, y) + 0.03 * s; q.y += s * 0.055 * sin(t * 9.5) * y; } // 출렁: 용수철 주름
-  q.xz *= k; return q; }
+vec3 wdef(vec3 q, float w, float s, float f, float t){ float y = q.y, k = 1.0, e = smoothstep(1.25, 1.85, s); // e: '엄청'이면 실루엣이 한 번 더 달라진다
+  if (w < 0.5) { k = 1.0 + s * (0.30 * bell((y - 0.42) / 0.27) - 0.05 * smoothstep(0.85, 1.2, y) + 0.03); k += e * (0.34 * bell((y - 0.34) / 0.26) + 0.10 * bell((y - 0.75) / 0.25)); q.y = y * (1.0 - 0.085 * s) * (1.0 - 0.10 * e) - 0.03 * s * bell((y - 0.9) / 0.3); } // 무거운: 아랫배가 축 처진다
+  else if (w < 1.5) { k = 1.0 + s * (0.27 * bell((y - 0.98) / 0.36) - 0.13 * (1.0 - smoothstep(0.15, 0.62, y))); k += e * (0.20 * bell((y - 0.92) / 0.30) - 0.16 * bell((y - 0.10) / 0.16)); q.y += s * 0.060 * smoothstep(0.4, 1.4, y); } // 둥둥: 위가 풍선처럼 부푼다
+  else if (w < 2.5) { float a = atan(q.x, q.z); k = 1.0 - 0.095 * s * smoothstep(0.3, 0.9, y) + 0.07 * s * bell((y - 0.16) / 0.16) + s * 0.024 * sin(y * 15.0 + t * 5.0 + sin(a * 3.0) * 1.4) * smoothstep(1.25, 0.95, y); k += e * (0.95 * bell((y - 0.02) / 0.085) + 0.16 * bell((y - 0.42) / 0.13) - 0.13 * bell((y - 0.80) / 0.17)); q.y += (s * 0.085 + e * 0.17) * smoothstep(0.4, 1.5, y); q.y *= 1.0 - 0.35 * e * bell(y / 0.10); } // 미끌: 물줄기가 흘러내린다
+  else if (w < 3.5) { float a = atan(q.x, q.z), fy = y * 4.6, id = floor(fy), u = fract(a * 0.7958 + 0.5 * mod(id, 2.0)); k = 1.0 + e * (0.20 * abs(u - 0.5) * 2.0 - 0.07) * (0.55 + 0.45 * abs(fract(fy) - 0.5) * 2.0) * smoothstep(0.08, 0.25, y) * (1.0 - smoothstep(0.98, 1.12, y)); q += s * 0.006 * vec3(sin(t * 61.0 + y * 9.0), sin(t * 53.0), sin(t * 71.0 + y * 7.0)) * smoothstep(0.1, 0.6, y); } // 깨질라: 바들바들
+  else if (w < 4.5) { q.x += (s * 0.085 + e * 0.05) * sin(y * 5.2 - t * 10.0) * smoothstep(0.1, 1.0, y) + f * 0.13 * sin(y * 2.1) * smoothstep(0.0, 1.4, y); k = 1.0 + s * 0.05 * bell((y - 0.75) / 0.25) + e * (0.16 * bell((y - 0.62) / 0.20) - 0.14 * bell((y - 0.28) / 0.12)); } // 팔딱: 물고기처럼 몸을 꼰다
+  else { float rg = sin(y * 24.0); k = 1.0 + (s * 0.085 + e * 0.075) * rg * smoothstep(0.36, 0.50, y) * smoothstep(1.10, 0.98, y) + 0.03 * s; q.y += s * 0.055 * sin(t * 9.5) * y + e * 0.10 * smoothstep(0.35, 1.1, y); } // 출렁: 용수철 주름
+  float r = length(q.xz); q.xz *= r > 0.25 && k > 1.0 && y > 0.6 ? (0.25 * k + (r - 0.25) * mix(1.0, 0.30, e)) / r : k; return q; } // 부푼 몸에서 팔이 돋은 혹까지 같이 늘어나지는 않게
 void main(){
   vec3 p, n; vec4 inf = tx(31), a = tx(32), b = tx(33); uFace = vec4(inf.xyz, 1.0); uYaw = inf.w; uCol = a.rgb; vPat = a.a; vCol2 = b.rgb; uHit = b.a; vNum = tx(34).x; vSty = tx(34).z; vM = 0.0; vC = vec3(1.0); vO = position; uR = 0.31; vec4 mu = tx(36); vWd = tx(37);
   if (part < 0.5) {
