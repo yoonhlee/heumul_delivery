@@ -79,11 +79,11 @@ export class RaceWorld {
       case 'boing': P.squash(5); if (!far) fx.dust(foot(), 5, 1); break;
       case 'melt': if (!far) fx.drops(foot().setY(e.pos.y - 0.6), 9, 1.1, this.tint(e.p)); break;
       case 'rise': P.squash(-4.5); break;
-      case 'knock': P.squash(4); P.shock = 0.5; this.hitT[e.p] = 1; if (!far) fx.drops(e.pos, 12, 1.3, this.tint(e.p)); if (me) this.rig.shake(0.5); break;
+      case 'knock': P.squash(4); P.shock = 0.5; this.hitT[e.p] = 0.5; if (!far) fx.drops(e.pos, 12, 1.3, this.tint(e.p)); if (me) this.rig.shake(0.5); break;
       case 'splat': if (!far) { const c = this.tint(e.p); foot(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28 + rnd() * 0.3; fx.add({ p: V(_v.x + Math.cos(a) * 0.5, _v.y + 0.08, _v.z + Math.sin(a) * 0.5), v: V(Math.cos(a) * (1.6 + rnd() * 1.6), 1.2 + rnd() * 1.8, Math.sin(a) * (1.6 + rnd() * 1.6)), g: 12, drag: 0.4, life: 0.5, s0: 0.03 + rnd() * 0.035, s1: 0.02, kind: 1, c, floor: _v.y }); } } if (me) this.rig.shake(0.3); break;
       case 'getup': P.squash(-5); break;
       case 'whack': if (!far) this.pow(e.pos, 1); break;
-      case 'flat': P.shock = 0.6; this.hitT[e.p] = 0.6; if (!far) { fx.dust(foot(), 16, 1.7, [0.95, 0.92, 0.86]); this.pow(e.pos, 1.3); } if (me) this.rig.shake(0.8); break;
+      case 'flat': P.shock = 0.6; this.hitT[e.p] = 0.4; if (!far) { fx.dust(foot(), 16, 1.7, [0.95, 0.92, 0.86]); this.pow(e.pos, 1.3); } if (me) this.rig.shake(0.8); break;
       case 'unflat': P.squash(-5); break;
       case 'bump': P.squash(2.4); if (!far) this.pow(e.pos, 0.6); if (me) this.rig.shake(0.25); break;
       case 'bonk': P.squash(3.5); P.shock = 0.4; if (!far) { this.pow(e.pos, 0.7); fx.dust(e.pos, 5, 1, [0.85, 0.72, 0.55]); } if (me) this.rig.shake(0.35); break;
