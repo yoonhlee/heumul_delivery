@@ -41,7 +41,7 @@
 #rw.end .aj .dk{animation:rfl .22s linear infinite}@keyframes rfl{50%{transform:rotate(3deg) translateY(-.08em)}}
 #rw.hit{animation:rslp .34s cubic-bezier(.3,1.6,.5,1)}@keyframes rslp{0%{transform:scale(1.12) rotate(-2deg)}100%{transform:none}}#rw.broke .w{opacity:.45}
 /* 오른쪽 아래: 손에 쥔 딱지 */
-#rh{position:absolute;right:calc(var(--u)*3);bottom:calc(var(--u)*2.6);display:flex;align-items:center;gap:calc(var(--u)*1.6);opacity:0;transform:translateY(20%);transition:opacity .15s,transform .15s}#rh.on{opacity:1;transform:none}
+#rh{position:absolute;right:calc(var(--u)*3);bottom:calc(var(--u)*2.6);display:flex;align-items:center;gap:calc(var(--u)*2.9);opacity:0;transform:translateY(20%);transition:opacity .15s,transform .15s}#rh.on{opacity:1;transform:none}
 #rh .c{font-size:calc(var(--u)*4)}#rh .dk{transform:rotate(5deg)}#rh.hit .dk{animation:rpk .3s cubic-bezier(.3,1.6,.5,1)}@keyframes rpk{0%{transform:scale(1.6) rotate(24deg)}100%{transform:rotate(5deg)}}
 #rh .ks{display:flex;flex-direction:column;gap:calc(var(--u)*.7);font-size:calc(var(--u)*2.7);color:#fff;-webkit-text-stroke:calc(var(--u)*.7) var(--ink);paint-order:stroke fill;line-height:1.2}#rh kbd{-webkit-text-stroke:0}#rh .ks span{display:flex;align-items:center;gap:.35em}#rh em{font-style:normal;font-size:.78em;color:#b9f0c0;margin-left:.15em}#rh em.n{color:#ffb9a8}
 .rtag{position:absolute;left:0;top:0;font-size:calc(var(--u)*2.3);line-height:1;color:#fff;white-space:nowrap;-webkit-text-stroke:calc(var(--u)*.62) rgba(43,26,20,.9);paint-order:stroke fill;opacity:0;will-change:transform}
