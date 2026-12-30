@@ -48,8 +48,9 @@ attribute vec3 lp, ca, cb; attribute vec4 mp; varying vec3 vP, vN, vL, vA, vB, v
 attribute float bid; uniform highp sampler2D uBody; vec3 rq(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 #endif
 uniform float uTime;
-// 이불 한 장의 불룩함: x 가로, v 줄에서 내려온 정도. k = [부딪힌 세기(앞뒤 부호), 부딪힌 자리, 바람, 위상]
-float cl(float x, float v, vec4 k){ float t = uTime * 1.9 + k.w; float w = sin(t + x * 1.15) * 0.10 + sin(t * 1.7 - x * 2.3 + v * 1.5) * 0.045 + 0.05; float f = v * (w * (0.35 + v) * (1.0 + k.z)); float d = (x - k.y) / 0.85; f += k.x * exp(-d * d) * pow(v, 1.15) * 1.15 + k.x * 0.35 * v * v; return f + 0.018 * sin(x * 9.0 + k.w * 3.0) * (0.3 + v); }
+// 이불 한 장의 불룩함: x 가로, v 줄에서 내려온 정도. k = [밀린 거리(앞뒤 부호), 밀린 자리, 몸에 걸림 1 ~ 풀려서 흔들림 0, 위상]
+// 몸에 걸린 동안은 줄에서 머리 위 물건까지 팽팽하게 당겨지고 그 밑은 곧게 늘어진다. 풀리면 통째로 그네처럼 흔들린다
+float cl(float x, float v, vec4 k){ float t = uTime * 1.9 + k.w; float w = sin(t + x * 1.15) * 0.10 + sin(t * 1.7 - x * 2.3 + v * 1.5) * 0.045 + 0.05; float d = (x - k.y) / mix(0.95, 0.66, k.z), g = exp(-d * d * mix(1.0, d * d, k.z)), a = abs(k.x), tk = mix(v * (0.6 + 0.4 * v), 1.0 - exp(-9.0 * v), k.z * g); float f = v * w * (0.35 + v) + k.x * tk * mix(mix(0.55, 0.20, k.z), 1.0, g); f += a * 0.10 * sin((x - k.y) * 8.0) * exp(-d * d * 0.35) * (1.0 - g) * v; return f + 0.018 * sin(x * 9.0 + k.w * 3.0) * (0.3 + v); }
 void main(){ vec3 p = position, n = normal; vK = vec4(0.0); vHit = 0.0;
 #ifdef DYN
   int b = int(bid + 0.5); vec4 a = texelFetch(uBody, ivec2(0, b), 0), q = texelFetch(uBody, ivec2(1, b), 0), k = texelFetch(uBody, ivec2(2, b), 0); vK = k; float m = mp.x;
