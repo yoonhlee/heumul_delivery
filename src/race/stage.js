@@ -3,8 +3,8 @@ import * as T from '../../vendor/three.module.js';
 import { words } from './sim/item.js';
 
 const X = [-0.72, -2.08, -3.44, -4.78], Z = [8.2, 7.4, 8.2, 7.5], NOUN = ['glass', 'fish', 'cake', 'fridge'], T1 = 2.3, V = () => new T.Vector3(), _p = V(), _a = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-// [던지는 사람, 맞는 사람, 낱말]
-const ACT = [[2, 1, 'heavy'], [1, 0, 'floaty'], [0, 2, 'bouncy'], [2, 3, 'slippery'], [3, 1, 'flopping'], [1, 0, 'fragile'], [0, 3, 'heavy'], [3, 2, 'floaty'], [2, 1, 'bouncy'], [1, 0, 'slippery']];
+// [던지는 사람, 맞는 사람, 낱말]. 떠오르는 말은 제목에 가리지 않는 가운데 사람에게
+const ACT = [[2, 1, 'heavy'], [1, 2, 'floaty'], [1, 3, 'bouncy'], [3, 0, 'slippery'], [3, 1, 'flopping'], [1, 0, 'fragile'], [0, 3, 'heavy'], [3, 2, 'floaty'], [2, 1, 'bouncy'], [1, 0, 'slippery']];
 export class Stage {
   constructor(M) {
     this.M = M; const race = this.race = M.race, s = this.s = race.course.start; this.t = 0; this.n = -1; this.hot = -9; this.done = false; this.wd = []; s.tiles = []; for (const b of s.bodies) if (b.kind === 'gate') b.st.k = 1; // 차단기는 올려 둔다

@@ -72,7 +72,7 @@
 #rcard dl{margin:0;display:grid;grid-template-columns:auto 1fr}#rcard dt,#rcard dd{margin:0;border-bottom:1.5px solid rgba(43,26,20,.7);padding:.5em .8em .42em;display:flex;align-items:center}#rcard dt{background:#efe3cc;border-right:1.5px solid rgba(43,26,20,.7);color:#5d483b;white-space:nowrap;font-size:.86em}
 #rcard .nm{font-size:2.05em;line-height:1;padding:.24em .4em .18em}#rcard .it{gap:.24em;font-size:1.75em;line-height:1;padding:.3em .46em .24em;flex-wrap:wrap}#rcard .it span{opacity:0;white-space:nowrap}#rcard .it span.on{opacity:1;animation:thud .24s cubic-bezier(.2,1.4,.4,1) both}#rcard .rule{line-height:1.2;word-break:keep-all}
 #rcard .ft{display:flex;justify-content:space-between;padding:.5em .85em .44em;font-size:.92em;color:#5d483b}#rcard .ft b{font-weight:400;color:var(--ink)}#rcard .q b{color:var(--inkred)}
-#rcard .st{position:absolute;right:.5em;bottom:-2.35em}#race #rcard .st b{font-size:1.55em;background:var(--paper);mix-blend-mode:normal}#race #rcard .st.on b{opacity:1}
+#rcard .st{position:absolute;right:.5em;bottom:-2.95em}#race #rcard .st b{font-size:1.55em;background:var(--paper);mix-blend-mode:normal}#race #rcard .st.on b{opacity:1}
 #rcard .sk{position:absolute;left:.2em;bottom:-2.1em;font-size:.88em;line-height:1;color:var(--cream);background:rgba(43,26,20,.8);padding:.42em .7em .36em;border-radius:.3em;white-space:nowrap}#rcard .sk:empty{display:none}
 /* 도장 */
 #race .st b{display:block;font:400 2.1em/1 "Black Han Sans";color:var(--inkred);border:.13em solid var(--inkred);border-radius:.18em;padding:.2em .34em .12em;box-shadow:0 0 0 .07em var(--paper),0 0 0 .13em var(--inkred);transform:rotate(-11deg);opacity:0;mix-blend-mode:multiply;white-space:nowrap}

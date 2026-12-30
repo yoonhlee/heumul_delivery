@@ -91,7 +91,7 @@ export class Brain {
     if (D > 0.5 && !(this.wait && D < 0.9)) for (const a of TURN) { test(a, 1, false); if (canJ && Math.abs(a) < 1.1) test(a, 1, true); if (r.grounded && !r.melted && Math.abs(a) < 0.8) test(a, 1, 2); } /* 2: 지붕 끝까지 달려가 거기서 뛴다. 지금은 달리기만 한다 */ test(0, 0, false); if (this.wait && D > 0.3) test(0, 0.4, false);
     // 간판 앞에서 녹을 마음이 없으면 뛰어올라 처마를 붙든다
     const seg = race.course.segs[r.L.i]; if (seg.low && !this.duck && r.grounded && this.stuck > 0.5) bj = true; if (this.stuck > 1.6 && r.grounded && this.R() < 0.25) { bj = true; if (!bs && !this.wait && D > 1) { bh = base; bs = 1; } } /* 골에 빠졌으면 제자리 뛰기 말고 앞으로 뛴다 */
-    I.x = Math.sin(bh) * bs; I.z = Math.cos(bh) * bs; if (bj) { this.jumpHold = 0.3; I.jump = true; }
+    I.x = Math.sin(bh) * bs; I.z = Math.cos(bh) * bs; if (bj) { if (I.jump && r.grounded) { this.jumpHold = 0; this.next = 0; I.jump = false; } else { this.jumpHold = 0.3; I.jump = true; } } /* 누르고 있던 채로는 다시 못 뛴다. 한 틱 뗐다가 새로 누른다 */
   }
   _ground(near, q, x, y, z) { let g = -1e9; const race = this.race; for (const n of near) { if (n.a.role === 'hit' || n.a.role === 'bump' || n.off) continue; if (n.b.kind === 'stack' && (race.opens(n.b, this.r) || n.b.st.low)) continue; const f = n.b.fixed ? n.b.F[0][n.j] : n.b.F[Math.min(N + 5, q + 2)][n.j], dx = x - f.P.x, dz = z - f.P.z, R = n.a.s.R; if (dx * dx + dz * dz > R * R) continue; const h = topAt(n.a.s, f.P, f.Q, x, y, z); if (h > g) { g = h; this._gb = n; this._gf = f; } } return g; }
 
