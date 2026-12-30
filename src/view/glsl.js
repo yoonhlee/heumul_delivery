@@ -64,7 +64,7 @@ float shadowS(vec3 wp, vec3 n, float ndl, vec2 px){
   if (any(lessThan(q.xy, vec2(0.002))) || any(greaterThan(q.xy, vec2(0.998))) || q.z > 0.999) return 1.0;
   float a = hash12(floor(px)) * 6.2831, s = sin(a), co = cos(a); mat2 R = mat2(co, s, -s, co);
   float v = 0.0; for (int i = 0; i < 8; i++) v += texture(uShS, vec3(q.xy + R * PD[i] * uShSTexel * 1.7, q.z - 0.00022));
-  return max(v * 0.125, winSun(wp));
+  vec2 e = abs(q.xy - 0.5); return max(mix(v * 0.125, 1.0, smoothstep(0.455, 0.498, max(e.x, e.y))), winSun(wp)); /* 그림자 지도 끝은 뚝 끊지 않고 옅어진다 */
 }
 float shadowD(vec3 wp, vec3 n, float ndl, vec2 px, float bias){
   vec3 p = wp + n * (0.02 + bias);
@@ -72,7 +72,7 @@ float shadowD(vec3 wp, vec3 n, float ndl, vec2 px, float bias){
   if (any(lessThan(q.xy, vec2(0.004))) || any(greaterThan(q.xy, vec2(0.996))) || q.z > 0.999) return 1.0;
   float a = hash12(floor(px) + 7.0) * 6.2831, s = sin(a), co = cos(a); mat2 R = mat2(co, s, -s, co);
   float v = 0.0; for (int i = 0; i < 8; i++) v += texture(uShD, vec3(q.xy + R * PD[i] * uShDTexel * 1.8, q.z - 0.0009));
-  return v * 0.125;
+  vec2 e = abs(q.xy - 0.5); return mix(v * 0.125, 1.0, smoothstep(0.44, 0.494, max(e.x, e.y)));
 }
 // 구석 그늘 × 움직이는 것들이 드리우는 발밑 그늘. x: 하늘빛, y: 천장 등(위에서 곧장 내려오는 빛)
 float ssao(){ return uAoOn > 0.5 ? textureLod(uAo, gl_FragCoord.xy / uRes, 0.0).r : 1.0; }

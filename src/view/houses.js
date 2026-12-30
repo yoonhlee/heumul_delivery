@@ -93,7 +93,7 @@ export function house(g, o, R, ctx) {
       for (let f = 0; f < o.floors; f++) {
         for (let i = 0; i < nW; i++) {
           const x = (i - (nW - 1) / 2) * (len - 0.5) / nW;
-          if (f === 0 && i === doorAt) { g.push(new T.Matrix4().makeTranslation(x, 0, 0)); doorUnit(g, R, det); g.pop(); continue; }
+          if (f === 0 && i === doorAt) { g.push(new T.Matrix4().makeTranslation(x, 0, 0)); doorUnit(g, R, det); o.step?.(g); g.pop(); continue; }
           if (R() < 0.14) { if (det > 0 && f > 0 && R() < 0.8) acUnit(g, x, f * fh + 0.7, 0, 0); continue; }
           const ww = 1.0 + (R() < 0.4 ? 0.35 : 0), hh = R() < 0.2 ? 0.7 : 1.15; g.push(new T.Matrix4().makeTranslation(x, f * fh + 1.52 + (1.15 - hh) / 2, 0)); windowUnit(g, ww, hh, R, det); g.pop();
         }
